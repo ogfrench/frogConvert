@@ -69,42 +69,39 @@ jobs:
           docker run --rm --network none --mount "type=bind,source=$PWD/dist,target=/scan,readonly" --mount "type=bind,source=$report,target=/report" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir --redact=100 --max-archive-depth=3 --ignore-gitleaks-allow --no-banner --report-format json --report-path /report/findings.json /scan || status=$?
           if [ -f "$report/findings.json" ]; then
             python3 - "$report/findings.json" <<'PY'
-          import json, pathlib, re, sys
+          import hashlib, json, pathlib, re, sys
           decoder = json.JSONDecoder()
-          upstream = pathlib.Path("node_modules/bson")
-          known = set()
-          for candidate in upstream.rglob("*.map"):
-              try:
-                  known.update(json.loads(candidate.read_text()).get("names", []))
-              except (ValueError, OSError):
-                  pass
-          for finding in json.load(open(sys.argv[1])) or []:
-              path = finding["File"]
-              print(f'{finding["RuleID"]}: {path}:{finding["StartLine"]}, columns {finding["StartColumn"]}-{finding["EndColumn"]}')
+          for f in json.load(open(sys.argv[1])) or []:
+              path = f["File"]
+              print(f'{f["RuleID"]}: {path}:{f["StartLine"]}, columns {f["StartColumn"]}-{f["EndColumn"]}')
               if not re.fullmatch(r"/scan/assets/bson-[A-Za-z0-9_-]+\.js\.map", path):
                   continue
               raw = (pathlib.Path("dist") / path.removeprefix("/scan/")).read_text()
-              pos = 1
-              while pos < len(raw):
-                  while pos < len(raw) and raw[pos] in " \t\r\n,":
-                      pos += 1
-                  if raw[pos:pos+1] == "}":
-                      break
-                  key, end = decoder.raw_decode(raw, pos)
-                  pos = end
-                  while raw[pos] in " \t\r\n:":
+              data = json.loads(raw)
+              marker = re.search(r'"sourcesContent"\s*:\s*\[', raw)
+              if not marker:
+                  continue
+              pos = marker.end()
+              left = f["StartColumn"] - 1
+              right = f["EndColumn"]
+              for i, source in enumerate(data["sources"]):
+                  while raw[pos] in " \t\r\n,":
                       pos += 1
                   start = pos
                   value, pos = decoder.raw_decode(raw, pos)
-                  left = len(raw[:start].encode())
-                  right = len(raw[:pos].encode())
-                  col = finding["StartColumn"] - 1
-                  if left <= col < right:
-                      print(f"Matched JSON field: {key}")
-                      if key == "names":
-                          region = raw.encode()[max(left, col-2):min(right, finding["EndColumn"]+2)].decode("utf-8", errors="replace")
-                          identifiers = re.findall(r'"([A-Za-z_$][A-Za-z0-9_$]*)"', region)
-                          print("Confirmed upstream identifier(s): " + ", ".join(x for x in identifiers if x in known))
+                  start_byte = len(raw[:start].encode())
+                  end_byte = len(raw[:pos].encode())
+                  if start_byte <= left and right <= end_byte:
+                      segment = raw.encode()[left:right]
+                      print("Matched source index:", i, "source:", pathlib.PurePosixPath(source).name)
+                      print("Matched range SHA256:", hashlib.sha256(segment).hexdigest())
+                      matches = []
+                      for candidate in pathlib.Path("node_modules/bson").rglob(pathlib.PurePosixPath(source).name):
+                          if candidate.is_file() and candidate.read_text() == value:
+                              matches.append(candidate.as_posix())
+                      print("Identical locked upstream source file:", ", ".join(matches) or "not established")
+                      prefix = raw.encode()[start_byte:left].decode("utf-8", errors="ignore")
+                      print("Approximate source line:", prefix.count(r"\n") + 1)
                       break
           PY
           fi
