@@ -68,7 +68,45 @@ jobs:
           status=0
           docker run --rm --network none --mount "type=bind,source=$PWD/dist,target=/scan,readonly" --mount "type=bind,source=$report,target=/report" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir --redact=100 --max-archive-depth=3 --ignore-gitleaks-allow --no-banner --report-format json --report-path /report/findings.json /scan || status=$?
           if [ -f "$report/findings.json" ]; then
-            python3 -c 'import json,sys; [print("{}: {}:{}".format(f["RuleID"], f["File"], f["StartLine"])) for f in json.load(open(sys.argv[1])) or []]' "$report/findings.json"
+            python3 - "$report/findings.json" <<'PY'
+          import json, pathlib, re, sys
+          decoder = json.JSONDecoder()
+          upstream = pathlib.Path("node_modules/bson")
+          known = set()
+          for candidate in upstream.rglob("*.map"):
+              try:
+                  known.update(json.loads(candidate.read_text()).get("names", []))
+              except (ValueError, OSError):
+                  pass
+          for finding in json.load(open(sys.argv[1])) or []:
+              path = finding["File"]
+              print(f'{finding["RuleID"]}: {path}:{finding["StartLine"]}, columns {finding["StartColumn"]}-{finding["EndColumn"]}')
+              if not re.fullmatch(r"/scan/assets/bson-[A-Za-z0-9_-]+\.js\.map", path):
+                  continue
+              raw = (pathlib.Path("dist") / path.removeprefix("/scan/")).read_text()
+              pos = 1
+              while pos < len(raw):
+                  while pos < len(raw) and raw[pos] in " \t\r\n,":
+                      pos += 1
+                  if raw[pos:pos+1] == "}":
+                      break
+                  key, end = decoder.raw_decode(raw, pos)
+                  pos = end
+                  while raw[pos] in " \t\r\n:":
+                      pos += 1
+                  start = pos
+                  value, pos = decoder.raw_decode(raw, pos)
+                  left = len(raw[:start].encode())
+                  right = len(raw[:pos].encode())
+                  col = finding["StartColumn"] - 1
+                  if left <= col < right:
+                      print(f"Matched JSON field: {key}")
+                      if key == "names":
+                          region = raw.encode()[max(left, col-2):min(right, finding["EndColumn"]+2)].decode("utf-8", errors="replace")
+                          identifiers = re.findall(r'"([A-Za-z_$][A-Za-z0-9_$]*)"', region)
+                          print("Confirmed upstream identifier(s): " + ", ".join(x for x in identifiers if x in known))
+                      break
+          PY
           fi
           exit "$status"
       - name: Verify format cache and handler priority
