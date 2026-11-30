@@ -50,6 +50,9 @@
     "src/electron-office.cjs": ["exports"]
   },
   "ignoreDependencies": [
+    // Imported as the bare specifier "buffer", which Knip reads as the Node
+    // builtin. Vite resolves it to this package in the browser build.
+    "buffer",
     "@jspawn/ghostscript-wasm",
     "@bokuweb/zstd-wasm",
     "@ffmpeg/util",
