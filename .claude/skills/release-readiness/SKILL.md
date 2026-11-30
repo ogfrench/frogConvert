@@ -24,13 +24,10 @@ production-mode artifact verification passes.
 
 ## 2. Anticipate downstream failures before expensive runs
 
-Read **every downstream step** of the failing workflow, not just its first error.
-Cross-check route assertions against actual site generation and rewrite rules;
-test selectors against rendered DOM; compare assertion property names with values
-actually returned; check navigation, redirects, generated assets, paths and casing.
-Identify missing files, stale URLs, contradictory workflow conditions, unbounded
-build work, missing artifacts and tests that cannot fail when behavior regresses.
-Distinguish application defects, test defects and environment failures.
+Read **every downstream step** of a failing workflow. Check actual generated
+routes, DOM selectors, returned properties, URLs, paths, casing, workflow conditions,
+artifacts and unbounded work. Distinguish application, test and environment
+failures; reject tests that cannot detect regressions.
 Run test-strategy's copy-change preflight before expensive acceptance.
 
 For generated artifacts, trace source -> generator -> output -> publisher.
@@ -42,9 +39,8 @@ measure its stages and avoid identical reruns without a new hypothesis.
 
 ## 3. Verify packages and immutable release assets
 
-Use pinned runtime and clean lockfile dependencies. Generate each distribution
-from the final source; inspect plugin manifests, skills, commands, entry points,
-host-specific instructions, downloads and documentation for consistency.
+Use pinned runtime and clean lockfile dependencies. Build from final source;
+inspect manifests, skills, entry points, host instructions and downloads.
 Compare versioned and latest aliases and verify content digests. Never repin
 published immutable assets or bypass checksum guards to make CI green.
 For an unreleased candidate, repin only with the repository's authorized
@@ -63,6 +59,8 @@ stale version/commit, bad checksum, and privacy scope. Build all required files
 before publishing, attach together, and never overwrite published immutable ZIPs.
 Keep restricted data and credentials behind their existing authorization gates.
 
+Use the [persistent delivery and exact-byte retrieval contract](references/persistent-delivery.md)
+for release retrieval, retention, withdrawal and host-transfer acceptance.
 After publication, download and verify asset checksums. Release publication does not update accounts.
 For overlay installs,
 diff old/new file inventories, explicitly delete obsolete files and verify the
@@ -89,7 +87,7 @@ Verify the merge SHA, tag/release, deployment, downloads, installed plugin
 versions and rollback availability separately. If host access is missing,
 leave a precise blocked handover rather than claiming completion.
 
-For consequential changes and native agent delivery, use [production readiness](../delivery-loop/references/production-readiness.md) to verify recovery and approvals.
+For consequential changes use [production readiness](../delivery-loop/references/production-readiness.md).
 
 ## Failure-chain discipline
 

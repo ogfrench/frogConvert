@@ -123,7 +123,11 @@ is required, trigger again on the latest head or use merge-queue verification.
   `permissions:`, especially with untrusted PRs. Avoid executing PR code with
   secrets in `pull_request_target`.
 - Apply `timeout-minutes` based on observed runtime plus headroom. Set artifact
-  `retention-days` appropriate to debugging needs and storage costs.
+  `retention-days` appropriate to debugging needs and storage costs. Published
+  deliverables belong in durable, versioned release storage, not expiring CI
+  artifacts. Retrieve the exact published bytes; when direct host retrieval is
+  unavailable, use a short-lived authorized transfer, not a rebuild or blanket
+  retention increase.
 - Do not assume self-hosting is cheaper: count VM hours, network, security and
   operations. Distinguish hosted builds from hosting provider deploy fees.
 
