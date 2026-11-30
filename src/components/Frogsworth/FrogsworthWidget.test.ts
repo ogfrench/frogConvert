@@ -5,10 +5,25 @@
  * These tests verify the quip selection logic without needing a DOM.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { pick, FORMAT_QUIPS } from "./FrogsworthWidget.ts";
 
 const VALID_FACES = new Set(["idle", "thinking", "happy", "excited", "smug", "hungry"]);
+
+// Presence checks ("the pool can say X") must not depend on luck. pickFrom
+// indexes with Math.random, so sweeping it across [0, 1) visits every entry of
+// any pool smaller than `steps`.
+const sweep = (fn: () => string, steps = 1000): Set<string> => {
+    const out = new Set<string>();
+    let i = 0;
+    const spy = vi.spyOn(Math, "random").mockImplementation(() => (i++ + 0.5) / steps);
+    try {
+        for (let k = 0; k < steps; k++) out.add(fn());
+    } finally {
+        spy.mockRestore();
+    }
+    return out;
+};
 
 describe("pick() - null/null -> idle quips", () => {
     it("returns a string text when both from and to are null", () => {
@@ -178,11 +193,7 @@ describe("pick() - exclude parameter", () => {
 });
 
 describe("pick() - pdf-editor tab awareness", () => {
-    const collect = (n: number, fn: () => string) => {
-        const out = new Set<string>();
-        for (let i = 0; i < n; i++) out.add(fn());
-        return out;
-    };
+    const collect = (_n: number, fn: () => string) => sweep(fn);
 
     it("watermark tab returns watermark-flavored quips at least sometimes", () => {
         const texts = collect(80, () => pick(null, null, null, "pdf-editor", "watermark").text);
@@ -286,8 +297,7 @@ describe("pick() on the compress page", () => {
     });
 
     it("still tells the compress page about the other modes", () => {
-        const seen = new Set<string>();
-        for (let i = 0; i < 400; i++) seen.add(pick(null, null, null, "compress").text);
+        const seen = sweep(() => pick(null, null, null, "compress").text);
         expect([...seen].some(t => /pdf editor|i also edit pdfs/i.test(t))).toBe(true);
     });
 
@@ -303,8 +313,7 @@ describe("pick() on the compress page", () => {
     });
 
     it("still mentions the core/all formats toggle on the converter page", () => {
-        const seen = new Set<string>();
-        for (let i = 0; i < 400; i++) seen.add(pick(null, null, null, "convert").text);
+        const seen = sweep(() => pick(null, null, null, "convert").text);
         expect([...seen].some(t => /core formats/i.test(t))).toBe(true);
     });
 });
