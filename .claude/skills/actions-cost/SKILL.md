@@ -6,10 +6,7 @@ description: >-
 
 # Optimize GitHub Actions cost without weakening CI
 
-Use for requests about CI bills, too many runs, budgets, slow jobs, merge-trigger
-duplication, matrices, caching, or workflow optimization. Always start with the real
-workflows and recent run history, not a generic YAML recipe. Read
-[the implementation reference](references/ci-audit.md) when changing workflow files.
+Read actual workflows, run history and [the audit reference](references/ci-audit.md) before editing CI.
 
 ## 1. Inventory and measure before editing
 
@@ -61,6 +58,7 @@ workflows and recent run history, not a generic YAML recipe. Read
   merge related branches into it, and push review fixes to it: a "ready" or
   label gate lets them ride along. Run touched specs locally, say so; re-run
   only for a risky fix. Old green E2E proves nothing new.
+- Run test-strategy's copy-change preflight before expensive acceptance.
 - Add `timeout-minutes`. Measure retries, sleeps, repeat installs, duplicate
   builds and big matrices before removing a test; never truncate suites.
 - Use lockfile-keyed dependency caches, verify cache hit times, and do not
@@ -73,6 +71,8 @@ workflows and recent run history, not a generic YAML recipe. Read
   schedules and cross-repo Actions usage. Publish once and reuse the artifact.
 
 ## 4. Budgets and operational guardrails
+
+See [managed PR agent costs](references/ci-audit.md).
 
 - GitHub Settings > Billing and licensing > Budgets and alerts: inspect Actions
   usage, included-minute alerts, and product-level or account-level budgets.

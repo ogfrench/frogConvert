@@ -11,6 +11,10 @@
 - **One function builds every client payload, and it strips solutions for every type.**
   Grep for every sender and route them through it.
   *(2026-10-11-strip-solutions-from-client-payloads)*
+- **Do not reuse credentials as record keys; use a separate identifier or a keyed
+  digest.** Prefer an independent ID. If stable linkage is necessary, use HMAC with a key
+  stored separately. Plain hashes of guessable values can be reversed by enumeration. Check
+  logs, dumps and reports. *(2026-10-26-never-key-records-by-a-credential)*
 - **A limit per identity only binds an attacker when a new identity costs them
   something.** If addresses or accounts are free to make up, a per-identity budget
   multiplies the attacker's. Keep the global cap, or make the secret too long to guess

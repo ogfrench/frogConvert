@@ -20,6 +20,7 @@ Search every node: `grep -i <term> .claude/knowledge/index.jsonl`.
 ## Data and concurrency
 - [must] claim-shared-work-atomically: Claim shared work in one step.
 - [must] no-whole-row-writes: No whole-row writes from a stale read.
+- [should] claim-one-shot-before-side-effects: Claim one-shot actions before side effects; return the first completed result to retries.
 - [should] conditional-update-is-the-check: A conditional update is the check.
 - [should] holds-known-to-every-deleter: A hold must be known to every deleter.
 
@@ -27,6 +28,7 @@ Search every node: `grep -i <term> .claude/knowledge/index.jsonl`.
 - [must] credential-is-not-authorization: A valid credential is not authorization.
 - [must] names-are-private-data: In a public repo, names are private data.
 - [must] one-client-payload-builder: One function builds every client payload, and it strips solutions for every type.
+- [should] hash-credentials-before-keying: Do not reuse credentials as record keys; use a separate identifier or a keyed digest.
 - [should] identity-limits-need-costly-identities: A limit per identity only binds an attacker when a new identity costs them something.
 - [should] pasted-secret-gets-a-home: A secret pasted in chat gets a home outside every repo and a rotation issue at once.
 - [should] test-with-the-wrong-account: Test with the wrong account, not only with none.

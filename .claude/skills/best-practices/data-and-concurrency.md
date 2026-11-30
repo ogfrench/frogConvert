@@ -9,6 +9,10 @@
   Other writers name their columns. A whole-row `update()` is a bug unless the writer really
   sets every field, and even then it puts back counters and ownership changed meanwhile.
   *(2026-10-11-whole-row-orm-writes-revert-saves)*
+- **Claim one-shot actions before side effects; return the first completed result to
+  retries.** Use an atomic pending claim that outlives the work. Reject concurrent retries;
+  release the claim only if no side effect occurred. Reconcile partial failures before
+  retrying. *(2026-10-26-claim-a-one-shot-action-before-its-side-effects)*
 - **A conditional update is the check.** "Check, then write" lets two callers both pass
   the check. Put the condition in the `WHERE` and act only if a row changed. In Redis, check
   inside the transaction, `WATCH` every key the check reads, and put dependent writes in the
