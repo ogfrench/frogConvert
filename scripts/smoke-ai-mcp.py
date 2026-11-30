@@ -65,8 +65,26 @@ def request(proc, messages, response_queue, request_id, timeout=90):
     raise TimeoutError(f"MCP request {request_id} timed out")
 
 
+def stop(proc):
+    """Stop the server and anything it started.
+
+    On Windows terminate() ends only the parent, and a child can keep the copied
+    executable open, which then blocks deleting the temporary directory."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+    else:
+        proc.terminate()
+    try:
+        proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+
+
 def smoke(binary):
-    with tempfile.TemporaryDirectory() as temp:
+    # The directory is disposable. Windows can release a stopped program's image file a
+    # moment late, and a leftover temp file must not fail a smoke test that passed.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         path = Path(temp) / ("frogconvert.exe" if os.name == "nt" else "frogconvert")
         shutil.copy2(binary, path)
         path.chmod(0o755)
@@ -161,12 +179,7 @@ def smoke(binary):
             except Exception as exc:
                 failed = exc
             finally:
-                proc.terminate()
-                try:
-                    proc.communicate(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.communicate()
+                stop(proc)
                 if failed:
                     log.seek(0)
                     print(log.read().decode(errors="replace")[-7000:])
