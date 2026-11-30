@@ -10,6 +10,20 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [3.5.7] - 2026-11-30
+
+### Security
+- Resolve the high-severity dependency advisories from the November audit (#166): `bun audit` goes from 131 findings (56 high) to 17 (14 moderate, 3 low), with none high or critical. Updates came from `bun audit fix` plus overrides for `tmp`, `ip-address`, `builder-util-runtime` and `electron-builder-squirrel-windows`.
+- Pin `mermaid` to 11.14.0 and `@mermaid-js/parser` to 1.1.0. Newer parser releases bundle a chunk whose source map trips the generated-artifact secret scan.
+- Harden the generated-artifact credential scan (#163).
+
+### Dependencies and compatibility
+- Declare `buffer` as a direct dependency; `petozip` and `flptojson` import it by its bare name.
+- Dependabot now ignores `pdfjs-dist` (pinned on purpose, enforced by `pdfjsImports.test.ts`) and `@imagemagick/magick-wasm` 0.0.46 (breaks the Aseprite round-trip) (#167).
+
+### Tests
+- Make the Frogsworth quip presence tests deterministic so a random pick can no longer fail master (#168).
+
 ## [3.5.6] - 2026-11-22
 
 ### Security
