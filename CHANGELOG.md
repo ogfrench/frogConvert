@@ -10,6 +10,14 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [3.5.8] - 2026-11-30
+
+### Security
+- Update DOMPurify to 3.5.0 (#169), which fixes several sanitizer bypasses in template expressions and in-place sanitizing. frogConvert sanitizes documentation Markdown as a string with the default configuration, which the 3.5.0 behavior changes do not affect.
+
+### Dependencies
+- Update the bun-minor group (#169): puppeteer and puppeteer-core to 25.18.1, marked to 18.2.1, vexflow to 5.9.0, pe-library to 2.0.3, papaparse to 5.7.1, and @types/bun to 1.4.5.
+
 ## [3.5.7] - 2026-11-30
 
 ### Security
