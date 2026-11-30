@@ -1,5 +1,5 @@
 {
-  "source": "https://github.com/ogfrench/agentic-coding-setup",
+  "source": "https://github.com/ogfrench/fpe-agentic-workflow",
   "note": "Written by sync-to-repos.sh. Edit the source repo, not these copies.",
   "copied": [
     ".claude/agents/cheap-reviewer.md",
@@ -28,12 +28,12 @@
     ".claude/skills/token-efficiency",
     ".claude/skills/visual-loop"
   ],
-  "snapshot_sha256": "9b1f370c8a302d6d3c2d71144667a82f44ca4bf56906fea3c2ce9693e87e87f1",
+  "snapshot_sha256": "64b0d75e147848dcc5ccdfd85d98664e750b6136f444ed0af6dcdb248569bdfd",
   "maintainer_contract_sha256": "c1164c3b16f93e93d27d0f827c95304d1f8044ba173de8a7eb4dfabba2a2313f",
   "maintainer_entrypoints": [
     "AGENTS.md"
   ],
-  "source_revision": "30c67a29cd8d896209f69b237a2e2f52568b47d2",
+  "source_revision": "0c2a14e9bb141613f0a8434a1de3097f397ecc83",
   "knowledge": {
     "stacks": [
       "any"

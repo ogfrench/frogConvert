@@ -7,9 +7,8 @@ description: >-
 # Release Readiness
 
 Own the release decision for the **exact final commit**, not the appearance of green checks.
-Use with `delivery-loop`: it owns implementation and handover; this specialist audits
-release-specific failure modes. Do not create duplicate release trackers or require
-a particular CI provider.
+Use with `delivery-loop` for implementation and handover; audit release-specific
+risks without duplicate trackers or provider requirements.
 
 ## 1. Establish the release contract
 
@@ -32,6 +31,7 @@ actually returned; check navigation, redirects, generated assets, paths and casi
 Identify missing files, stale URLs, contradictory workflow conditions, unbounded
 build work, missing artifacts and tests that cannot fail when behavior regresses.
 Distinguish application defects, test defects and environment failures.
+Run test-strategy's copy-change preflight before expensive acceptance.
 
 For generated artifacts, trace source -> generator -> output -> publisher.
 Do not repair a test by removing a legitimate assertion or treating 404 as success.
@@ -63,8 +63,10 @@ stale version/commit, bad checksum, and privacy scope. Build all required files
 before publishing, attach together, and never overwrite published immutable ZIPs.
 Keep restricted data and credentials behind their existing authorization gates.
 
-After publication, inspect actual assets, download and verify their checksums.
-Release publication does not update accounts or prove MCP authentication.
+After publication, download and verify asset checksums. Release publication does not update accounts.
+For overlay installs,
+diff old/new file inventories, explicitly delete obsolete files and verify the
+resulting manifest and inventory. Host behavior requires separate proof.
 Mark a release **incomplete** if promised assets are missing despite green CI.
 
 ## 4. Prove behavior, not just compilation
@@ -86,6 +88,8 @@ the actual gates pass; never infer merge from a request or CI success.
 Verify the merge SHA, tag/release, deployment, downloads, installed plugin
 versions and rollback availability separately. If host access is missing,
 leave a precise blocked handover rather than claiming completion.
+
+For consequential changes and native agent delivery, use [production readiness](../delivery-loop/references/production-readiness.md) to verify recovery and approvals.
 
 ## Failure-chain discipline
 
