@@ -10,6 +10,9 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+- A "Release install smoke" workflow that downloads a published release on real Windows and macOS runners, checks the Claude plugin zip against its published checksum, runs the MCP smoke test on the published binary, and launches the installed desktop app. Run it by hand with a release tag.
+
 ### Fixed
 - Stop the native MCP smoke test's server with its whole process tree on Windows, and let its disposable temp directory survive a late file-handle release. The Windows release build failed with `WinError 32` on `frogconvert.exe` after the checks had passed.
 

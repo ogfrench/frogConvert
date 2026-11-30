@@ -1,0 +1,115 @@
+name: Release install smoke
+
+# Installs the PUBLISHED desktop app and runs the PUBLISHED Claude plugin binary on real
+# Windows and macOS runners. The release workflow smoke-tests what it just built; this
+# tests what a user downloads. Run it by hand after a release, with its tag.
+# It also runs on a pull request that edits this file, so the file proves itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release tag to install and launch (e.g. v3.5.8)"
+        required: true
+  pull_request:
+    paths:
+      - ".github/workflows/release-install-smoke.yml"
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || 'v3.5.8' }}
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            plugin: frogconvert-claude-windows-x64
+            binary: frogconvert.exe
+          - os: macos-15
+            plugin: frogconvert-claude-macos-arm64
+            binary: frogconvert
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - name: Checkout (for the smoke script)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Download the published plugin zip and its checksums
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dl
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dl \
+            --pattern "${{ matrix.plugin }}-${TAG}.zip" --pattern 'SHA256SUMS-AI-PLUGINS.txt'
+          ls -la dl
+
+      - name: The published plugin zip matches its published checksum
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, os
+          name = f"{os.environ['PLUGIN']}-{os.environ['TAG']}.zip"
+          want = {l.split()[1].lstrip('*'): l.split()[0] for l in open('dl/SHA256SUMS-AI-PLUGINS.txt') if l.strip()}[name]
+          got = hashlib.sha256(open(f'dl/{name}', 'rb').read()).hexdigest()
+          assert got == want, f"{name}: {got} != {want}"
+          print(f"{name}: checksum OK")
+          PY
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+
+      - name: Run the MCP smoke test on the published plugin binary
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, zipfile
+          zipfile.ZipFile(f"dl/{os.environ['PLUGIN']}-{os.environ['TAG']}.zip").extractall('plugin')
+          PY
+          chmod +x "plugin/frogconvert/bin/${{ matrix.binary }}" || true
+          python scripts/smoke-ai-mcp.py "plugin/frogconvert/bin/${{ matrix.binary }}"
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+
+      - name: Install and launch the published Windows desktop app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --dir dl --pattern 'frogConvert.Setup.*.exe'
+          $installer = Get-ChildItem dl -Filter 'frogConvert.Setup.*.exe' | Select-Object -First 1
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'frogConvert.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'frogConvert.exe was not installed' }
+          Write-Host "Installed: $($exe.FullName)"
+          $proc = Start-Process -FilePath $exe.FullName -PassThru
+          Start-Sleep -Seconds 20
+          if ($proc.HasExited) { throw "The desktop app exited early with code $($proc.ExitCode)" }
+          Write-Host "The desktop app was still running after 20 seconds (pid $($proc.Id))"
+          Stop-Process -Id $proc.Id -Force
+
+      - name: Launch the published macOS desktop app
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dl --pattern 'frogConvert-*-arm64-mac.zip'
+          ditto -x -k dl/frogConvert-*-arm64-mac.zip app
+          xattr -cr app
+          bin=$(find app -path '*Contents/MacOS/*' -type f | head -1)
+          echo "Launching: $bin"
+          "$bin" > launch.log 2>&1 &
+          pid=$!
+          sleep 20
+          if ! kill -0 "$pid" 2>/dev/null; then echo "The desktop app exited early"; tail -20 launch.log; exit 1; fi
+          echo "The desktop app was still running after 20 seconds (pid $pid)"
+          kill "$pid"
