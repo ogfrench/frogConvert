@@ -17,6 +17,7 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ### Dependencies
 - Update the bun-minor group (#169): puppeteer and puppeteer-core to 25.18.1, marked to 18.2.1, vexflow to 5.9.0, pe-library to 2.0.3, papaparse to 5.7.1, and @types/bun to 1.4.5.
+- Update Electron from 44.9.3 to 45.4.1 (#170). The desktop build passes, and an unpacked Linux build launched under a virtual display; Windows and macOS packaging is first exercised by the release build.
 
 ## [3.5.7] - 2026-11-30
 
