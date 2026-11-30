@@ -33,6 +33,9 @@ jobs:
           - os: macos-15
             plugin: frogconvert-claude-macos-arm64
             binary: frogconvert
+          - os: macos-15-intel
+            plugin: frogconvert-claude-macos-x64
+            binary: frogconvert
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -96,8 +99,9 @@ jobs:
           Write-Host "The desktop app was still running after 20 seconds (pid $($proc.Id))"
           Stop-Process -Id $proc.Id -Force
 
+      # The release ships a desktop app for Apple silicon only; the Intel job tests the plugin binary.
       - name: Launch the published macOS desktop app
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
