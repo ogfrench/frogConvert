@@ -9,6 +9,18 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.5.8
+
+Dependency and runtime maintenance: a security update to the HTML sanitizer, and Electron 45 for the desktop app.
+
+- **Security:** DOMPurify is 3.5.0. It fixes several sanitizer bypasses in template expressions and in-place sanitizing. Documentation pages are sanitized as strings with the default configuration, which the 3.5.0 behavior changes do not affect.
+- **Desktop:** Electron is 45.4.1, up from 44.9.3. The desktop build passes, and an unpacked Linux build launched under a virtual display. Windows and macOS packaging is first exercised by this release build, and real desktop acceptance is separate.
+- **Dependencies:** puppeteer and puppeteer-core 25.18.1, marked 18.2.1, vexflow 5.9.0, pe-library 2.0.3, papaparse 5.7.1 and @types/bun 1.4.5.
+
+**Remaining limits:** no claim is made that the dependency tree is free of moderate or low advisories.
+
+---
+
 ## What's new in 3.5.7
 
 Dependency security maintenance, with no new conversion features.
