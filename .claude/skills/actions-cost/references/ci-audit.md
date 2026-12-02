@@ -32,7 +32,7 @@ Compare against billing's measured usage when available.
 
 ## Separate validation from delivery
 
-Validation-only workflow:
+Optional validation-only workflow (not a required check context):
 
 ```yaml
 name: Frontend checks
@@ -110,6 +110,30 @@ For expensive optional E2E, consider `pull_request` events
 `[opened, ready_for_review, labeled]` plus a strict job `if:` for not-draft,
 ready or a specific label. A later push invalidates earlier results, so if E2E
 is required, trigger again on the latest head or use merge-queue verification.
+
+## Conditional execution and sharding
+
+- Use a cheap, always-started classifier and stable required aggregate check. Trace
+  transitive inputs (shared code, lockfiles, generated assets, workflow changes,
+  renamed/deleted files). Unknown diff, missing output or classifier failure must
+  run the full relevant suite or block; never treat uncertainty as prose-only.
+- The aggregate must reject failed, cancelled, unexpectedly skipped or missing
+  required jobs; permit skips only for explicit, proven out-of-scope work. Test
+  both the skip case and shared-input/unknown cases before changing enforcement.
+  When a gate mirrors workflow path filters, test parity against the actual
+  declarations and cover shared inputs and rename/delete cases.
+- Shard a measured bottleneck by stable test IDs or historical durations. Verify
+  all expected tests appear exactly once, nonempty shards and unique result names;
+  use fail-fast deliberately and require every expected shard at the final SHA.
+- Compare 1, 2, 4 shards using setup, artifact download, test, teardown and upload
+  time. Choose the smallest matrix meeting a stated latency target and spend
+  budget. Compare the longest sibling job: reduce shards when their speed no
+  longer shortens the critical path. Parallelism may increase billed minutes; count
+  repeated setup and per-job rounding. Build once where outputs are identical;
+  do not share across incompatible platforms or trust boundaries. Verify artifact
+  revision and integrity. Measure after rollout and revert if cost/coverage worsens.
+- Prefer affected tests during development, complete required acceptance at the
+  frozen candidate. Do not batch unrelated changes merely to amortize CI.
 
 ## Cache, timeout, matrix, and artifact checklist
 
