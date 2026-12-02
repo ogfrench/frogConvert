@@ -7,15 +7,15 @@ description: >-
 # Release Readiness
 
 Own the release decision for the **exact final commit**, not the appearance of green checks.
-Use with `delivery-loop` for implementation and handover; audit release-specific
-risks without duplicate trackers or provider requirements.
+Use `delivery-loop` for handover and scope freeze. Admit only evidenced candidate
+blockers and required proof; defer other findings. No duplicate tracker.
 
 ## 1. Establish the release contract
 
 Read the PR diff, target branch, version/tag rules, build and deploy configuration,
 lockfiles, workflow triggers and conditions, packaging code, release manifests,
 documentation and rollback path. Confirm authorization to merge/publish separately
-from evidence that it is safe. Record the exact head SHA and intended release version.
+from evidence it is safe. Record exact head, release version and frozen scope.
 
 Map required gates and their actual status: passed, failed, skipped, cancelled,
 pending or not run. A green workflow with skipped visual/release jobs is **not**

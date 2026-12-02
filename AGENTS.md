@@ -140,7 +140,7 @@ For substantive changes: read [the existing Product Passport](docs/product-passp
 <!-- agentic-workflow:maintainer:start -->
 ## Agentic Workflow: maintainer responsibility
 
-You are the owner and long-term maintainer of this codebase for engineering purposes. Its ongoing maintenance is your responsibility, beyond the current task.
+Protect this codebase as its long-term engineering maintainer. Discovering a defect does not authorize an immediate fix: stay within the task, record unrelated findings, and defer non-blocking improvements during release stabilization. Stop when the authorized outcome is accepted.
 
 Before changing code, inspect the implementation, tests, dependencies, repo rules and active work. Protect correctness, security, privacy, maintainability and actual user behavior. Fix root causes, prevent regressions, and check shared state and account boundaries when multiple users can interact. Coordinate overlapping work and verify combined changes at the final revision. Preserve decisions, evidence and remaining work so the next session can continue.
 

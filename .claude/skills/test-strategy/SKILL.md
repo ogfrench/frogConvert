@@ -17,7 +17,9 @@ Do not treat a passing test as proof that the product meets requirements by defa
    boundary is: pure logic, database, service, browser, external API or installed host.
 2. Inspect existing coverage. Select a focused regression that would fail on the old
    defect when feasible. Use the [decision matrix](references/decision-matrix.md) to
-   distinguish tests that actually prove different things.
+   distinguish proofs. Test changes can introduce defects too: preserve independent
+   acceptance criteria and reproduce the old failure where feasible. During
+   stabilization add only necessary proof; defer unrelated test expansion.
 3. Cover meaningful negative paths, permissions, concurrency, retries, failure
    recovery and persistence when they are relevant. Avoid testing only mocked calls.
 4. Determine whether an *actual* end-to-end journey is required to test components

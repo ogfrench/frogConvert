@@ -6,14 +6,16 @@ description: >-
 
 # Delivery Loop
 
-Own an **authorized, bounded outcome** and long-term codebase maintenance through
-implementation and verifiable handover. Default to one main agent with existing
-skills and tools. Autonomy stays within granted permissions: no invented access,
-bypassed controls or claims that unfinished work is done.
+Own an **authorized, bounded outcome** through verified handover. Default to one
+agent and existing tools. Maintenance responsibility does not expand authorization.
+Never invent access, bypass controls or claim unfinished work is done.
 
 ## DUNE delivery invariant
 
-For product changes, use the product-owned capability map, verify source and tests, follow paved paths, add a focused regression and reconcile passport evidence against observed behavior. The PR is the only live tracker. Never infer functionality from path checks. Enforce architecture constraints only for demonstrated failure modes in the target stack.
+Use the product-owned capability map, verify source/tests, follow paved paths,
+add a focused regression and reconcile passport evidence. The PR is the only live
+tracker. Path checks are not functionality; enforce architecture constraints only
+for demonstrated failure modes.
 
 ## Frame–Propose–Evaluate (FPE)
 
@@ -27,16 +29,22 @@ FPE is reasoning, not gates or agents. Routine fixes need one pass. Use
 `model-delegation` for costly ambiguity or high-risk independent critique before
 commitment or merge. One executive owns delivery.
 
+## Scope by phase
+
+Development: authorized, cohesive changes. At review-ready or a declared candidate,
+freeze scope; admit only demonstrated blockers (including critical security risks)
+and necessary proof or packaging. Every fix can regress behavior. Defer unrelated
+findings, upgrades, refactors and broad test additions. A material change reopens
+stabilization and affected final-head proof. Release only if authorized; stop.
+
 ## Run the loop
 
 1. **Orient.** Read the user's objective and permissions, current source, tests,
-   instructions, existing PRs/issues and branch state. Identify the real acceptance
-   conditions, non-goals, dependencies and safety gates. Code and observed behavior
-   outrank documentation; neither proves requirements are correct.
+   instructions, active PRs and branch state. Identify phase, acceptance, non-goals,
+   dependencies and gates. Code/behavior outrank docs but do not prove correctness.
 2. **Plan in the PR.** Write a short checklist of outcomes and evidence. Use a durable
-   issue/plan until a draft PR exists, then make the PR description the current tracker.
-   Reuse an existing owning PR rather than creating duplicate branches or trackers.
-   See `session-continuity` for live checkpoints and second-agent handovers.
+   plan until a draft PR exists; reuse the owning PR, not duplicate trackers.
+   See `session-continuity` for checkpoints and handovers.
 3. **Implement deliberately.** Follow the existing stack and paved paths. Read owning
    code, dependencies and tests before edits; fix root causes and add a targeted
    regression. Avoid broad refactors, speculative abstractions or unrequested
@@ -46,8 +54,7 @@ commitment or merge. One executive owns delivery.
    user-facing visuals. Do not load all specialists by default. For derived
    outputs, trace authoritative input, transformation code and output
    contract. Flag missing source; never invent it.
-   Protect the last accepted artifact before destructive builds; avoid
-   unrelated changes.
+   Preserve the last accepted artifact before destructive builds.
 4. **Prove the result.** Establish a reproducible baseline when feasible, then
    repeat the same user journey or artifact after editing. Use test-strategy for
    proportionate test selection and session-continuity for
@@ -65,7 +72,7 @@ commitment or merge. One executive owns delivery.
    For risky deployments, consult [production readiness](references/production-readiness.md).
    Update the PR checklist; reopen items invalidated by later commits. Inspect the final diff, changed scope,
    CI and review threads; use an independent reviewer when risk warrants it.
-   Keep executable regressions. Update affected map pointers or state `map unchanged`. Avoid unsolicited changelogs.
+   Classify findings as blockers or deferred; update affected map or state `map unchanged`.
 6. **Finish or hand off truthfully.** Merge, release, deploy or close issues only if
    authorized and the actual gates pass. Otherwise preserve work in a reviewable
    branch and put a precise next action, owner, blocker and proof gap in the PR.
@@ -78,8 +85,7 @@ commitment or merge. One executive owns delivery.
 - If blocked, inspect logs and try a materially different diagnosis, not repeated
   identical retries. Continue independent safe tasks; surface a genuine access,
   decision or environment blocker with the smallest actionable next step.
-- Prioritize a working deliverable over performative planning. Keep checklists concise
-  and update them; do not spawn agents, issues or PRs merely to signal activity.
+- Prioritize a working deliverable; keep checklists concise. Do not spawn work to signal activity.
 - One executive owns the authoritative PR checklist; one writer owns the PR branch at a time. Parallel agents may implement
   isolated work, but their reports require verification before ticking acceptance.
   Verify shared contracts and behavior after integrating their changes at the final head.

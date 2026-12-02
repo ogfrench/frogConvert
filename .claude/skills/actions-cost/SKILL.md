@@ -54,13 +54,13 @@ Read actual workflows, run history and [the audit reference](references/ci-audit
 
 ## 3. Reduce unnecessary work, not test coverage
 
-- Fast checks every push; heavy E2E once per release. Make the release one PR,
-  merge related branches into it, and push review fixes to it: a "ready" or
-  label gate lets them ride along. Run touched specs locally, say so; re-run
-  only for a risky fix. Old green E2E proves nothing new.
+- Batch cohesive changes with shared acceptance and rollback, not unrelated work.
+  Fast checks while editing; required E2E on the final candidate. Defer non-blockers
+  during stabilization. Old green E2E proves nothing new.
 - Run test-strategy's copy-change preflight before expensive acceptance.
-- Add `timeout-minutes`. Measure retries, sleeps, repeat installs, duplicate
-  builds and big matrices before removing a test; never truncate suites.
+- Profile critical path and summed runner-minutes separately. Shard measured
+  bottlenecks with disjoint complete tests and a fail-closed aggregate gate.
+  See audit reference for conditional jobs and shard economics. Set timeouts.
 - Use lockfile-keyed dependency caches, verify cache hit times, and do not
   cache secrets or untrusted executable state. Artifacts are for passing build
   outputs between jobs, not for hiding missing tests.
