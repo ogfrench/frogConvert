@@ -10,6 +10,11 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [3.5.9] - 2026-12-02
+
+### Security
+- Resolve transitive `cross-spawn` to 7.1.0 to address the critical Windows batch-file command injection advisory (GHSA-ghv9-86vm-4v8m). Keep the existing dependency ranges and mandatory audit.
+
 ### Added
 - A "Release install smoke" workflow that downloads a published release on real Windows and macOS runners, checks the Claude plugin zip against its published checksum, runs the MCP smoke test on the published binary, and launches the installed desktop app. Run it by hand with a release tag.
 

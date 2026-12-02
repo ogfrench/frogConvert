@@ -9,6 +9,17 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.5.9
+
+Security and release verification maintenance; no new conversion features.
+
+- **Security:** Resolve `cross-spawn` to 7.1.0 for GHSA-ghv9-86vm-4v8m, a critical Windows batch-file command injection advisory.
+- **Release verification:** The published-package installation smoke workflow now covers macOS Intel as well as Apple silicon and Windows for the applicable packages; native release acceptance remains separate from source CI.
+
+No claim is made that the dependency tree is vulnerability-free or that real-host acceptance has been completed.
+
+---
+
 ## What's new in 3.5.8
 
 Dependency and runtime maintenance: a security update to the HTML sanitizer, and Electron 45 for the desktop app.
