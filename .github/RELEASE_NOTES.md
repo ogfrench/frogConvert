@@ -9,6 +9,15 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.5.10
+
+- Update `cross-spawn` and the Hono Node adapter in the MCP SDK dependency tree.
+- Update Mermaid and KaTeX for documentation diagrams and strengthen verification of generated source map findings in the artifact scan.
+- Update desktop packaging and web build dependencies, pin workflow actions to commit SHAs, and raise the CI audit gate to high severity.
+- One moderate advisory remains in a legacy `glob` copy used by Electron packaging. Its dependency chain still uses the callback API from glob 7.
+
+---
+
 ## What's new in 3.5.9
 
 Security and release verification maintenance; no new conversion features.

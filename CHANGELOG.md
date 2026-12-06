@@ -10,6 +10,16 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [3.5.10] - 2026-12-06
+
+### Security
+- Update `cross-spawn` to 7.1.1 and `@hono/node-server` to 2.1.6 in the MCP SDK dependency tree.
+- Update the documentation renderer to Mermaid 11.17.2 and KaTeX 0.18.2. Verify the known generated Mermaid source map findings against the locked parser and exact mapping segments during the artifact scan.
+- Update tar, Vitest, esbuild, Terser, and the scoped glob and minimatch resolutions used by the build. The Electron packaging tree retains a legacy glob advisory that requires a compatible upstream update.
+
+### CI
+- Pin remote GitHub Actions to full commit SHAs and fail CI on high and critical dependency advisories.
+
 ## [3.5.9] - 2026-12-02
 
 ### Security
