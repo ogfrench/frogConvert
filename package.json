@@ -108,7 +108,7 @@
     "vite": "^7.2.4",
     "vite-plugin-pwa": "^2.0.0",
     "vite-tsconfig-paths": "^6.0.5",
-    "vitest": "^4.0.18",
+    "vitest": "^4.1.12",
     "workbox-cacheable-response": "^7.4.1",
     "workbox-core": "^7.4.1",
     "workbox-expiration": "^7.4.1",
