@@ -1,13 +1,29 @@
 ---
 name: session-continuity
 description: >-
-  Preserve PR checklists and evidence through compactions and multi-agent handoffs.
-  Use for session continuity, progress checkpoints and handover.
+  Resume, checkpoint, handover and status across chats, compactions and coding hosts.
 ---
 
 # Session continuity
 
 Conversation summaries can lose detail. Keep decisions and progress in durable records and verify live state before resuming.
+
+## Cross-session entrypoints
+
+These are natural-language intents, not promises of installed slash commands or
+background hooks. Route explicit requests and fresh sessions continuing known
+repository work through [recovery and host adapters](references/recovery.md).
+
+| Intent | Action |
+| --- | --- |
+| Resume | Discover the relevant task, reconcile live state, continue only the next authorized action |
+| Checkpoint | Persist a meaningful step and its evidence in the owning tracker |
+| Handover | Checkpoint, record the writer and stop condition, then stop writing before transfer |
+| Status | Read-only discovery and reconciliation; never modify a tracker or code |
+
+A fresh conversation has no reliable prior session state. The repository, PR,
+issue or plan supplies it. Do not require a pasted transcript; do not load unrelated
+repositories or start a recovery scan for an unrelated task.
 
 ## Where state lives
 
@@ -18,10 +34,10 @@ Put each kind of state in the one place built for it, at the moment it changes:
 | The plan for the current step | a plan file, one per step |
 | What is done, what is next, what waits on whom | the live PR description checklist; an issue or plan file before a PR exists |
 | A decision and its reason | the project's decision log, with the user's words and the date |
-| A rule that keeps holding | the project's `CLAUDE.md` |
+| A rule that keeps holding | the project's canonical `AGENTS.md` or `CLAUDE.md` |
 | What changed | the changelog and the commit messages |
 | Work in progress | a commit on a pushed branch, not a dirty tree |
-| Where things are | worktree paths, branches, how to run the checks: `CLAUDE.md` or the tracker |
+| Where things are | canonical repository instructions or the tracker: worktree paths, branches, checks |
 | Derived artifacts | source revision, approved exceptions, output checks; preserve the last accepted version |
 
 When a PR exists, keep its description authoritative for the current work. An issue tracks
@@ -59,62 +75,21 @@ For a single-writer handoff, use [PR progress and handover](references/pr-progre
 Use `delivery-loop` for active implementation and CI repair. This skill owns
 durable PR progress, review checkpoints and precise handovers.
 
-## Record the user's words
+## Decisions and check-ins
 
-A summary paraphrases, and paraphrase is where "keep my account" becomes "keep the
-accounts".
+Preserve dated decisions, explicit authorization scope and standalone check-ins. See [recovery details](references/recovery.md).
 
-- Write each decision with the user's exact phrase and the date.
-- Write the scope of an authorization, not only that one was given: "merge stuff" covered
-  the PRs open at the time. A new risky change asks again.
-- Write an open question as open, with who decides it. A guess recorded as a decision is
-  worse than a gap.
+## After a compaction or fresh session
 
-## Check-ins that stand alone
+1. If a summary exists, read its pending list and any retained verbatim turns. Otherwise
+   discover the task using the recovery protocol. Something called pending may already be done.
+2. Check live state before acting: local Git state where accessible, remote branch and
+   PR head, checks, reviews and tracker. The summary is a claim, like an agent's report.
+3. Continue the next authorized step only after ownership is established. Where the
+   summary and the world disagree, the world wins; say so in one line. If blocked or
+   ambiguous, report the exact missing evidence rather than guessing.
 
-A scheduled check-in or wakeup may fire after a compaction, or into a fresh session. Write
-its prompt so it works with no memory:
-
-- what it is about: the PR number, branch and head commit
-- what to check: CI, merge state, open threads
-- what to do in each case: red means root-cause and fix, green means merge, tick the
-  tracker and tell the user
-- the authority for that action, quoted with its date
-
-Cancel it once its job is done, so a stale prompt cannot act on a later state.
-
-## After a compaction
-
-1. Read the summary's pending list, then the verbatim turns kept after it. Something the
-   summary calls pending may already be done.
-2. Check the world before acting: `git status` and `git log` in each worktree, the PR's
-   checks and merge state, the tracker. The summary is a claim, like an agent's report.
-3. Carry on with the next step, no recap. Where the summary and the world disagree, the
-   world wins; say so in one line.
-
-## Check the work against the plan
-
-At the end of each step, and after every compaction, put the plan beside what was done:
-
-- Mark each plan step done, done and verified, or not done. A verification step in the plan
-  is work, not a note: run it, or say it was skipped and why.
-- Explain in one line any number in the plan the result disagrees with, such as a file
-  count or a test count. A wrong number in a plan hides a wrong assumption.
-- Tasks in the task list or the tracker that the summary dropped stay open until someone
-  closes them on purpose. Walk the list, not the summary's version of it.
-- Name any work done that the plan did not ask for.
-
-## Raise what does not fit
-
-Say inconsistencies and open points out loud, at the top of the report, without waiting to
-be asked:
-
-- the record contradicts itself, or the user's new words contradict an earlier decision
-- a go-ahead is being stretched past what it covered
-- an instruction has two readings, and the choice changes the outcome
-- a plan step turned out wrong, or was quietly skipped
-
-Give each the options and a recommendation, then carry on with what it does not block.
+At every checkpoint reconcile plan, evidence, contradictions and unresolved work using [recovery details](references/recovery.md).
 
 ## Before a compaction or a long pause
 

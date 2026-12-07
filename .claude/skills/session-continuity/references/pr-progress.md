@@ -6,6 +6,8 @@ exploration, but must point to the PR; do not maintain two conflicting task chec
 
 ## Start
 
+On a fresh conversation or host switch, use [recovery and host adapters](recovery.md) before selecting or changing a PR. A status request is read-only.
+
 1. Read the issue, current branch, relevant code and tests, and existing PR, if any.
 2. Break work into observable outcomes and proof tasks, not a long list of guessed edits.
    Keep the PR focused. Split independently shippable work into linked PRs.
