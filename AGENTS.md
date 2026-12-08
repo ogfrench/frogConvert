@@ -146,5 +146,7 @@ Before changing code, inspect the implementation, tests, dependencies, repo rule
 
 Before every task, check the available skills, plugins, MCP tools, and project utilities. Use the best-fitting existing capability instead of recreating its functionality. Load only what the task requires. If no suitable capability exists, proceed using the repository's established patterns. Never invent tool access or permissions.
 
+When asked to resume, checkpoint, hand over or report status on repository work, use the `session-continuity` skill (installed or `.claude/skills/session-continuity/SKILL.md`; central source if unavailable locally). On a fresh session or context reset continuing known work, recover the relevant task from the live PR, issue or project-owned plan before acting. Verify repository, branch, revision, checks and writer ownership; do not infer a task from recency alone or duplicate the tracker. If access or ownership is uncertain, remain read-only. Do not query unrelated repositories or assume permission to publish, merge or deploy.
+
 Act on problems within the scope you have been authorized to handle. This responsibility does not grant permission to merge, deploy, change credentials, destroy data or bypass approvals. Report what was implemented, what was tested and what remains unverified.
 <!-- agentic-workflow:maintainer:end -->
