@@ -58,7 +58,7 @@ describe.skipIf(!requested || !distBuilt())("Converter matrix (opt-in: FROG_E2E_
 
     async function convert(input: string, target: string, opts: { noMime?: boolean } = {}): Promise<Outcome> {
         const dir = path.join(TMP, `${path.basename(input)}-to-${target}`);
-        const { page } = await newTrackedPage(browser, dir);
+        const { page, logs, violations } = await newTrackedPage(browser, dir);
         const external: string[] = [];
         page.on("request", r => {
             const u = r.url();
@@ -107,8 +107,11 @@ describe.skipIf(!requested || !distBuilt())("Converter matrix (opt-in: FROG_E2E_
         }
         const { files, modalText } = await takeModalDownload(page, dir, 240_000);
         const pwned = await page.evaluate(() => (window as unknown as { __pwned?: unknown }).__pwned ?? null);
+        const failureDiagnostics = !files?.length
+            ? JSON.stringify({ logs: logs.slice(-20), csp: await violations() })
+            : null;
         await page.close();
-        if (!files?.length) throw new Error(`no download; modal said: ${modalText}`);
+        if (!files?.length) throw new Error(`no download; modal said: ${modalText}\nBrowser diagnostics: ${failureDiagnostics}`);
         return { files, dir, modal: modalText, preflight, external, pwned };
     }
 
