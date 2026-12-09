@@ -17,4 +17,4 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: node --input-type=module -e 'import { runCli } from "./.claude/route/comments.mjs"; process.exitCode = runCli([process.env.BASE, process.env.HEAD]);'
+        run: node --input-type=module -e 'import { runCli } from "./.claude/route/comments.mjs"; process.exitCode = runCli([process.env.BASE, process.env.HEAD, "--advisory"]);'
