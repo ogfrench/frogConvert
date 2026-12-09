@@ -7,6 +7,7 @@
     ".claude/route/comments-hook.mjs",
     ".claude/route/comments.mjs",
     ".claude/route/hook.mjs",
+    ".claude/route/log.mjs",
     ".claude/route/probe.mjs",
     ".claude/route/route.mjs",
     ".claude/skills/actions-cost",
@@ -34,12 +35,12 @@
     ".claude/skills/token-efficiency",
     ".claude/skills/visual-loop"
   ],
-  "snapshot_sha256": "e535e73f4d7a0ee279b0c63f28406e1ff6a3f7b0bc50a806cd7031e8a2c0695e",
+  "snapshot_sha256": "ff1c043991db2ff0ed37099f7fc286869c0d2c99c9d6d0c5b8be79815a226965",
   "maintainer_contract_sha256": "a5a9b6d96effd79adaac243902863c95518430f7667ec5e6e0db955571fb072b",
   "maintainer_entrypoints": [
     "AGENTS.md"
   ],
-  "source_revision": "388e35ee94da45d7f64b6814c4b52dc93fa11702",
+  "source_revision": "eb0a1317b497afaf257c3b79fcd16c5e5880fb6d",
   "knowledge": {
     "stacks": [
       "any"
