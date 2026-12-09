@@ -68,8 +68,8 @@ a permanent orchestration tier or pretend the host can spawn agents.
 - Pick the cheapest **currently available** model that passes the test cases.
   Account models and effort settings change; inspect `/model` instead of
   assuming fixed Haiku/Sonnet/Opus capabilities.
-- Hand off a self-contained brief: outcome, paths, decisions, allowed commands,
-  non-goals, required checks and a short report format.
+- Hand off a bounded brief: owner, base SHA, outcome, writable paths, decisions,
+  allowed commands, non-goals, proof, budget, stop condition and report format.
 - Keep independent reviews read-only and restrict commands. The
   `cheap-reviewer` remains a useful independent boundary until evaluation
   proves the same findings emerge without it.
@@ -83,6 +83,10 @@ a permanent orchestration tier or pretend the host can spawn agents.
   workers may share read-only canonical inputs. The main agent runs shared
   generation and acceptance checks. Workers flag source omissions or
   conflicts rather than silently repairing them.
+- Contract-dependent work (agents sharing an API, schema or event, even in
+  separate worktrees): agree the contract first, name one integration owner, and
+  prove the producer-to-consumer check at the combined final revision. Do not
+  start in parallel on an unagreed contract; passing isolated branches proves nothing.
 - An agent report is a claim. Re-check its findings, diff and test evidence
   in the main loop before merging or reporting success.
 

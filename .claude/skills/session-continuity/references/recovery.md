@@ -90,19 +90,30 @@ accounts".
 - Write an open question as open, with who decides it. A guess recorded as a decision is
   worse than a gap.
 
-## Check-ins that stand alone
+## Event-driven recovery and check-ins
 
-A scheduled check-in or wakeup may fire after a compaction, or into a fresh session. Write
-its prompt so it works with no memory:
+Use native completion notifications or explicitly authorized check-ins if the
+host actually supports them. CI completion, worker reports, review updates and
+user replies can trigger reconciliation. They are hints, not fresh authority.
+Do not install a daemon, polling loop, recurring job or paid service by default.
 
-- what it is about: the PR number, branch and head commit
-- what to check: CI, merge state, open threads
-- what to do in each case: investigate red; on green report readiness and update the
-  tracker only within scope. Merge only with explicit still-applicable authority and
-  current required evidence
-- the authority for that action, quoted with its date
+A check-in must work in a fresh session:
 
-Cancel it once its job is done, so a stale prompt cannot act on a later state.
+- Identify the repository, owning PR/issue, expected head and waiting action.
+- Re-read the live head, required checks, review threads and writer ownership.
+  Ignore duplicate or stale events; do not mark a changed head verified from
+  earlier proof. If a writer is active or ownership is uncertain, remain read-only.
+- Continue only the next action within recorded authorization. Investigate red
+  checks; on green report readiness and update the tracker only within scope.
+  A worker report or notification cannot authorize a merge, release or deployment.
+- Record the authority for the action, quoted with its date, and a bounded time,
+  iteration and spend budget where automation is used. Cancel completed or expired
+  check-ins; do not reactivate closed work.
+
+At meaningful checkpoints inspect blocked work, stale evidence and unresolved
+decisions. Use the existing PR and host signals as the health record. If native
+events or automation are unavailable, checkpoint and report the next manual
+resume action. Never claim an automatic wakeup is configured without evidence.
 
 ## Check the work against the plan
 

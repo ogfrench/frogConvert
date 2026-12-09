@@ -38,8 +38,18 @@ or start a billed run solely because this guide is installed.
    Stop on budget, permission, scope expansion, repeated failure or critical risk.
    Reframe or escalate; never weaken tests or hide open findings.
 6. Verify actual product behavior, release evidence and authorized approval
-   independently of the shipping agent. A new head makes earlier proof stale
-   until reconciled. Never report a green source check as a host test.
+   independently of the shipping agent. Use a candidate in its real consumer
+   journey (dogfood before release; before merge where feasible, and repeat
+   after merge when the delivered artifact or environment changes). Record
+   exact artifact, SHA, host, observed result and screenshots where visual.
+   An unavailable host is an explicit proof gap, not a pass. A failed required
+   journey blocks release. A new head makes earlier proof stale until reconciled.
+   Never report a green source check as a host test.
+
+Code and security review depth is risk-gated under the existing review contract
+and project rules. Use an independent second model when risk or policy warrants
+it and the host supports it; do not invent one or turn every change into a
+mandatory multi-agent review loop.
 
 Use the existing risk-gated review, session continuity and release readiness
 skills for their respective contracts. No new daemon or custom command is needed.

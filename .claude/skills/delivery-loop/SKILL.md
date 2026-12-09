@@ -31,30 +31,28 @@ commitment or merge. One executive owns delivery.
 
 ## Scope by phase
 
-Development: authorized, cohesive changes. At review-ready or a declared candidate,
-freeze scope; admit only demonstrated blockers (including critical security risks)
-and necessary proof or packaging. Every fix can regress behavior. Defer unrelated
-findings, upgrades, refactors and broad test additions. A material change reopens
-stabilization and affected final-head proof. Release only if authorized; stop.
+Develop within scope. At review-ready or a declared candidate, admit only
+demonstrated blockers (including critical security risks) and required proof or
+packaging. Defer unrelated improvements. Material changes reopen affected
+final-head proof. Release only if authorized; stop.
 
 ## Run the loop
 
-1. **Orient.** Read the user's objective and permissions, current source, tests,
-   instructions, active PRs and branch state. Identify phase, acceptance, non-goals,
-   dependencies and gates. Code/behavior outrank docs but do not prove correctness.
-2. **Plan in the PR.** Write a short checklist of outcomes and evidence. Use a durable
-   plan until a draft PR exists; reuse the owning PR, not duplicate trackers.
-   See `session-continuity` for checkpoints and handovers.
-3. **Implement deliberately.** Follow the existing stack and paved paths. Read owning
-   code, dependencies and tests before edits; fix root causes and add a targeted
-   regression. Avoid broad refactors, speculative abstractions or unrequested
-   framework changes. Use `best-practices` for relevant topic rules, `product-passport`
-   for features/maps and task proof, `architecture-gardener` only if actually
-   available and structural root causes justify it, and `visual-loop` for
-   user-facing visuals. Do not load all specialists by default. For derived
-   outputs, trace authoritative input, transformation code and output
-   contract. Flag missing source; never invent it.
-   Preserve the last accepted artifact before destructive builds.
+1. **Orient.** Read objectives, permissions, source, tests, instructions and active
+   work. Identify acceptance, scope, dependencies and gates. Code and behavior
+   outrank docs but do not establish correctness.
+2. **Plan proportionately.** For substantive or multi-step work, use a short
+   outcome and evidence checklist in the owning PR, or a durable plan before it
+   exists. Routine changes need no separate planning artifact unless required;
+   update an existing PR when affected. See `session-continuity` for handovers.
+3. **Implement deliberately.** Read owning code, dependencies and tests; fix root
+   causes, add a focused regression and use the existing stack. Avoid unrelated
+   refactors or framework changes. Retrieve relevant guidance on demand:
+   `best-practices`, `product-passport` for features, `architecture-gardener` for
+   structural defects and `visual-loop` for visual work. For derived outputs,
+   trace authoritative input, transformation code and output contract. Flag
+   missing source; never invent it. Preserve the last accepted artifact before
+   destructive builds.
 4. **Prove the result.** Establish a reproducible baseline when feasible, then
    repeat the same user journey or artifact after editing. Use test-strategy for
    proportionate test selection and session-continuity for
@@ -85,7 +83,6 @@ stabilization and affected final-head proof. Release only if authorized; stop.
 - If blocked, inspect logs and try a materially different diagnosis, not repeated
   identical retries. Continue independent safe tasks; surface a genuine access,
   decision or environment blocker with the smallest actionable next step.
-- Prioritize a working deliverable; keep checklists concise. Do not spawn work to signal activity.
 - One executive owns the authoritative PR checklist; one writer owns the PR branch at a time. Parallel agents may implement
   isolated work, but their reports require verification before ticking acceptance.
   Verify shared contracts and behavior after integrating their changes at the final head.
