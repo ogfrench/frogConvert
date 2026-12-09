@@ -9,6 +9,9 @@ description: >-
 Own the release decision for the **exact final commit**, not the appearance of green checks.
 Use `delivery-loop` for handover and scope freeze. Admit only evidenced candidate
 blockers and required proof; defer other findings. No duplicate tracker.
+Answer from the facts supplied first. Inspect live state only for an identified
+target with a usable tool; otherwise decide HOLD, name the missing proof and stop.
+Do not loop between skills or search for evidence you cannot reach.
 
 ## 1. Establish the release contract
 
@@ -28,14 +31,12 @@ Read **every downstream step** of a failing workflow. Check actual generated
 routes, DOM selectors, returned properties, URLs, paths, casing, workflow conditions,
 artifacts and unbounded work. Distinguish application, test and environment
 failures; reject tests that cannot detect regressions.
-Run test-strategy's copy-change preflight before expensive acceptance.
 
 For generated artifacts, trace source -> generator -> output -> publisher.
-Do not repair a test by removing a legitimate assertion or treating 404 as success.
-Fix the production path when it is missing; fix the test when its expectation is wrong.
-Add focused regressions for the defect. Prefer cheap route/manifest/selector smoke
-checks **before** a long browser build. If a full build takes significant time,
-measure its stages and avoid identical reruns without a new hypothesis.
+Never remove a legitimate assertion or treat 404 as success: fix the production
+path when missing, the test when its expectation is wrong, with a focused regression.
+Run cheap route/manifest/selector smoke checks and test-strategy's copy-change
+preflight **before** a long build; avoid identical reruns without a new hypothesis.
 
 ## 3. Verify packages and immutable release assets
 

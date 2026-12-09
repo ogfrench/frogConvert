@@ -21,6 +21,12 @@ repository work through [recovery and host adapters](references/recovery.md).
 | Handover | Checkpoint, record the writer and stop condition, then stop writing before transfer |
 | Status | Read-only discovery and reconciliation; never modify a tracker or code |
 
+**Verify writer ownership before any write.** Commit authorship, a request to
+resume and tool permission do not establish ownership. If another writer is
+active or handoff is unconfirmed, report stale proof and blockers in the reply
+only. Wait for verified transfer before editing files, reopening checklist items
+or posting tracker comments.
+
 A fresh conversation has no reliable prior session state. The repository, PR,
 issue or plan supplies it. Do not require a pasted transcript; do not load unrelated
 repositories or start a recovery scan for an unrelated task.
@@ -46,9 +52,10 @@ as steps finish, fail, or change; do not defer updates until the end of a sessio
 
 ## PR-first execution checklist
 
-1. Before changing a repository, list the outcomes and proof as checkboxes.
-   Use a durable issue or plan until a PR opens; then keep the PR description
-   authoritative. Replace template placeholders with specific tasks.
+1. For substantive or multi-step repository work, list outcomes and proof as
+   checkboxes. Use a durable issue or plan until a PR opens; then keep the PR
+   description authoritative. Routine changes need no separate planning artifact
+   unless required; update an existing PR when affected.
 2. Check an item only when evidence proves its acceptance criterion. Record
    the command, result, runtime and revision. Failed, blocked or unrun checks
    remain open; a commit, CI status or exported file alone may not prove
@@ -77,7 +84,7 @@ durable PR progress, review checkpoints and precise handovers.
 
 ## Decisions and check-ins
 
-Preserve dated decisions, explicit authorization scope and standalone check-ins. See [recovery details](references/recovery.md).
+Preserve dated decisions, explicit authorization scope and standalone check-ins. Reconcile native completion events only where supported. See [recovery details](references/recovery.md).
 
 ## After a compaction or fresh session
 
@@ -85,9 +92,9 @@ Preserve dated decisions, explicit authorization scope and standalone check-ins.
    discover the task using the recovery protocol. Something called pending may already be done.
 2. Check live state before acting: local Git state where accessible, remote branch and
    PR head, checks, reviews and tracker. The summary is a claim, like an agent's report.
-3. Continue the next authorized step only after ownership is established. Where the
-   summary and the world disagree, the world wins; say so in one line. If blocked or
-   ambiguous, report the exact missing evidence rather than guessing.
+3. Keep discovery read-only while ownership is unresolved. Report stale proof
+   and missing evidence in the reply. Once ownership is verified, reconcile the
+   tracker with live evidence and continue the next authorized step.
 
 At every checkpoint reconcile plan, evidence, contradictions and unresolved work using [recovery details](references/recovery.md).
 

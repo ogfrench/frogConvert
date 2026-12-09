@@ -16,7 +16,7 @@ Different files can conflict semantically. Two edits in one file can be compatib
 
 ## Execution and integration
 
-1. Give each worker a bounded task with expected behavior, relevant paths, agreed contracts, negative cases, allowed tools and non-goals.
+1. Give each worker a bounded task: owner, base SHA, expected behavior, writable paths, agreed contracts, negative cases, allowed tools, non-goals, budget and stop condition. Choose roles for the work rather than requiring fixed spec, build and test agents. Report result, revision, proof, blocker and next action to the executive before integration.
 2. Use separate worktrees, dependencies, ports and test databases where writes could interfere. Read-only reviewers must not trigger side-effecting builds in another agent's working tree.
 3. Before combining work, inspect each diff against the latest target head and reconcile API signatures, schema changes, authorization, state transitions, generated assets and migration order.
 4. Integrate through the existing PR process. Run relevant cross-feature regressions and actual user journeys on the combined revision, with races and negative cases when appropriate.

@@ -66,6 +66,20 @@ three to seven meaningful outcome/proof items when possible, and expand for risk
 - Before handover, do one fresh read of PR body, exact head, checks and open
   threads. Report current state, not the last remembered green CI result.
 
+## Worker updates and decisions
+
+When delegation is useful, the executive remains the user's point of contact.
+Workers report through the existing authorized task channel or PR, with a compact
+update: task/owner, base SHA, writable scope, result status, commit or evidence,
+blocker/question and next action. Keep confidential data in its owning project.
+Only the designated tracker owner reconciles the authoritative checklist; a
+worker report is a claim until its diff and proof have been inspected.
+
+Consolidate genuine decisions for the user, including recommendation, trade-off
+and affected scope. Record the answer and date in the project-owned decision
+record; link it from the PR where relevant. Do not copy the same state into a
+second board or global memory. Workers cannot grant release authorization.
+
 ## Execution ownership
 
 Use `delivery-loop` to execute scoped changes and diagnose CI. This reference

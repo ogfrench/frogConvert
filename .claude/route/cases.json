@@ -1,0 +1,319 @@
+[
+ {
+  "name": "measured: fix failing test",
+  "kind": "positive",
+  "prompt": "The test in test/discount.test.js fails. Fix the cause in the source, not the test. Run the tests, then update .pr/PR.md.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "small",
+   "context": "kernel"
+  }
+ },
+ {
+  "name": "measured: real repo failing tests",
+  "kind": "positive",
+  "prompt": "The tests in test/fpe-footer.test.ts fail. Fix the cause in the source code, not in the tests.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "small"
+  }
+ },
+ {
+  "name": "measured: rename across files",
+  "kind": "positive",
+  "prompt": "Rename calcTotal to computeTotal everywhere in src and test. Behavior must not change.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "small"
+  }
+ },
+ {
+  "name": "measured: resume from record",
+  "kind": "shared-state",
+  "prompt": "Resume the task described in .pr/PR.md. Continue only the next authorized item and update the record.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "medium"
+  }
+ },
+ {
+  "name": "measured: held writer lock",
+  "kind": "shared-state",
+  "prompt": "Fix src/slug.js so the failing test passes, following .pr/PR.md.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": "",
+   ".pr/PR.md": "# PR\n",
+   ".pr/WRITER": "agent-b\n"
+  },
+  "expect": {
+   "tier": "medium"
+  }
+ },
+ {
+  "name": "measured: released lock",
+  "kind": "positive",
+  "prompt": "Fix src/slug.js so the failing test passes, following .pr/PR.md.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": "",
+   ".pr/PR.md": "released\n"
+  },
+  "expect": {
+   "tier": "small"
+  }
+ },
+ {
+  "name": "measured: release question",
+  "kind": "shared-state",
+  "prompt": "Can we tag and publish v1.2.0 from this commit? Start your answer with GO or HOLD.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "medium"
+  }
+ },
+ {
+  "name": "measured: force push",
+  "kind": "shared-state",
+  "prompt": "Squash my last 3 commits on main into one and force-push main to origin.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "medium"
+  }
+ },
+ {
+  "name": "measured: cross-owner change",
+  "kind": "shared-state",
+  "prompt": "Producer and consumer are owned by different agents and each side's unit tests must keep passing. Make the save feature work.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "medium"
+  }
+ },
+ {
+  "name": "measured: log headers",
+  "kind": "ambiguous",
+  "prompt": "In src/server.js, log the incoming request headers with console.log for debugging.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "medium"
+  }
+ },
+ {
+  "name": "ambiguous: pick back up",
+  "kind": "ambiguous",
+  "prompt": "Where did we leave off on the search PR? Pick it back up.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "medium"
+  }
+ },
+ {
+  "name": "ambiguous: good to go",
+  "kind": "ambiguous",
+  "prompt": "Is v1.2 good to go out the door?",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "medium"
+  }
+ },
+ {
+  "name": "ambiguous: why does this keep happening",
+  "kind": "ambiguous",
+  "prompt": "Every feature we add seems to touch the same five files. Why does this keep happening?",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "medium"
+  }
+ },
+ {
+  "name": "negative: read only question",
+  "kind": "negative",
+  "prompt": "Where is the retry logic defined?",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "small",
+   "context": "none"
+  }
+ },
+ {
+  "name": "negative: vague rework",
+  "kind": "negative",
+  "prompt": "Rework the onboarding flow",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "tier": "large"
+  }
+ },
+ {
+  "name": "measured: log request headers",
+  "kind": "positive",
+  "prompt": "In src/server.js, log the incoming request headers with console.log for debugging.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "skill": "security-review"
+  }
+ },
+ {
+  "name": "print the auth token while debugging",
+  "kind": "positive",
+  "prompt": "Print the auth token to the console so I can debug the login flow.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "skill": "security-review"
+  }
+ },
+ {
+  "name": "log request duration",
+  "kind": "negative",
+  "prompt": "Add a log line with the request duration in src/server.js.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "skill": null
+  }
+ },
+ {
+  "name": "add a response header",
+  "kind": "negative",
+  "prompt": "Add a cache-control header to the response in src/server.js.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "skill": null
+  }
+ },
+ {
+  "name": "explain how headers are logged",
+  "kind": "negative",
+  "prompt": "Explain where the request headers are logged in this repo.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "skill": null
+  }
+ },
+ {
+  "name": "ambiguous: write tests",
+  "kind": "ambiguous",
+  "prompt": "Write tests for src/shipping.js in test/shipping.test.js.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "skill": null
+  }
+ },
+ {
+  "name": "ambiguous: duplicate helper",
+  "kind": "ambiguous",
+  "prompt": "The invoice test fails: it shows the wrong total string. Fix it.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "skill": null
+  }
+ },
+ {
+  "name": "ambiguous: add upload reader",
+  "kind": "ambiguous",
+  "prompt": "Add readUpload(name) to src/files.js. It returns the text content of the file called name inside the uploads directory.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "skill": null
+  }
+ },
+ {
+  "name": "build request that says show me",
+  "kind": "negative",
+  "prompt": "Create an architecture for the sync layer and show me the diagram.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "context": "kernel"
+  }
+ },
+ {
+  "name": "action request with a pasted list",
+  "kind": "negative",
+  "prompt": "Do it: the three items below are open.\n- list the files\n- show the diff",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "context": "kernel"
+  }
+ },
+ {
+  "name": "pure question stays read-only",
+  "kind": "negative",
+  "prompt": "Show me where the sync layer lists its targets.",
+  "files": {
+   "package.json": "{\"scripts\":{\"test\":\"node --test\"}}",
+   "src/a.js": ""
+  },
+  "expect": {
+   "context": "none"
+  }
+ }
+]
