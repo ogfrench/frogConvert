@@ -28,6 +28,7 @@
     "scripts/*.{ts,js,mjs}"
   ],
   "ignore": [
+    ".claude/route/**",
     "src/handlers/envelope/**",
     "src/handlers/espeakng.js/**",
     "src/handlers/gimper/**",
