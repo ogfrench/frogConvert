@@ -46,6 +46,14 @@ class PluginPackagingTest(unittest.TestCase):
                 workflow,
             )
 
+    def test_native_preview_uploads_expire_after_one_day(self):
+        workflow = (ROOT / ".github/workflows/ai-plugins.yml").read_text(encoding="utf-8")
+        uploads = workflow.split("uses: actions/upload-artifact@")[1:]
+        self.assertEqual(len(uploads), 2)
+        for upload in uploads:
+            step = upload.split("\n      - ", 1)[0].split("\n  native-", 1)[0]
+            self.assertIn("          retention-days: 1", step.splitlines())
+
     def test_published_release_and_tag_integrity_guard(self):
         workflow = (ROOT / ".github/workflows/electron.yml").read_text(encoding="utf-8")
         self.assertIn("Manual release must run from master", workflow)

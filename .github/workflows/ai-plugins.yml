@@ -55,6 +55,7 @@ jobs:
         with:
           name: frogconvert-ai-plugins-linux-preview
           path: dist/ai-plugins/*
+          retention-days: 1
           if-no-files-found: error
 
   native-cross-platform-probe:
@@ -109,4 +110,5 @@ jobs:
         with:
           name: frogconvert-ai-plugins-${{ matrix.target }}-preview
           path: dist/ai-plugins/*
+          retention-days: 1
           if-no-files-found: error
