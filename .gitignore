@@ -32,3 +32,6 @@ test/corpus/
 
 # Agent worktrees (Claude Code): full checkouts of this repo
 .claude/worktrees/
+
+__pycache__/
+*.pyc
