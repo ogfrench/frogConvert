@@ -9,6 +9,18 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.5.11
+
+Security and dependency maintenance; no new conversion features.
+
+- **Security:** protobufjs is pinned to 8.8.0, fixing GHSA-vr58-973w-rrxh, GHSA-85hq-9rm8-3w8q and GHSA-v773-3wx6-qc35. It is reached through ts-flp.
+- **Dependencies:** marked 18.3.0, vexflow 5.11.0, three-mesh-bvh 0.10.0, three-bvh-csg 0.0.19, Electron 45.5.0, puppeteer and puppeteer-core 25.19.0.
+- **CI:** native plugin preview artifacts expire after one day, and failed conversion tests keep browser diagnostics.
+
+No claim is made that the dependency tree is vulnerability-free or that real-host acceptance has been completed.
+
+---
+
 ## What's new in 3.5.10
 
 - Update `cross-spawn` and the Hono Node adapter in the MCP SDK dependency tree.
