@@ -10,6 +10,17 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [3.5.11] - 2026-12-13
+
+### Security
+- Pin protobufjs to 8.8.0 through a package override, fixing GHSA-vr58-973w-rrxh, GHSA-85hq-9rm8-3w8q and GHSA-v773-3wx6-qc35 (reached through ts-flp).
+
+### Dependencies
+- Update the bun-minor group (#185): marked 18.3.0, three-bvh-csg 0.0.19, three-mesh-bvh 0.10.0, vexflow 5.11.0, electron 45.5.0, puppeteer and puppeteer-core 25.19.0.
+
+### CI
+- Expire native plugin preview artifacts after one day (#194), keep browser diagnostics when a conversion test fails (#188), and update softprops/action-gh-release to 3.0.5 (#184).
+
 ## [3.5.10] - 2026-12-06
 
 ### Security
