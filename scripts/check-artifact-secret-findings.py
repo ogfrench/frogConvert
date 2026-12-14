@@ -17,6 +17,18 @@ CYNEFIN_MAPPING_HASHES = {
     "98a3df01800d8bd27c1984e7b8c2c374a2e7c40980775c0e0d7c9fc2899c0c6f",
 }
 
+# These hashes identify minified identifier-name pairs in the `names` array of the
+# Mermaid parser chunk map. Source contents are verified separately.
+MERMAID_NAME_HASHES = {
+    "21b4de79d43c26d95304fad2c78df916e97222f67f430257978132a100e52a26",
+    "e29a484ef0b22195a2cda4f5cb27323d4c36b1e12700ab3083df4ef0052f5189",
+    "27edad1ce79a9a380de49326c75a8db83f0dee6dbd78fe1c31ef4f3518ca0641",
+    "4fb2c5f7631ed732d2a466b9cad9fabc7eb3a39bcd3c5e509b8a86de44aaa9eb",
+    "2beb514e629f59eaed243857902b16cc45800fa57773805dac27298228460428",
+    "9350bf89c7a6b6be63b71b9717aafb45d68163271157c6b91b3b3a057b3778c8",
+    "97c2cd2e0eb7424f72ded5d768ff456423418165305ff7cfe2775ec0edab5d77",
+}
+
 
 def verified_public_constant(finding, dist=Path("dist"), bson=Path("node_modules/bson")):
     if finding.get("RuleID") != "generic-api-key":
@@ -56,16 +68,22 @@ def verified_cynefin_mapping(finding, dist=Path("dist"), parser=Path("node_modul
         return False
     if finding.get("StartLine") != 1 or finding.get("EndLine") != 1:
         return False
-    path = re.fullmatch(r"/scan/(assets/cynefin-[A-Za-z0-9_-]+\.js\.map)", finding.get("File", ""))
+    path = re.fullmatch(r"/scan/(assets/(?:cynefin|chunk-[A-Z0-9]+)-[A-Za-z0-9_-]+\.js\.map)", finding.get("File", ""))
     if not path or json.loads((parser / "package.json").read_text())["version"] != "1.2.1":
         return False
 
     raw = (dist / path[1]).read_bytes()
     left, right = finding["StartColumn"] - 1, finding["EndColumn"]
     mappings = re.match(rb'\{"version":3,"mappings":"([A-Za-z0-9+/;,]+)"', raw)
-    if not mappings or not mappings.start(1) <= left < right <= mappings.end(1):
-        return False
-    if hashlib.sha256(raw[left:right]).hexdigest() not in CYNEFIN_MAPPING_HASHES:
+    names = re.search(rb'"names":\[(.*?)\],"sources":\[', raw, re.DOTALL)
+    digest = hashlib.sha256(raw[left:right]).hexdigest()
+    if mappings and mappings.start(1) <= left < right <= mappings.end(1):
+        if digest not in CYNEFIN_MAPPING_HASHES:
+            return False
+    elif names and names.start(1) <= left < right <= names.end(1):
+        if digest not in MERMAID_NAME_HASHES:
+            return False
+    else:
         return False
 
     sourcemap = json.loads(raw)
