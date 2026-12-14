@@ -2,8 +2,8 @@
 name: model-delegation
 description: >-
   Choose the main agent, a reusable skill or tool, or a subagent using measured
-  quality, context and cost. Use for delegation, model splits, agent workflows,
-  orchestration design, cheaper models, and latency optimization.
+  quality, context and cost. Use for independent critique of designs or PRs,
+  model splits, agent workflows and latency optimization.
 ---
 
 # Model delegation

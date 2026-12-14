@@ -7,9 +7,10 @@ description: >-
 
 # Visual loop
 
-For a broad or high-stakes review, read `references/inspection-rubric.md` and ground each finding in an actual render or a clearly identified structural limitation. Apply project brand rules first. Keep routine fixes lightweight; don't turn the rubric into a mandatory design ceremony.
-
-**The rule:** judge real rendered output, not a description. When the user asks to compare directions, render options on the real thing, inspect them first, and show them for a choice. When the user asks to fix or build, implement the authorized change without an extra approval gate. Inspect the actual build in either case.
+For broad reviews, use `references/inspection-rubric.md`, apply brand rules first,
+and ground findings in renders or identify the limitation. For comparisons,
+render distinct options on the real page; for an authorized fix, implement it
+without another approval step. Inspect the actual build either way.
 
 ## Visual restraint and editorial quality
 
@@ -22,6 +23,7 @@ Check the most consequential defects first: misleading charts, unsourced claims,
 - Inject each option into the real built page or artifact: a stylesheet and, where
   needed, a few lines of script scoped by an attribute (`html[data-opt="b"] ...`). The
   user judges the actual content, fonts, data and neighbors, not a drawing of them.
+  Never use a generated mockup as evidence that the implementation changed.
 - Use the real words. A footer judged on placeholder text fails once the real line
   arrives. When the user says what the content usually is, rebuild the options with it.
 - Usually two or three options that differ in kind, plus "Now" for reference.
@@ -67,7 +69,7 @@ that share a premise are one option. Name it, and vary that.
 - Implement the requested fix or the selected option in real code, on a branch.
 - Shoot the real build on every state from step 2 and read it. The mock and the build
   differ more often than expected.
-- Show the user the build, then open the PR. Record what was rejected and why where the
+- Show the verified build; if it is unavailable, state the gap and show the actual code if accessible. Then open the PR when authorized. Record what was rejected and why where the
   project keeps its review log.
 
 ## 7. Briefing an agent to run the loop

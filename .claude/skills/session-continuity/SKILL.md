@@ -64,7 +64,8 @@ as steps finish, fail, or change; do not defer updates until the end of a sessio
    checks and review threads; update the checklist. Reopen verification made
    stale by later edits.
 4. Before handover, record exact head, completed work, testing, deployment,
-   unresolved reviews, risks, decisions, owner and next step in the PR.
+   unresolved reviews, risks, decisions, owner and next step in the PR. Include
+   recovery or rollback steps and explicit stop conditions for release handovers.
 5. Before review or merge, reconcile every required gate; defer only explicitly
    to a linked owning issue, never silently discard an open release blocker.
 
@@ -74,8 +75,6 @@ interruptions.
 
 See [PR progress and handover](references/pr-progress.md) for examples and
 multi-agent edits. A checklist never grants merge or deploy authority.
-
-For a single-writer handoff, use [PR progress and handover](references/pr-progress.md).
 
 ## Coordinate with Delivery Loop
 

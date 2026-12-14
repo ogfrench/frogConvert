@@ -35,12 +35,12 @@
     ".claude/skills/token-efficiency",
     ".claude/skills/visual-loop"
   ],
-  "snapshot_sha256": "cfcce890b36167e6cdf7013e4782fa4068c1e19d2ee2a77865f24b8c20d80ea4",
+  "snapshot_sha256": "d04880638133dcb9ea07eaaa88a1ce233434eeee2f65cdeb58a12cad451a0c62",
   "standing_instructions_sha256": "cc816b9545fe23f5a2e73ae86e73d15f1d53bf0518d0c48925b2235b7753e364",
   "instruction_entrypoints": [
     "AGENTS.md"
   ],
-  "source_revision": "f56c412d0106ad5beb407744ddb0548b74720a9c",
+  "source_revision": "375b606ac241c8e97db0a5f66d0029eebb1f950b",
   "knowledge": {
     "stacks": [
       "any"
