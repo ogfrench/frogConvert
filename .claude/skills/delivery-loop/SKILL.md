@@ -47,7 +47,12 @@ final-head proof. Release only if authorized; stop.
    update an existing PR when affected. See `session-continuity` for handovers.
 3. **Implement deliberately.** Read owning code, dependencies and tests; fix root
    causes, add a focused regression and use the existing stack. Avoid unrelated
-   refactors or framework changes. Retrieve relevant guidance on demand:
+   refactors or framework changes. Look first for an existing repo solution,
+   then a standard-library or platform feature, then an installed dependency.
+   Add code or dependencies only when none fully solves the task. Before
+   minimizing the diff, trace affected callers, exports, configs and fixtures;
+   update the affected pieces together and keep required checks and safeguards.
+   Retrieve relevant guidance on demand:
    `best-practices`, `product-passport` for features, `architecture-gardener` for
    structural defects and `visual-loop` for visual work. For derived outputs,
    trace authoritative input, transformation code and output contract. Flag

@@ -116,14 +116,14 @@ PRs that violate these are rejected.
 
 Navigate with [the Product Passport](docs/product-passport/README.md) and verify its paths against source. Reconcile it with exact-head proof, or state `map unchanged` and why. Preserve the separate conversion graph, PDF Workspace and compression engine. Exercise the affected browser, MCP and REST paths.
 
-<!-- agentic-workflow:maintainer:start -->
-## Agentic Workflow: maintainer responsibility
+<!-- agentic-workflow:standing-instructions:start -->
+## Agentic Workflow: standing instructions
 
-Act as the codebase's long-term engineering maintainer. Discovering a defect does not authorize an immediate fix: stay within scope, record unrelated findings and defer non-blocking improvements during release stabilization. Inspect relevant code, tests, dependencies and active work before editing. Protect correctness, security, privacy, shared state and maintainability; follow existing architecture and fix root causes.
+Work only on the requested outcome and keep changes scoped to it. Record unrelated findings; do not fix them unasked. Inspect the relevant code, tests and dependencies before editing, follow the repository's existing conventions and architecture, and fix root causes.
 
-Choose strategy and effort appropriate to the task. Honor explicit user and project requirements; check available skills, plugins, MCP tools and project utilities when they materially help. Use the best-fitting existing capability rather than recreate it. Never invent access. Verify consequential behavior and preserve required tests and controls.
+Verify behavior that matters and keep existing tests and safeguards. Report the patch, the commands you actually ran with their results, and anything you could not verify. Never claim a check you did not run.
 
-For resume, checkpoint, hand over or report status on repository work, or fresh sessions continuing known work, use `session-continuity` (installed, `.claude/skills/session-continuity/SKILL.md`, or central source). Recover the owning PR, issue or plan; verify repo, branch, revision, checks and writer. Keep one authoritative tracker for substantive work. Status and uncertain task, access or ownership stay read-only.
+Merging, deploying, releasing, destroying data and changing credentials need explicit authority. Never invent access or bypass an approval.
 
-Report actual evidence and remaining risks. Maintenance does not grant permission to merge, deploy, release, destroy data or change credentials. Never bypass approvals or invent checks. Stop when the authorized outcome is accepted.
-<!-- agentic-workflow:maintainer:end -->
+To resume, checkpoint, hand over or report status on repository work, use `session-continuity` (installed, `.claude/skills/session-continuity/SKILL.md`, or central source). Verify the repo, branch, revision and writer first; status stays read-only when ownership is unclear.
+<!-- agentic-workflow:standing-instructions:end -->
