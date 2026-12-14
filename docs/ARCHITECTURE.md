@@ -433,7 +433,7 @@ Re-introducing a previously-removed surface feature is a wire change at the surf
 
 Transport-affordance fields (`filePath`, `base64Bytes`, `outputFilePath`, `outputDir`) are an explicit carve-out: they are MCP/REST-only by necessity, since the browser UI has no filesystem to address. They do not violate alignment because they have no UI counterpart that could exist.
 
-See [AGENTS.md § rule 12](../AGENTS.md) for the enforcement rule.
+See [AGENTS.md § rule 9](../AGENTS.md) for the enforcement rule.
 
 ---
 
