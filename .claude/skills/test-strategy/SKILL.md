@@ -25,7 +25,9 @@ Do not treat a passing test as proof that the product meets requirements by defa
 4. Determine whether an *actual* end-to-end journey is required to test components
    together. For auth, account ownership, real-time games, destructive migrations,
    conversion outputs, plugin installation and cross-process workflows, favor an
-   affected real journey. Do not default every change to the entire browser suite.
+   affected real journey. For UI behavior, test keyboard, responsive and loading/error
+   states on the built interface as relevant; inspect motion in time, not only stills.
+   Use `visual-loop` for render evidence. Avoid defaulting to the entire browser suite.
 5. Separate **test coverage** from **test execution schedule**. Focused tests while
    editing; cheap PR gates on changed revisions; required risk-based broad suites and
    security checks on the final accepted SHA. Consult actions-cost for scheduling

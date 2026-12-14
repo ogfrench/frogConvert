@@ -28,7 +28,8 @@ Do not treat a checklist or scanner result as independent assurance.
    [AI/plugin boundaries](references/ai-plugin-boundaries.md).
 6. Rank findings by reproducibility, exploitability, impact and mitigations.
    Label observed issues separately from hypotheses and missing test evidence.
-7. Fix in the owning layer and run authorized/unauthorized paths. Use
+7. Check dependency provenance and differences between environments when they
+   affect the boundary. Fix in the owning layer and verify authorized and denied paths. Use
    [threat review](references/threat-review.md) selectively, and test-strategy
    for regression scope. Seek independent review for consequential boundaries.
 

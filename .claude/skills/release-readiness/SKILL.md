@@ -1,7 +1,7 @@
 ---
 name: release-readiness
 description: >-
-  Audit final-SHA merge, packaging and release readiness.
+  Audit final-SHA merge, release sequencing, packaging and rollout readiness.
 ---
 
 # Release Readiness
@@ -18,7 +18,8 @@ Do not loop between skills or search for evidence you cannot reach.
 Read the PR diff, target branch, version/tag rules, build and deploy configuration,
 lockfiles, workflow triggers and conditions, packaging code, release manifests,
 documentation and rollback path. Confirm authorization to merge/publish separately
-from evidence it is safe. Record exact head, release version and frozen scope.
+from evidence it is safe. Record exact head, release version and frozen scope. Resolve overlapping PR ownership and dependency
+order; verify migration, backup and rollback preconditions before merging.
 
 Map required gates and their actual status: passed, failed, skipped, cancelled,
 pending or not run. A green workflow with skipped visual/release jobs is **not**

@@ -36,14 +36,17 @@ review counts without repository-owner approval.
 
 1. **Frame.** Executive records outcome, requirements, actual code/behavior,
    assumptions, constraints, source revision, acceptance and authorized scope.
-   Identify what evidence would disprove the favored approach.
+   Identify what evidence would disprove the favored approach. In a design or PR
+   review, inspect the diff, tests and actual operating configuration; consider
+   incentives, cost and maintainability as well as technical correctness.
 2. **Pre-commitment review where warranted.** Ask critics with independent
    scopes (e.g., architecture/root cause, security/correctness, user/product
    effects) to read the *original* requirements and source. Do not prime them
    with the executive's rationale or other reviewers' reports.
 3. **Falsifiable feedback.** Require claim, source/line or reproduction,
    observed versus inferred status, severity, impact, counterevidence that
-   would disprove it and the smallest corrective action. Keep reviews
+   would disprove it and the smallest corrective action. Recommend fix before
+   release, explicit risk acceptance, or deferral. A proposed fix is not proof. Keep reviews
    read-only. No parallel shared-state writes.
 4. **Synthesis only if needed.** Judge merges duplicates and prioritizes
    investigation, but preserves credible minority findings and disagreements.
