@@ -13,7 +13,7 @@ describe("agent instruction files", () => {
   it("holds AGENTS.md within its line and size caps", () => {
     const agents = read("AGENTS.md");
     expect(agents.split("\n").length).toBeLessThanOrEqual(200);
-    expect(agents.length).toBeLessThanOrEqual(12500);
+    expect(agents.length).toBeLessThanOrEqual(10000);
   });
 });
 
