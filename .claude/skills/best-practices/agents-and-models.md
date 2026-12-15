@@ -14,9 +14,10 @@
   Compare task completion, regressions, cost and latency. Keep agents for measured
   independent review, isolation or parallel work.
   *(2026-10-28-test-single-loop-before-agents)*
-- **Review every commit before pushing it.** Review read-only, on a mid-size model, with a
-  fixed brief: correctness and safety, `file:line`, a concrete scenario, a word cap. The
-  `cheap-reviewer` subagent does exactly this. Verify each finding before acting on it.
+- **Have a read-only reviewer check each non-trivial commit before it is pushed.**
+  Routine, bounded fixes follow the `model-delegation` risk gate. Otherwise review read-only
+  on a mid-size model: correctness and safety, `file:line`, a concrete scenario, a word cap.
+  The `cheap-reviewer` subagent does this. Verify each finding.
   *(2026-10-11-cheap-reviews-catch-real-bugs)*
 - **Agents that share a stack, a database or rate limits run one at a time.**
   *(2026-10-11-second-stack-reloads-pages)*

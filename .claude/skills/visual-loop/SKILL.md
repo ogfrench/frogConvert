@@ -1,8 +1,8 @@
 ---
 name: visual-loop
 description: >-
-  Inspect real rendered UI, compare design options and catch visual defects.
-  Use for screenshots, redesigns and visual reviews.
+  Inspect real rendered UI, compare design options and catch visual defects,
+  including AI-looking layout. Use for screenshots, redesigns and visual reviews.
 ---
 
 # Visual loop

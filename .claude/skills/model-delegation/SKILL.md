@@ -73,7 +73,7 @@ a permanent orchestration tier or pretend the host can spawn agents.
 - Keep independent reviews read-only and restrict commands. The
   `cheap-reviewer` remains a useful independent boundary until evaluation
   proves the same findings emerge without it.
-- Parallel writes need separate worktrees, ports and state. Shared databases,
+- Parallel writes need separate worktrees, ports and state. If the tool's own worktree isolation fails, create one with `git worktree add` and hand over its path. Shared databases,
   rate limits and watched browser stacks run serially.
 - Before parallel implementation, classify tasks by shared behavior, contracts and
   invariants, not only file overlap. For independent, dependent and conflicting work,

@@ -37,4 +37,4 @@ See [example patterns](references/examples.md) for concise, reusable starting po
 - `product-passport` owns persistent product/feature maps and their maintenance after code changes.
 - `architecture-gardener` investigates structural defects and boundary drift, not diagram styling.
 - `visual-loop` owns inspecting **rendered** visual output; `diagram-craft` owns fidelity and information structure.
-- `presentation-craft` owns presentation storytelling/design. Diagram craft can supply a figure to a slide without replacing the deck workflow.
+- `presentation-story` and `presentation-design` own presentation storytelling and design. Diagram craft can supply a figure to a slide without replacing the deck workflow.

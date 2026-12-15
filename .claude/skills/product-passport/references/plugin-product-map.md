@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart TB
-  Source["Canonical skills and practices<br/>agentic-coding-setup"] --> Claude["agentic-workflow<br/>Claude Code edition"]
+  Source["Canonical skills and practices<br/>fpe-agentic-workflow"] --> Claude["agentic-workflow<br/>Claude Code edition"]
   Source --> ChatGPT["agentic-workflow<br/>ChatGPT edition"]
   Claude --> Sync["Optional user setup and reviewed project sync"]
   ChatGPT --> Host["Installed private ChatGPT plugin"]
@@ -19,8 +19,8 @@ flowchart TB
 
 | Package | Purpose and ownership | Source | Host boundary |
 | --- | --- | --- | --- |
-| `agentic-workflow` (Claude Code edition) | 24 engineering, presentation, design, writing, testing and security skills; optional Claude-specific agent, hooks and sync | `plugins/agent-workflow/` | Claude Code; installation and sync explicit |
-| `agentic-workflow` (ChatGPT edition) | The same 24 canonical skills adapted for ChatGPT | `portable/agentic-workflow/`; `scripts/package_agentic_workflow_chatgpt.py` | Private, skills-only ChatGPT edition; tools are host-provided |
+| `agentic-workflow` (Claude Code edition) | 22 engineering, presentation, design, writing, testing and security skills; optional Claude-specific agent, hooks and sync | `plugins/agent-workflow/` | Claude Code; installation and sync explicit |
+| `agentic-workflow` (ChatGPT edition) | The same 22 canonical skills adapted for ChatGPT | `portable/agentic-workflow/`; `scripts/package_agentic_workflow_chatgpt.py` | Private, skills-only ChatGPT edition; tools are host-provided |
 | `21st` | Pinned external UI tooling | `.claude-plugin/marketplace.json` | External dependency with its own behavior and version |
 
 For the coordinated workflow editions only, the release identifier is `YYYY.MM.N` (UTC year/month, monthly sequence starting at 1). This product map does not assert version equality for independent specialist or legacy products.
@@ -45,9 +45,9 @@ For the coordinated workflow editions only, the release identifier is `YYYY.MM.N
 | Issue triage and actionable backlog | `issue-management` | `delivery-loop` when explicitly executing | Doing issue mutation from an inspection |
 | Learnings and existing practices | `learning-loop` / `best-practices` | `model-delegation` only when needed | Loading the entire knowledge base |
 | Cost reduction | `actions-cost` / `netlify-cost` | `token-efficiency` | Optimizing away required verification |
-| Communications, decks, brand writing | `presentation-story` / `presentation-design` / `frogify` | `diagram-craft` for diagram assets | Implying generic workflow owns specialist product content |
+| Communications, decks, brand writing | `presentation-story` / `presentation-design` / `humanizer` | `diagram-craft` for diagram assets | Implying generic workflow owns specialist product content |
 
-The three presentation and design skills are canonical in both full workflow editions. `visual-loop` also owns visual restraint. Named presentation products such as frogViz keep authority over actual generation and export. Both full editions use the same 24 canonical skills; actual host capabilities still differ. `model-delegation` chooses how much agent/tool assistance is warranted, not a mandatory dispatcher.
+The three presentation and design skills are canonical in both full workflow editions. `visual-loop` also owns visual restraint. Named presentation products such as frogViz keep authority over actual generation and export. Both full editions use the same 22 canonical skills; actual host capabilities still differ. `model-delegation` chooses how much agent/tool assistance is warranted, not a mandatory dispatcher.
 
 ## 4. Capability and release lifecycle
 

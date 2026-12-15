@@ -50,16 +50,9 @@ just the price of a model call. Start with one agent and load skills on demand;
 Rediscovering the environment is the most common waste: where a binary lives, how to start
 the local stack, which helper runs the backend tests, how to reach the server, why a tool
 fails on this machine. The first time one costs more than a turn, write it down where the
-next session reads it: the project's `CLAUDE.md`, a project skill, or memory. Put helper
+next session reads it: the project's `CLAUDE.md` or a project skill. Put helper
 scripts in the repo, not in a session's scratch folder, which the next session cannot see.
 
-## Delegate with a full brief
-
-A vague brief costs a second round. Give the agent the files and lines, the rules it must
-keep, the exact commands to run, what not to touch, and what to report. Run agents in
-parallel only when they share no state (one local stack per working tree). If the tool's
-own worktree isolation fails, make one with `git worktree add` and hand over its path.
-Check the diff before it lands: the report is a claim.
 
 ## Ask once
 
@@ -69,4 +62,4 @@ with a recommended option. Default what has a convention and say so in a line.
 ## Report briefly
 
 What changed, what is verified, what is left, and what needs the user. No replay of the
-steps. Under about 150 words unless the user asked for a write-up.
+steps. Under about 150 words unless the user asked for a write-up or a skill defines its own report contract.

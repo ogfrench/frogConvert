@@ -62,10 +62,8 @@ may legitimately repeat cards.
 
 ## Copy and reasoning signals
 
-- "Unlock", "elevate", "empower", "seamless", "game-changing", "transform"
-- Unnamed authority such as "research proves", "leaders agree", "industry standard"
-- Repeated "not X but Y", "from X to Y", dramatic fragments and forced triads
-- Abstract subjects: "innovation", "solutions", "the future" doing magic
+Wording tells (stock words, repeated "not X but Y", forced triads, vague authority) belong to the `humanizer` skill. Check these on the slide or page:
+
 - Fabricated numbers, unsourced direct quotes, fake case studies or unwarranted precision
 - Claiming that a pilot, observation or correlation proves a causal universal result
 - Reporting activity as outcome: workshops and frameworks in place of findings
