@@ -1,7 +1,7 @@
 ---
 name: delivery-loop
 description: >-
-  Deliver authorized coding tasks through tests, PR review and release.
+  Deliver authorized coding tasks through tests and PR review, up to a verified handover.
 ---
 
 # Delivery Loop

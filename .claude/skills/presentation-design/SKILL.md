@@ -27,7 +27,7 @@ Use a template or design system as a starting point, then reuse, adapt or invent
 
 Maintain coherent typography, color, spacing and hierarchy. Keep meaningful brand signatures, even if they resemble a current design trend. Vary rhythm where the material warrants it, not to fill a variety quota. Prefer user-supplied visuals where relevant and do not silently swap them for placeholders.
 
-Use visual-restraint or design-system-adapter when their expertise materially helps; neither is an automatic gate for ordinary slide work. The visual-restraint checklist is a reference for judgment, not a set of bans.
+Use `visual-loop` (its `references/visual-restraint.md`) or `design-system-adapter` when their expertise materially helps; neither is an automatic gate for ordinary slide work. The restraint checklist is a reference for judgment, not a set of bans.
 
 When choosing between a chart, diagram, image, table or original composition, draw on the worked examples in `references/visual-reasoning.md` where helpful. It is guidance for judgment, not a required layout-selection protocol.
 

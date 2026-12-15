@@ -63,7 +63,7 @@ Search every node: `grep -i <term> .claude/knowledge/index.jsonl`.
 - [should] evaluate-skill-triggers: Test positive, negative and ambiguous skill triggers before promotion.
 - [should] limit-what-a-reviewer-runs: Tell a reviewer which commands it may run.
 - [should] measure-single-loop-before-delegation: Compare the main loop with skills and tools before adding or keeping a subagent.
-- [should] review-every-commit: Review every commit before pushing it.
+- [should] review-commits-by-risk: Have a read-only reviewer check each non-trivial commit before it is pushed.
 - [should] serial-agents-on-shared-stack: Agents that share a stack, a database or rate limits run one at a time.
 - [should] simulate-the-users-sandbox: Before shipping a skill or tool, have an agent use it inside a copy of the user's environment.
 - [should] state-the-job-first: State the user's job in one line before planning a server, auth or storage.
