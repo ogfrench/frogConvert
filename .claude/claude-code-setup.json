@@ -38,7 +38,7 @@
   "instruction_entrypoints": [
     "AGENTS.md"
   ],
-  "source_revision": "7d77dfcba145396152430596099bd98903176bac",
+  "source_revision": "e39fce900d131cbb5497960875dbd81e91f92d63",
   "knowledge": {
     "stacks": [
       "any"
