@@ -63,7 +63,7 @@ final-head proof. Release only if authorized; stop.
    repeat the same user journey or artifact after editing. Use test-strategy for
    proportionate test selection and session-continuity for
    [before/after evidence](../session-continuity/references/before-after-proof.md).
-   Complete test-strategy's copy-change preflight before expensive acceptance.
+   Use test-strategy's preflight and actions-cost's affected CI.
    Test changed behavior, negative paths and meaningful real
    journeys in an isolated environment. Distinguish static inspection, local tests,
    CI, host acceptance, deployed and production-verified. Investigate failed checks

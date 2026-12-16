@@ -135,6 +135,46 @@ is required, trigger again on the latest head or use merge-queue verification.
 - Prefer affected tests during development, complete required acceptance at the
   frozen candidate. Do not batch unrelated changes merely to amortize CI.
 
+## Affected-component policy
+
+1. Derive a component-to-check map from actual imports, build inputs, file reads,
+   workspace dependencies, manifests, deployment contracts and tests. Include
+   dynamic paths, schemas, configuration, lockfiles, runtime versions, generated
+   inputs and all transitive consumers. Do not equate folder ownership with
+   independence. Keep the map next to the existing CI selector and test it.
+2. Use the exact validated revision and an unambiguous diff base. When using Git,
+   read NUL-delimited paths (`git diff --name-only --no-renames -z BASE HEAD --`);
+   do not trim paths or split on lines. Include both sides of renames/deletions.
+   Unknown inputs, invalid history, unreadable filenames, selector or workflow
+   edits and incomplete diffs must expand validation or block. Emit reasons.
+3. Treat the policy, aggregate gate and workflow as security-sensitive. A PR
+   must not certify its own narrower mandatory coverage merely by editing these
+   files; require the full relevant checks and trusted review. Do not execute
+   untrusted PR code with elevated credentials. Protect policy via repository
+   rules and reviewed workflow ownership where supported.
+4. Distinguish candidate selection (shadow reporting) from enforced selection.
+   For a new mandatory skip boundary, inspect actual consumers and test the
+   selector against isolated, shared, unknown, renamed and policy changes.
+   Compare against existing acceptance on representative changes; exercise a
+   regression that the omitted or retained suite is supposed to detect. Keep
+   the existing full path as the fallback. Shadow need not duplicate builds.
+5. Where a complementary check can reuse prior evidence, require the exact
+   accepted input/revision, compatible environment, successful named check
+   (not merely a green workflow), and explicit proof that intervening changes
+   cannot affect it. A skip, missing or canceled run is not prior evidence.
+   If reuse cannot be established, execute the check. Manual full-validation
+   requests and mandated final release checks must not inherit stale skips.
+6. Apply low-risk improvements immediately: isolate unrelated label events from
+   explicit test requests; cache only necessary dependency downloads; avoid
+   downloading restricted source assets for synthetic-only jobs when checkout
+   exclusions and fixtures are verified; reuse already-built artifacts rather
+   than rebuilding identical bytes. Keep publication, security scans and
+   required final acceptance intact.
+7. Record the PR/commit, changed policy, representative runner-minutes, focused
+   test results, actual skipped/ran checks and rollback. Avoid duplicate
+   trackers or expensive benchmark suites unless the selection risk warrants
+   them. Missing billing data limits savings estimates, not safe implementation.
+
 ## Cache, timeout, matrix, and artifact checklist
 
 - Profile each job step and find CPU work versus idle polling/retries. Reduce

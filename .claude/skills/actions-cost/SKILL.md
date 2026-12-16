@@ -10,23 +10,19 @@ Read actual workflows, run history and [the audit reference](references/ci-audit
 
 ## 1. Inventory and measure before editing
 
-1. Read *all* `.github/workflows/*.yml` and `*.yaml`, branch rules, required
-   status checks, deployment/image publishing, releases, schedules and environments.
-   Distinguish validation, publishing, deployment, monitoring, and security jobs.
-2. For every workflow, list the events (`push`, `pull_request`, `merge_group`,
-   `workflow_dispatch`, `schedule`), branches, paths, matrices, runners and
-   concurrency groups. Identify jobs that repeat on the PR and again on merge.
+1. Read all workflows, branch rules, required checks, deployment/release triggers,
+   schedules and environments. Separate validation, delivery, monitoring and security.
+2. Inventory events, branches, paths, matrices, runners and concurrency groups.
+   Identify duplicate PR/merge work.
 3. Inspect actual job durations and counts: `gh run list`, `gh run view --json jobs`,
    GitHub MCP, or Actions > a run > Usage. Runner-minutes are the **sum of job
    times**, not workflow wall time. For billable private-repo GitHub-hosted jobs,
    Assume each job rounds up to the next minute (the billing overview does not say); confirm
    on the usage report. Apply current runner rates.
-4. Establish repo owner, public/private status, runner type, plan allowance,
-   remaining usage, storage, and budgets. Do not infer a user's personal billing
-   settings from a repo. Check current GitHub pricing, not a stale quoted rate.
-5. Write a baseline: monthly runs × billable minutes per job × runner rate,
-   plus artifact/cache storage beyond allowances, and estimate post-change savings.
-   Call out multi-architecture builds and matrix fan-out.
+4. Establish owner, visibility, runner type, allowance, storage and budgets.
+   Check current pricing; never infer billing settings from repo metadata.
+5. Estimate monthly runner cost and excess storage from actual usage; include
+   matrix fan-out and compare after rollout.
 
 ## 2. Avoid duplicate PR/merge validation
 
@@ -57,6 +53,7 @@ Read actual workflows, run history and [the audit reference](references/ci-audit
 - Batch cohesive changes with shared acceptance and rollback, not unrelated work.
   Fast checks while editing; required E2E on the final candidate. Defer non-blockers
   during stabilization. Old green E2E proves nothing new.
+- Trace affected components and reverse dependencies; use the [affected-component policy](references/ci-audit.md#affected-component-policy). Keep evidence proportionate.
 - Run test-strategy's copy-change preflight before expensive acceptance.
 - Profile critical path and summed runner-minutes separately. Shard measured
   bottlenecks with disjoint complete tests and a fail-closed aggregate gate.

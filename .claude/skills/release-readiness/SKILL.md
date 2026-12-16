@@ -21,9 +21,7 @@ documentation and rollback path. Confirm authorization to merge/publish separate
 from evidence it is safe. Record exact head, release version and frozen scope. Resolve overlapping PR ownership and dependency
 order; verify migration, backup and rollback preconditions before merging.
 
-Map required gates and their actual status: passed, failed, skipped, cancelled,
-pending or not run. A green workflow with skipped visual/release jobs is **not**
-equivalent to full acceptance. A successful preview build is not proof that
+Map actual gates: passed, failed, skipped, cancelled, pending or not run. A green workflow with skipped required jobs is not acceptance; verify the affected-CI policy and exact revision. A successful preview build is not proof that
 production-mode artifact verification passes.
 
 ## 2. Anticipate downstream failures before expensive runs
