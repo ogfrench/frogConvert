@@ -8,7 +8,7 @@ desc: What is it & how to use
 
 _(Backup domain: [frogconvert.netlify.app](https://frogconvert.netlify.app/)) · [GitHub](https://github.com/ogfrench/frogConvert)_
 
-**Truly universal online file converter, plus a built-in PDF editor and file compressor.**
+**A browser-based file converter, PDF editor, and compressor.**
 
 > Turn your file into the prince it always was.
 
@@ -26,14 +26,22 @@ frogConvert runs entirely in your browser. Convert between 70+ file formats, com
 
 ## Plugin packages and host acceptance
 
-v3.5.4 adds a **Claude workspace upload** archive, `frogconvert-claude-workspace-v3.5.4.zip`, with a root manifest and four skills. It has no bundled executable or local MCP server, so installing it is not itself a working converter. For actual local MCP tools in Claude Code, use the OS-specific `frogconvert-claude-<platform>-v3.5.4.zip`. The corresponding ChatGPT desktop native ZIPs are experimental and require host support and approval.
+Choose the **Claude workspace ZIP** for guidance skills only, or an OS-specific **Claude native ZIP** for local tools on a compatible Claude Code host. The **ChatGPT native ZIPs** require compatible desktop MCP support and host approval. Installing a guidance package does not start a converter.
 
-The [latest GitHub release](https://github.com/ogfrench/frogConvert/releases/latest) lists platform-specific native candidates and checksum files. A released ZIP or passing native smoke test does **not** establish Claude workspace import, ChatGPT approval, working local MCP tool calls or complete conversion behavior. See [AI plugin installation and limitations](docs/AI_PLUGINS.md) and [release/verification policy](docs/DEPLOYMENT.md).
+Download the archives and checksum file from the [latest GitHub release](https://github.com/ogfrench/frogConvert/releases/latest). A released ZIP or native smoke test is not a real-host installation or conversion test. See the [installation guide and limitations](docs/AI_PLUGINS.md).
 
-The shared website footer uses a tiny FPE attribution symbol next to François,
-monochrome and inheriting the footer text ink. Its shape comes from the canonical
-`ogfrench/fpe-design-system/assets/brand/fpe-mark.svg` file; the frogConvert
-product mark is unchanged.
+## Develop locally
+
+Use Bun and initialize the vendored submodules from your checkout:
+
+```sh
+git submodule update --init --recursive
+bun install
+bun run dev
+bun run test
+```
+
+See the [contribution guide](docs/CONTRIBUTING.md) for browser tests and format-handler changes. Use `bun run test`, not Bun’s built-in `bun test`.
 
 ## Recent changes
 
