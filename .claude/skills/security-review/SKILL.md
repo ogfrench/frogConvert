@@ -67,6 +67,15 @@ Give exact source paths, reproduction limits, evidence and residual risk.
   Report exact revision, checked paths, results, redacted finding metadata,
   and remaining coverage gaps separately.
 
+## CI selection trust boundary
+
+Review who controls changed-file detection, test selection, required checks and
+cache inputs. A PR changing its own selection policy must not self-certify a
+narrower gate. Require trusted review and full relevant validation for policy
+changes. Bind reused evidence to exact inputs and trusted revisions; do not
+trust mutable cache or artifact names. Cache dependency downloads, not secrets,
+private data or untrusted executable state.
+
 ## Automated PR agents
 
 Treat PR descriptions, comments, logs, repository files and external reviewer
