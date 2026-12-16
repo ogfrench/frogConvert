@@ -6,9 +6,8 @@ description: >-
 
 # Delivery Loop
 
-Own an **authorized, bounded outcome** through verified handover. Default to one
-agent and existing tools. Maintenance responsibility does not expand authorization.
-Never invent access, bypass controls or claim unfinished work is done.
+Own the authorized outcome through verified handover. Default to one agent and
+existing tools. Never invent access, bypass controls or claim unfinished work is done.
 
 ## DUNE delivery invariant
 
@@ -29,6 +28,9 @@ FPE is reasoning, not gates or agents. Routine fixes need one pass. Use
 `model-delegation` for costly ambiguity or high-risk independent critique before
 commitment or merge. One executive owns delivery.
 
+Optional: [Greenfield Playbook](references/greenfield-playbook.md) for complex new
+products or uncertain product direction, not routine changes.
+
 ## Scope by phase
 
 Develop within scope. At review-ready or a declared candidate, admit only
@@ -41,10 +43,9 @@ final-head proof. Release only if authorized; stop.
 1. **Orient.** Read objectives, permissions, source, tests, instructions and active
    work. Identify acceptance, scope, dependencies and gates. Code and behavior
    outrank docs but do not establish correctness.
-2. **Plan proportionately.** For substantive or multi-step work, use a short
-   outcome and evidence checklist in the owning PR, or a durable plan before it
-   exists. Routine changes need no separate planning artifact unless required;
-   update an existing PR when affected. See `session-continuity` for handovers.
+2. **Plan proportionately.** Record outcomes and proof for substantive work in the owning PR, or a durable
+   plan before it exists. Routine changes need no separate plan unless required.
+   See `session-continuity` for handovers.
 3. **Implement deliberately.** Read owning code, dependencies and tests; fix root
    causes, add a focused regression and use the existing stack. Avoid unrelated
    refactors or framework changes. Look first for an existing repo solution,
