@@ -18,7 +18,84 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  sync-scope:
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'fpe-agentic-workflow-sync[bot]' && github.event.pull_request.head.ref == 'chore/fpe-agentic-workflow-sync'
+    runs-on: ubuntu-latest
+    outputs:
+      fast: ${{ steps.scope.outputs.fast }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: scope
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const { execFileSync } = require('node:child_process');
+            const test = (pattern, value) => typeof value === 'string' && pattern.test(value);
+            const sha40 = /^[0-9a-f]{40}$/;
+            const sha64 = /^[0-9a-f]{64}$/;
+            const manifestPath = '.claude/claude-code-setup.json';
+            const source = { owner: 'ogfrench', repo: 'fpe-agentic-workflow' };
+            const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+            const fail = () => false;
+            async function verify() {
+              const pr = context.payload.pull_request;
+              if (!pr || pr.user.id !== 348242644 || pr.user.login !== 'fpe-agentic-workflow-sync[bot]' ||
+                  pr.head.repo?.id !== pr.base.repo?.id || pr.base.repo?.full_name !== 'ogfrench/frogConvert' ||
+                  pr.head.ref !== 'chore/fpe-agentic-workflow-sync' || pr.base.ref !== 'master') return fail();
+              const base = pr.base.sha;
+              const head = pr.head.sha;
+              if (![base, head, context.sha].every(sha => test(sha40, sha))) return fail();
+              if (git('rev-list', '--parents', '-n', '1', 'HEAD').trim() !== [context.sha, base, head].join(' ')) return fail();
+              const diff = (end) => git('diff', '--raw', '--no-abbrev', '--no-renames', '-z', base, end, '--');
+              const raw = diff(head);
+              if (!raw || raw !== diff(context.sha)) return fail();
+              const fields = raw.split('\0');
+              if (fields.pop() !== '' || fields.length % 2 !== 0 || fields.length < 4 || fields.length > 120) return fail();
+              const before = JSON.parse(git('show', `${base}:${manifestPath}`));
+              const after = JSON.parse(git('show', `${head}:${manifestPath}`));
+              const { source_revision: oldRevision, snapshot_sha256: oldSnapshot, ...beforeStable } = before;
+              const { source_revision: revision, snapshot_sha256: snapshot, ...afterStable } = after;
+              if (before.source !== 'https://github.com/ogfrench/fpe-agentic-workflow' ||
+                  JSON.stringify(beforeStable) !== JSON.stringify(afterStable) ||
+                  !test(sha40, oldRevision) || !test(sha40, revision) || oldRevision === revision ||
+                  !test(sha64, oldSnapshot) || !test(sha64, snapshot) || oldSnapshot === snapshot ||
+                  !Array.isArray(before.copied)) return fail();
+              const paths = new Map();
+              for (let i = 0; i < fields.length; i += 2) {
+                const [, blob] = fields[i].match(/^:100644 100644 [0-9a-f]{40} ([0-9a-f]{40}) M$/) || [];
+                const file = fields[i + 1];
+                if (!blob || paths.has(file)) return fail();
+                paths.set(file, blob);
+              }
+              if (!paths.delete(manifestPath)) return fail();
+              for (const [file] of paths) {
+                const [, root] = file.match(/^(\.claude\/skills\/[a-z][a-z0-9-]*)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.md$/) || [];
+                if (!root || !before.copied.includes(root)) return fail();
+              }
+              const main = await github.rest.git.getRef({ ...source, ref: 'heads/main' });
+              if (main.data.object.sha !== revision) return fail();
+              for (const [file, blob] of paths) {
+                const path = file.replace(/^\.claude\/skills\//, 'plugins/agent-workflow/skills/');
+                const item = await github.rest.repos.getContent({ ...source, ref: revision, path });
+                if (item.data.type !== 'file' || item.data.sha !== blob) return fail();
+              }
+              return true;
+            }
+            let fast = false;
+            try {
+              fast = await verify();
+            } catch {
+              core.info('Could not verify canonical sync scope; run full CI.');
+            }
+            core.setOutput('fast', String(fast));
+            if (fast) core.info('Verified canonical managed Markdown sync; app jobs not applicable.');
+
   build:
+    needs: [sync-scope]
+    if: ${{ !cancelled() && (needs.sync-scope.result != 'success' || needs.sync-scope.outputs.fast != 'true') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -131,6 +208,8 @@ jobs:
   # no sample to bootstrap from), so a red job here is a conversion that
   # actually broke.
   verify:
+    needs: [sync-scope]
+    if: ${{ !cancelled() && (needs.sync-scope.result != 'success' || needs.sync-scope.outputs.fast != 'true') }}
     # Keep LibreOffice conversion verification on a stable runner image.
     runs-on: ubuntu-24.04
 
@@ -203,6 +282,8 @@ jobs:
   # Its own job rather than a step in `build`: it needs no bun, no submodules
   # and no dist, so it has no reason to queue behind them.
   nginx:
+    needs: [sync-scope]
+    if: ${{ !cancelled() && (needs.sync-scope.result != 'success' || needs.sync-scope.outputs.fast != 'true') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -239,6 +320,8 @@ jobs:
   # README.md is expected to differ - the republish rewrites its relative links
   # to absolute ones. Any other file differing is a real divergence and fails.
   xlsx-provenance:
+    needs: [sync-scope]
+    if: ${{ !cancelled() && (needs.sync-scope.result != 'success' || needs.sync-scope.outputs.fast != 'true') }}
     runs-on: ubuntu-latest
 
     steps:
