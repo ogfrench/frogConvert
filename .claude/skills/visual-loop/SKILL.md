@@ -14,9 +14,11 @@ without another approval step. Inspect the actual build either way.
 
 ## Visual restraint and editorial quality
 
-When reviewing slides, interfaces or visual communication, evaluate purpose and comprehension before surface polish. Repeated badges, three-card layouts, gradients, decorative labels or generic claims are questions to investigate, not automatic bans. Preserve useful brand identity, comparison structures and information density; do not use aesthetic heuristics as an AI detector.
-
-Check the most consequential defects first: misleading charts, unsourced claims, inaccessible or clipped text, irrelevant imagery and unsupported precision. Inspect an actual render whenever possible, identify specific changes, and inspect the corrected output again. For an expanded critique, consult `references/visual-restraint.md` selectively alongside `references/inspection-rubric.md`. This remains part of the existing visual QA loop, not a separate mandatory gate.
+Judge whether the rendered result achieves its design and communication goals,
+not just whether it passes technical checks. Preserve useful brand expression,
+comparison and density. For substantial design changes, inspect representative
+layouts with realistic content and assets. See the [inspection rubric](references/inspection-rubric.md)
+and, if useful, [visual restraint](references/visual-restraint.md).
 
 ## 1. When options are needed, show them on the real thing
 

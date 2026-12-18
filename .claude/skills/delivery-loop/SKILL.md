@@ -64,7 +64,7 @@ final-head proof. Release only if authorized; stop.
    repeat the same user journey or artifact after editing. Use test-strategy for
    proportionate test selection and session-continuity for
    [before/after evidence](../session-continuity/references/before-after-proof.md).
-   Use test-strategy's preflight and actions-cost's affected CI.
+   Use test preflight and affected CI.
    Test changed behavior, negative paths and meaningful real
    journeys in an isolated environment. Distinguish static inspection, local tests,
    CI, host acceptance, deployed and production-verified. Investigate failed checks
@@ -81,8 +81,8 @@ final-head proof. Release only if authorized; stop.
 6. **Finish or hand off truthfully.** Merge, release, deploy or close issues only if
    authorized and the actual gates pass. Otherwise preserve work in a reviewable
    branch and put a precise next action, owner, blocker and proof gap in the PR.
-   Recheck live state before reporting completion. Use `learning-loop` to capture
-   repeatable lessons, not to replace unresolved delivery work.
+   Recheck live state. Attach revised files by verified reference, not filename.
+   Use `learning-loop` for repeatable lessons, not unresolved work.
 
 ## Recovery and limits
 
