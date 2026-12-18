@@ -13,31 +13,29 @@ Do not treat a passing test as proof that the product meets requirements by defa
 
 ## Select the test
 
-1. Identify what changed, which user outcome could break, and where the relevant
-   boundary is: pure logic, database, service, browser, external API or installed host.
-2. Inspect existing coverage. Select a focused regression that would fail on the old
-   defect when feasible. Use the [decision matrix](references/decision-matrix.md) to
-   distinguish proofs. Test changes can introduce defects too: preserve independent
-   acceptance criteria and reproduce the old failure where feasible. During
-   stabilization add only necessary proof; defer unrelated test expansion.
-3. Cover meaningful negative paths, permissions, concurrency, retries, failure
-   recovery and persistence when they are relevant. Avoid testing only mocked calls.
-4. Determine whether an *actual* end-to-end journey is required to test components
-   together. For auth, account ownership, real-time games, destructive migrations,
-   conversion outputs, plugin installation and cross-process workflows, favor an
-   affected real journey. For UI behavior, test keyboard, responsive and loading/error
-   states on the built interface as relevant; inspect motion in time, not only stills.
-   Use `visual-loop` for render evidence. Avoid defaulting to the entire browser suite.
-5. Separate **test coverage** from **test execution schedule**. Focused tests while
-   editing; cheap PR gates on changed revisions; required risk-based broad suites and
-   security checks on the final accepted SHA. Consult actions-cost for scheduling
-   and budgets, but never weaken required proof to save minutes.
-6. Use isolated state and wait for observable readiness, not arbitrary sleeps.
-   Investigate flakes rather than masking them with retries. See
-   [reliability](references/reliability.md).
-7. Record what ran, exact commit and runtime, outcomes, before/after evidence,
-   justified skips and remaining gaps. A skipped, blocked, stale or waived test is
-   **not** a pass.
+1. Before substantive coding, define acceptance and failure cases independently
+   of implementation. Identify the affected user outcome and runtime boundary.
+2. Reuse tests; prefer a regression that fails on old code. No post-hoc unit-test
+   batches to confirm the patch. Late regressions must target independent
+   requirements or discovered defects; demonstrate failure first when feasible.
+3. Default to an affected real E2E journey for cross-component product changes.
+   Use actual local auth, HTTP, data and consumer runtimes where practical.
+   Choose narrower real integration or unit proof if sufficient. Mock only where
+   necessary; disclose limits. Use the [decision matrix](references/decision-matrix.md).
+4. Prefer isolated unit tests for pure logic, parsers, arithmetic and hard-to-reach
+   cases. Cover relevant refusals, permissions, races, retries, persistence and
+   recovery; exercise real trust boundaries and competing operations.
+5. For UI, test keyboard, responsive and loading/error states as relevant; inspect
+   motion in time. Use `visual-loop`. Retain inspectable traces, screenshots, output
+   files or sanitized state dumps where useful, alongside behavioral assertions.
+6. Separate coverage from scheduling: focused checks while editing, cheap PR gates,
+   required broad/security suites on final SHA. Avoid defaulting to full browser
+   suites. Consult actions-cost. Preserve existing tests and mandatory gates.
+7. Use isolated state, observable readiness and diagnose flakes rather than hiding
+   them with retries. See [reliability](references/reliability.md).
+8. Record exact revision, runtime, outcomes, evidence, skips and gaps. Test counts
+   and coverage alone are not proof; a skipped, blocked, stale or waived test
+   is **not** a pass.
 
 For affected-component CI, test reverse dependencies and fail-closed selection; see `actions-cost`.
 

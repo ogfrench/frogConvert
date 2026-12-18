@@ -43,9 +43,10 @@ final-head proof. Release only if authorized; stop.
 1. **Orient.** Read objectives, permissions, source, tests, instructions and active
    work. Identify acceptance, scope, dependencies and gates. Code and behavior
    outrank docs but do not establish correctness.
-2. **Plan proportionately.** Record outcomes and proof for substantive work in the owning PR, or a durable
-   plan before it exists. Routine changes need no separate plan unless required.
-   See `session-continuity` for handovers.
+2. **Plan proportionately.** Before substantive coding, use `test-strategy` to
+   define acceptance, failure cases and independent proof. Record in the PR or
+   durable plan. Routine changes need no separate plan unless required. See
+   `session-continuity` for handovers.
 3. **Implement deliberately.** Read owning code, dependencies and tests; fix root
    causes, add a focused regression and use the existing stack. Avoid unrelated
    refactors or framework changes. Look first for an existing repo solution,
