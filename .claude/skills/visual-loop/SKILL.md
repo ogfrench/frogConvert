@@ -69,23 +69,19 @@ that share a premise are one option. Name it, and vary that.
 ## 6. Implement, then look again
 
 - Implement the requested fix or the selected option in real code, on a branch.
-- Shoot the real build on every state from step 2 and read it. The mock and the build
-  differ more often than expected.
-- Show the verified build; if it is unavailable, state the gap and show the actual code if accessible. Then open the PR when authorized. Record what was rejected and why where the
-  project keeps its review log.
+- Capture and inspect the real build in the relevant states. For fidelity claims,
+  retain original and candidate captures with matching inputs and recorded
+  revisions and renderers. Inspect critical regions at readable scale; use diff
+  images or region scores when they reveal what a whole-image check can miss.
+- A render from another office suite can show export breakage, not fidelity in
+  the target app. State missing proof and log rejected options where the project
+  tracks review. Show the verified build; open the PR when authorized.
 
 ## 7. Briefing an agent to run the loop
 
-Agents skip the looking unless the brief makes it the job. Write into the brief:
-
-- the states to shoot (themes, screen sizes, with and without the element);
-- the exact things to check ("the page number at bottom right reads on both themes",
-  "no headline sits over the busiest part of the background");
-- "make a contact sheet, Read it yourself, fix and reshoot until it reads";
-- the path of the sheet in the report.
-
-Then review the sheet, not the diff. One glance at a good contact sheet replaces a
-round of back and forth.
+Name the states, readable-scale checks and evidence path in the brief. Ask the
+agent to inspect the sheet, fix defects and reshoot. Review the rendered result
+rather than inferring design quality from the code diff.
 
 ## Gotchas
 
