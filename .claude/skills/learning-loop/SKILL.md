@@ -30,17 +30,17 @@ Do not silently collect private data or rewrite skills.
 
 ## Capture, from any repo
 
-**Promotion bias:** when a recurring error can be prevented by repairing code, a regression, or a reliable guard, do that before writing more guidance. Prefer adapting a canonical skill or existing rule over creating another document. A user-specified code-style default may be recorded as policy without inventing empirical defect evidence.
+**Promotion bias:** fix recurring errors with code, a regression or a reliable guard
+before adding prose. Extend existing guidance before creating another document.
+A user-specified code-style default is policy, not empirical defect evidence.
 
-**Abstract before promoting:** name the invariant across source,
-transformation and output, not the one artifact or tool. Extend an existing
-owning skill and its regressions when possible. Add a specialist only when
-repeated distinct tasks and routing evaluations justify it.
+**Abstract before promoting:** name the invariant across source, transformation
+and output. Extend an existing
+owning skill and its regressions when possible. Add a specialist only for distinct
+recurring tasks with routing evidence.
 
-**Worth a learning:** something cost real time; a review or a test found a class of bug,
-not just a bug; a tool behaved unlike its docs; the user corrected the approach; a guess
-turned out wrong. **Not worth one:** a fact about one repo (that goes in its `CLAUDE.md`),
-or anything already a practice.
+**Worth a learning:** costly errors, classes of bugs, tool quirks, user corrections,
+and disproved assumptions. Keep repo-specific facts in `CLAUDE.md`; do not duplicate practices.
 
 1. Write it with the template in `learnings/README.md`: a one-line lesson, then What
    happened, Why, Do instead, Evidence. One idea per file, `status: raw`. In the repo,
@@ -107,6 +107,7 @@ then empty that inbox with a commit in its repo.
 
 ## Retire
 
-A practice that stopped being true, or that a tool now handles, gets `status: retired` (or
-`stale` while unverified), which drops it from the topic files and bundles on the next build.
-Its learning stays, with `status: retired` and a line saying why.
+After material model or host upgrades, reassess existing guidance against native
+behavior using the [retirement procedure](references/feedback-driven-improvement.md#retire-redundant-guidance).
+Keep mandatory safeguards. An obsolete practice gets `status: retired` (`stale`
+while unverified), dropping it from bundles on rebuild; retain the learning and reason.
