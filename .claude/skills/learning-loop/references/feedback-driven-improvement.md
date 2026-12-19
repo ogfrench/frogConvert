@@ -89,3 +89,17 @@ tool trace, final outcome, missed defects, false positives, rounds, usage and CI
 cost; distinguish measured values from unavailable data. Static fixture validation
 does not execute a model. Retire overlapping guidance only when paired real tasks
 show no material regression. Never transfer private source or PR traces here.
+
+## Retire redundant guidance
+
+After material model or host upgrades, review frequently loaded instructions,
+overlapping plugins and costly delegation. Use the existing [research standards](https://github.com/ogfrench/fpe-agentic-workflow/blob/main/docs/research/README.md).
+Compare matched native and component-enabled tasks, with negative cases, quality,
+and cost per successful task. Preserve mandatory permissions, security policy and
+required verification in every arm; model compliance is not enforcement.
+Prefer verified native capabilities or executable guards to redundant prose.
+
+A true but narrower practice is a scoping decision, not an obsolete lesson.
+Record affected hosts, evidence, retained safeguards and rollback in the owning PR.
+Do not expand standing instructions, enable telemetry, start paid model runs or
+change permissions merely because a review was requested.

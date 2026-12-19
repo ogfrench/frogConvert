@@ -19,8 +19,7 @@ just the price of a model call. Start with one agent and load skills on demand;
   (`tail`, `grep -n`, `--jq`, `wc -l`). A command that dumps 500 lines costs those lines
   in every later turn.
 - Read the part of a file you need: `grep -n` first, then read with an offset and limit.
-- Do not re-read a file you just edited, and do not re-run a check that passed until the
-  code it covers has changed.
+- Skip rereads and repeat checks unless their inputs, exact-head proof, or environment changed.
 
 ## Keep context lean
 

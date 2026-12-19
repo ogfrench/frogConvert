@@ -87,9 +87,8 @@ final-head proof. Release only if authorized; stop.
 
 ## Recovery and limits
 
-- If no jobs ran, check billing, policy, permissions and scheduling. Otherwise
-  diagnose failures from job logs.
-- Diagnose failures before retrying. Do independent work, wait on a named run,
+- Before retrying, diagnose from job logs or, if no jobs ran, check billing,
+  policy, permissions and scheduling. Do independent work, wait on a named run,
   or checkpoint the missing input and next action, then pause. Resume on new
   evidence or input, not another unchanged check-in.
 - Keep one writer on the PR branch. Isolate parallel changes and verify reports.
