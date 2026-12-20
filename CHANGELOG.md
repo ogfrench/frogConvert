@@ -10,6 +10,9 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Docs
+- AGENTS.md install row now lists the submodule init step; without it three handler test files fail on a fresh clone.
+
 ## [3.5.12] - 2026-12-20
 
 ### Dependencies

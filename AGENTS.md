@@ -32,7 +32,7 @@ Canonical command list lives in [package.json](package.json). Requires [Bun](htt
 
 | Task | Command |
 |------|---------|
-| Install deps | `bun install` |
+| Install deps | `git submodule update --init --recursive`, then `bun install` (skipping the submodules breaks the tests) |
 | Dev server | `bun run dev` |
 | Build | `bun run build` |
 | Run tests | `bun run test` *(do not use bare `bun test`; it skips jsdom)* |
