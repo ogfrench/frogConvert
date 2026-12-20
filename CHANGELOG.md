@@ -13,6 +13,19 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 ### Docs
 - AGENTS.md install row now lists the submodule init step; without it three handler test files fail on a fresh clone.
 
+## [3.5.12] - 2026-12-20
+
+### Dependencies
+- Build with Vite 8.4.1 (#186) and test with Vitest 5.1.2 (#199).
+- Update the bun-minor group (#198): Electron 45.6.1, DOMPurify 3.5.1, marked 18.4.0, fflate 0.8.4, @bokuweb/zstd-wasm 0.0.28, @fontsource-variable/inter 5.3.1, fake-indexeddb 6.2.9.
+
+### CI
+- Cancel superseded PR validation runs (#207) and skip the app jobs for verified Agentic Workflow sync PRs (#210).
+- Test the agent instruction files and plugin skill metadata (#200).
+
+### Maintenance
+- Remove committed Python bytecode and ignore it (#197); clarify the README quick start and release guidance (#205); move the Agentic Workflow copies to the current upstream (#203 and the sync PRs).
+
 ## [3.5.11] - 2026-12-13
 
 ### Security
