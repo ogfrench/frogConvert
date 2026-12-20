@@ -9,6 +9,17 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.5.12
+
+Dependency and CI maintenance; no new conversion features.
+
+- **Dependencies:** Electron 45.6.1, DOMPurify 3.5.1, marked 18.4.0, fflate 0.8.4 and zstd-wasm 0.0.28. The web build now uses Vite 8 and the tests Vitest 5.
+- **CI:** superseded PR runs are cancelled, and verified workflow sync PRs skip the app jobs.
+
+No claim is made that the dependency tree is vulnerability-free or that real-host acceptance has been completed.
+
+---
+
 ## What's new in 3.5.11
 
 Security and dependency maintenance; no new conversion features.
