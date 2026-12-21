@@ -34,6 +34,7 @@ The PDF-merge pilot above remains valid as a navigation aid. The other executabl
 | User outcome | Canonical implementation | Focused proof |
 | --- | --- | --- |
 | Convert between formats | `src/core/TraversionGraph/`, `src/handlers/`, `src/conversion/` | Conversion route/handler tests plus real input→output byte/decoder inspection; negative unsupported/unreachable conversion |
+| Reorder, rotate or delete PDF pages | `src/tools/pdfOrganize.ts`, `src/mcp/tools/pdfOrganize.ts`, `src/api/routes/pdf.ts`, `src/components/PdfWorkspace/PdfWorkspace.ts` | `src/tools/pdfOrganize.test.ts`; assert page order across sources and output size when pages share resources, because page-by-page copying multiplies shared images |
 | Compress without format change | `src/core/compression/compressBatch.ts`, `resolveCompressor.ts`, `automatic.ts` | `src/core/compression/compressBatch.test.ts`, `resolveCompressor.test.ts`; test mixed batches, thresholds, failed handler and input preservation |
 | Expose local MCP and REST file tooling | `src/mcp/tools/convertFile.ts`, `src/mcp/core/fileInput.ts`, `src/api/routes/` | MCP and REST tests; invalid path/symlink/sandbox escape and errors on file writes. The MCP conversion tool calls `enforceSandboxedPath` before writing output |
 | Use browser Office conversion engine | `src/core/officeEngine/`, `src/conversion/officeRoute.ts`, `src/handlers/libreoffice.ts` | Targeted Office tests, actual representative Word/Excel/PowerPoint file fidelity in isolated browser, `.github/workflows/office-engine.yml` |

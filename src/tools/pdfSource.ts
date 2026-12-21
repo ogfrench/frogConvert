@@ -32,3 +32,25 @@ export async function loadEditablePdf(
     }
     return doc;
 }
+
+/**
+ * Reject a page that isn't in the document, before pdf-lib does.
+ *
+ * `copyPages` throws on an out-of-range index, but it throws from inside the
+ * library about an internal lookup, so asking MCP for page 999 of a three-page
+ * PDF produced a message about pdf-lib's object graph rather than about the
+ * request. The schemas on the agent surfaces cannot know the page count, so the
+ * check belongs here, where the document is open and all three surfaces reach it.
+ *
+ * Pass `fileName` when the request spans several documents.
+ */
+export function assertPagesExist(pageNums: number[], pageCount: number, fileName?: string): void {
+    const bad = [...new Set(pageNums.filter(n => !Number.isInteger(n) || n < 1 || n > pageCount))];
+    if (bad.length === 0) return;
+    const plural = pageCount === 1 ? 'page' : 'pages';
+    throw new Error(
+        `${bad.length === 1 ? 'Page' : 'Pages'} ${bad.join(', ')} ` +
+        `${bad.length === 1 ? 'does' : 'do'} not exist in this PDF${fileName ? ` (${fileName})` : ''}, ` +
+        `which has ${pageCount} ${plural}.`,
+    );
+}

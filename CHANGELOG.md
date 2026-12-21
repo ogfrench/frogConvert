@@ -10,7 +10,19 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [3.5.14] - 2026-12-21
+
+### Security
+- Pin http-cache-semantics 4.3.0, parse5 8.1.1 and plist 5.0.1 through package overrides (GHSA-f27v-pv5m-c5g6, GHSA-wp8c-jm64-5g84, GHSA-rwwr-mcmf-whxp). All three are build or test dependencies.
+
+### Fixed
+- **Organize no longer inflates the PDF.** It copied pages one at a time, so a font or image shared by every page was stored once per page: a 77 KB, 30-page PDF with one shared image came out at 2.08 MB. Pages are now copied once per source file, as Extract already did, and the same file comes out at 77 KB. Applies to the PDF editor, `pdf_organize` and `POST /pdf/organize`.
+- Organizing a page that does not exist now names the page and the file instead of returning a generic error.
+- `POST /compress` and `POST /convert` no longer fail when a filename in `X-Compress-Report` or `X-Extra-Files` is outside Latin-1 (`報告.pdf`). Those headers now escape such characters as `\uXXXX`, which `JSON.parse` reads back unchanged.
+- `POST /compress` and `POST /convert` answer a JSON body that is not an object with a 400 instead of an unhandled error.
+
 ### Docs
+- The PDF editor guide said Organize keeps fillable form fields. It drops them, as Merge does; only Watermark keeps them.
 - AGENTS.md install row now lists the submodule init step; without it three handler test files fail on a fresh clone.
 
 ## [3.5.13] - 2026-12-21

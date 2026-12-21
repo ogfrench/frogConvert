@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, PDFName, degrees } from 'pdf-lib';
 import { organize } from './pdfOrganize.ts';
 import { PdfEditCancelled } from './cancellation.ts';
 import type { PageEntry, SourceFile } from './types.ts';
@@ -161,5 +161,50 @@ describe('pdfOrganize', () => {
     const pages = Array.from({ length: 11 }, (_, i) => page(1, i + 1));
     // The load-phase checkpoint passes, the page-loop one aborts.
     await expect(organize([file], pages, abortAfter(1))).rejects.toThrow(PdfEditCancelled);
+  });
+
+  it('stores a resource shared by every page once', async () => {
+    const doc = await PDFDocument.create();
+    const shared = doc.context.register(
+      doc.context.stream(new Uint8Array(50_000), { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1] }),
+    );
+    for (let i = 0; i < 10; i++) {
+      doc.addPage().node.setXObject(PDFName.of('Shared'), shared);
+    }
+    const bytes = new Uint8Array(await doc.save());
+    const pages = Array.from({ length: 10 }, (_, i) => page(1, 10 - i));
+
+    const result = await organize([sf(1, 'doc.pdf', bytes, 10)], pages);
+
+    expect(result.bytes.length).toBeLessThan(bytes.length * 1.1);
+  });
+
+  it('keeps manifest order when sources, blanks and repeated pages interleave', async () => {
+    const sized = async (...widths: number[]) => {
+      const doc = await PDFDocument.create();
+      for (const w of widths) doc.addPage([w, 500]);
+      return new Uint8Array(await doc.save());
+    };
+    const files = [
+      sf(1, 'a.pdf', await sized(101, 102, 103), 3),
+      sf(2, 'b.pdf', await sized(201, 202), 2),
+    ];
+    const pages = [
+      page(2, 2), page(1, 3), page(1, 1, { rotation: 90 }),
+      blankPage({ blankPageSize: { width: 300, height: 500 } }),
+      page(1, 1), page(2, 1), page(1, 1, { rotation: 180 }),
+    ];
+
+    const out = await PDFDocument.load((await organize(files, pages)).bytes);
+
+    expect(out.getPages().map(p => [p.getWidth(), p.getRotation().angle])).toEqual([
+      [202, 0], [103, 0], [101, 90], [300, 0], [101, 0], [201, 0], [101, 180],
+    ]);
+  });
+
+  it('names the page and the file when a page does not exist', async () => {
+    const files = [sf(1, 'a.pdf', await makePdf(3), 3), sf(2, 'b.pdf', await makePdf(1), 1)];
+    await expect(organize(files, [page(1, 3), page(2, 4)]))
+      .rejects.toThrow('Page 4 does not exist in this PDF (b.pdf), which has 1 page.');
   });
 });

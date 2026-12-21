@@ -1,13 +1,9 @@
-import { PDFDocument, degrees } from 'pdf-lib';
-import { loadEditablePdf } from './pdfSource.ts';
+import { PDFDocument, degrees, type PDFPage } from 'pdf-lib';
+import { assertPagesExist, loadEditablePdf } from './pdfSource.ts';
 import type { FileData } from '../core/FormatHandler/FormatHandler.ts';
 import type { CorePageEntry, CoreSourceFile } from './types.ts';
 import { checkpoint } from './cancellation.ts';
 import { timestampForFilename } from '../core/utils/timestampForFilename.ts';
-
-// Yield cadence for the page loop below - checked every Nth page so the yield
-// cost stays negligible on a small document (see src/tools/cancellation.ts).
-const CHECKPOINT_INTERVAL = 10;
 
 /**
  * Create a new PDF with pages arranged according to the given PageEntry order.
@@ -31,8 +27,23 @@ export async function organize(
 
   const output = await PDFDocument.create();
 
+  // One `copyPages` call per source, as in `extract`: pdf-lib deduplicates
+  // shared fonts and images within a call but never across calls, so copying
+  // page by page stored a letterhead once per page.
+  const copiedPages = new Map<number, PDFPage>();
+  for (const sf of sourceFiles) {
+    const sourcePdf = loaded.get(sf.id)!;
+    const positions = pages.flatMap((p, i) => p.type !== 'blank' && p.sourceFileId === sf.id ? [i] : []);
+    if (!positions.length) continue;
+    const pageNums = positions.map(i => pages[i].sourcePageNum);
+    assertPagesExist(pageNums, sourcePdf.getPageCount(), sf.name);
+    await checkpoint(signal);
+    const copied = await output.copyPages(sourcePdf, pageNums.map(n => n - 1));
+    positions.forEach((position, i) => copiedPages.set(position, copied[i]));
+  }
+  await checkpoint(signal);
+
   for (let i = 0; i < pages.length; i++) {
-    if (i % CHECKPOINT_INTERVAL === 0) await checkpoint(signal);
     const page = pages[i];
     if (page.type === 'blank') {
       const w = page.blankPageSize?.width ?? 595.28;
@@ -41,10 +52,8 @@ export async function organize(
       if (page.rotation) blankPage.setRotation(degrees(page.rotation));
       continue;
     }
-    const sourcePdf = loaded.get(page.sourceFileId);
-    if (!sourcePdf) continue;
-    // copyPages uses 0-indexed
-    const [copied] = await output.copyPages(sourcePdf, [page.sourcePageNum - 1]);
+    const copied = copiedPages.get(i);
+    if (!copied) continue;
     if (page.rotation) {
       const existing = copied.getRotation().angle;
       copied.setRotation(degrees((existing + page.rotation) % 360));
