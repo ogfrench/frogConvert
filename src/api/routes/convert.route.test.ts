@@ -195,6 +195,12 @@ describe('handleConvert (JSON mode)', () => {
         expect(res.status).toBe(400);
     });
 
+    it.each([[null], [[]], ['text']])('returns 400 for a JSON body that is not an object: %j', async (body) => {
+        const res = await handleConvert(makeJsonRequest(body as unknown as object), [], makeGraph(null));
+        expect(res.status).toBe(400);
+        expect((await res.json()).error).toMatch(/JSON object/);
+    });
+
     it('returns 415 for unsupported content-type', async () => {
         const req = new Request('http://localhost/convert', {
             method: 'POST',
@@ -270,5 +276,32 @@ describe('handleConvert (warnings)', () => {
         }), [h], makeGraph(path));
         const body = await res.json();
         expect(body[0].warnings.join(' ')).toMatch(/made of pictures/);
+    });
+});
+
+describe('handleConvert (multipart mode)', () => {
+    it('lists extra files whose names are outside Latin-1', async () => {
+        const handler = makeHandler('canvas', [jpegFormat, pngFormat]);
+        handler.doConvert = vi.fn().mockResolvedValue([
+            { name: '報告_1.png', bytes: new Uint8Array([1]) },
+            { name: '報告_2.png', bytes: new Uint8Array([2]) },
+        ]);
+        const form = new FormData();
+        form.append('file', new File([new Uint8Array([0])], '報告.jpeg'));
+        form.append('outputMime', 'image/png');
+        form.append('outputExt', 'png');
+        form.append('quality', 'medium');
+        const graph = makeGraph([{ handler, format: jpegFormat }, { handler, format: pngFormat }]);
+
+        const res = await handleConvert(
+            {
+                headers: { get: (k: string) => k.toLowerCase() === 'content-type' ? 'multipart/form-data' : null },
+                formData: async () => form,
+            } as unknown as Request,
+            [handler], graph,
+        );
+
+        expect(res.status).toBe(200);
+        expect(JSON.parse(res.headers.get('X-Extra-Files')!)).toEqual(['報告_2.png']);
     });
 });

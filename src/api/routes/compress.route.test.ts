@@ -84,6 +84,20 @@ describe("POST /compress", () => {
         expect((await res.arrayBuffer()).byteLength).toBe(2000);
     });
 
+    it("reports a filename outside Latin-1 instead of failing the request", async () => {
+        const res = await handleCompress(multipart("報告-café.jpg", 4000), handlers);
+        expect(res.status).toBe(200);
+        const header = res.headers.get("X-Compress-Report")!;
+        expect(header).toMatch(/^[\x20-\x7e]+$/);
+        expect(JSON.parse(header).name).toBe("報告-café.jpg");
+    });
+
+    it.each([[null], [[]], ["text"]])("answers 400 to a JSON body that is not an object: %j", async (body) => {
+        const res = await handleCompress(json(body), handlers);
+        expect(res.status).toBe(400);
+        expect((await res.json()).error).toMatch(/JSON object/);
+    });
+
     it("defaults to the level the web UI defaults to", async () => {
         // No `level` field at all. Automatic is what someone who expressed no
         // preference gets in the browser, and the API should not differ.

@@ -105,6 +105,18 @@ describe('POST /pdf/organize', () => {
         expect(body.error).toMatch(/out of range/);
     });
 
+    it('says which page does not exist', async () => {
+        const pdf = await makePdf(3);
+        const res = await handlePdfOrganize(jsonRequest('http://x/pdf/organize', {
+            inputs: [{ base64Bytes: b64(pdf), fileName: 'passwords.pdf' }],
+            pages: [{ sourceIndex: 0, pageNum: 999 }],
+        }));
+        expect(res.status).toBe(400);
+        expect((await res.json()).error).toContain(
+            'Page 999 does not exist in this PDF (passwords.pdf), which has 3 pages.',
+        );
+    });
+
     it('handles blank page insertion', async () => {
         const pdf = await makePdf(1);
         const res = await handlePdfOrganize(jsonRequest('http://x/pdf/organize', {

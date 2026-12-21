@@ -1,6 +1,7 @@
 import type { FormatHandler, QualityPreset } from "../../core/FormatHandler/FormatHandler.ts";
 import { compressForAgents, type AgentCompressInput } from "../../core/compression/compressForAgents.ts";
 import { compressInBrowser } from "../compressInBrowser.ts";
+import { headerJson } from "../headerJson.ts";
 import mime from "mime";
 
 /**
@@ -104,7 +105,7 @@ export async function handleCompress(
             headers: {
                 "Content-Type": mime.getType(result.name) || "application/octet-stream",
                 "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(result.name)}`,
-                "X-Compress-Report": JSON.stringify(report),
+                "X-Compress-Report": headerJson(report),
             },
         });
     }
@@ -115,6 +116,10 @@ export async function handleCompress(
             body = await req.json();
         } catch {
             return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+        }
+
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return Response.json({ error: "Request body must be a JSON object" }, { status: 400 });
         }
 
         const level = parseLevel(body.level);
