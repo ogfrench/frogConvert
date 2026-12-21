@@ -3,6 +3,8 @@ name: Electron PDF.js smoke
 on:
   pull_request:
     paths:
+      - "package.json"
+      - "bun.lock"
       - "src/handlers/pdftoimg.ts"
       - "src/handlers/pdftotxt.ts"
       - "src/handlers/pdfCanvasCompress.ts"
@@ -38,6 +40,13 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb
           test -x node_modules/electron/dist/electron
           command -v xvfb-run
+      - name: Verify the embedded Node security release
+        run: |
+          ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron -e '
+            const [major, minor] = process.versions.node.split(".").map(Number);
+            console.log(`Electron ${process.versions.electron}; Node ${process.versions.node}`);
+            if (major !== 24 || minor < 24) process.exitCode = 1;
+          '
       - name: Exercise PDF thumbnail rendering inside Electron
         env:
           FROG_REQUIRE_ELECTRON: "1"

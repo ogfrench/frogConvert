@@ -9,6 +9,12 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.5.13
+
+Desktop security update. Electron 45.8.2 includes the Node.js 24.24.0 security fixes. Update the installed desktop app to get the patched runtime. No new conversion features or changes to the browser or Bun-based conversion paths.
+
+---
+
 ## What's new in 3.5.12
 
 Dependency and CI maintenance; no new conversion features.
