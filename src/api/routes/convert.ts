@@ -1,6 +1,7 @@
 import type { FormatHandler, QualityPreset } from "../../core/FormatHandler/FormatHandler.ts";
 import type { TraversionGraph } from "../../core/TraversionGraph/TraversionGraph.ts";
 import { convertForAgents } from "../../mcp/core/convert.ts";
+import { headerJson } from "../headerJson.ts";
 import mime from "mime";
 
 function parseQuality(raw: unknown): QualityPreset | undefined {
@@ -82,7 +83,7 @@ export async function handleConvert(
                 "Content-Type": outMime,
                 "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(first.name)}`,
                 ...(result.files.length > 1
-                    ? { "X-Extra-Files": JSON.stringify(result.files.slice(1).map(f => f.name)) }
+                    ? { "X-Extra-Files": headerJson(result.files.slice(1).map(f => f.name)) }
                     : {}),
                 // A binary body has no room for them, so the warnings ride in a
                 // header (e.g. that a PDF is made of pictures).
@@ -99,6 +100,10 @@ export async function handleConvert(
             body = await req.json();
         } catch {
             return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+        }
+
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return Response.json({ error: "Request body must be a JSON object" }, { status: 400 });
         }
 
         const { fileName, base64Bytes, inputMime, inputExt, outputMime, outputExt, quality: qualityRaw } = body;
