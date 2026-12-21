@@ -1,5 +1,5 @@
 import { PDFDocument, degrees, type PDFPage } from 'pdf-lib';
-import { loadEditablePdf } from './pdfSource.ts';
+import { assertPagesExist, loadEditablePdf } from './pdfSource.ts';
 import type { FileData } from '../core/FormatHandler/FormatHandler.ts';
 import { checkpoint } from './cancellation.ts';
 
@@ -13,26 +13,6 @@ const CHECKPOINT_INTERVAL = 10;
  * filesystems cap a component at 255 bytes.
  */
 const MAX_LISTED_PAGES = 6;
-
-/**
- * Reject a page that isn't in the document, before pdf-lib does.
- *
- * `copyPages` throws on an out-of-range index, but it throws from inside the
- * library about an internal lookup, so asking MCP for page 999 of a three-page
- * PDF produced a message about pdf-lib's object graph rather than about the
- * request. The schemas on the agent surfaces only check that the numbers are
- * positive integers - they cannot know the page count - so the check belongs
- * here, where the document is open and all three surfaces reach it.
- */
-function assertPagesExist(pageNums: number[], pageCount: number): void {
-    const bad = [...new Set(pageNums.filter(n => !Number.isInteger(n) || n < 1 || n > pageCount))];
-    if (bad.length === 0) return;
-    const plural = pageCount === 1 ? 'page' : 'pages';
-    throw new Error(
-        `${bad.length === 1 ? 'Page' : 'Pages'} ${bad.join(', ')} ` +
-        `${bad.length === 1 ? 'does' : 'do'} not exist in this PDF, which has ${pageCount} ${plural}.`,
-    );
-}
 
 /**
  * The part of a combined output's name that says which pages are in it.

@@ -162,21 +162,22 @@ export function toUserErrorInfo(err: unknown): UserErrorInfo {
     if (/failed to fetch|networkerror|network error|load failed|dynamically imported module|couldn'?t fetch the|err_(internet|network|connection)|net::/i.test(text)) {
         return { message: ENGINE_DOWNLOAD_FAILED_TEXT, kind: "engine_download" };
     }
-    if (/password/i.test(text)) {
-        return {
-            message: "This file looks password-protected. Remove the password and upload it again.",
-            kind: "input_issue",
-        };
-    }
     // A page that isn't in the document. `assertPagesExist` in
-    // src/tools/pdfExtract.ts already phrases this for a person - "Page 999
+    // src/tools/pdfSource.ts already phrases this for a person - "Page 999
     // does not exist in this PDF, which has 3 pages." - and names the two
     // numbers the caller needs in order to fix the request. The generic
     // fallback at the end of this function replaced all of it with "Something
     // went wrong while converting this file", which is how a precise message
     // written for exactly this case never reached any surface.
+    // Before the password rule, because the message can carry a filename.
     if (/\bdoe?s? not exist in this PDF\b/i.test(text)) {
         return { message: text, kind: "input_issue" };
+    }
+    if (/password/i.test(text)) {
+        return {
+            message: "This file looks password-protected. Remove the password and upload it again.",
+            kind: "input_issue",
+        };
     }
     // The spreadsheet handler's refusals say what to change in the file, the
     // same way: the generic fallback below replaced them on every surface.
