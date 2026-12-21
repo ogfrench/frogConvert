@@ -13,6 +13,11 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 ### Docs
 - AGENTS.md install row now lists the submodule init step; without it three handler test files fail on a fresh clone.
 
+## [3.5.13] - 2026-12-21
+
+### Security
+- Update the Electron desktop runtime to 45.8.2, which includes the Node.js 24.24.0 security fixes. Browser and Bun-based conversion paths are unchanged.
+
 ## [3.5.12] - 2026-12-20
 
 ### Dependencies
