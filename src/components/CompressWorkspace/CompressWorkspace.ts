@@ -1,4 +1,5 @@
 import "./CompressWorkspace.css";
+import { createElement } from "react";
 import { showToast } from "../Toast/Toast.tsx";
 import { formatBytes, shortenFileName } from "../utils/index.ts";
 import { isOffline, OFFLINE_MESSAGE } from "../../core/userText/userErrors.ts";
@@ -28,14 +29,13 @@ import {
   isCancelled,
   modeCopy,
 } from "../../conversion/cancellation.ts";
-import { hidePopup, showPopup, replacePopup, createPopupButton } from "../Popup/Popup.ts";
+import { hidePopup, showPopup, replacePopup } from "../Popup/Popup.ts";
 import { openFilesModal, type FilesModalSource } from "../FilesModal/FilesModal.ts";
 import { preloadGhostscript } from "../../tools/ghostscriptPreload.ts";
 import { downloadFile, downloadAsZip, timestampForFilename } from "../../conversion/download.ts";
 import { celebrateOnPopup } from "../../effects/Confetti/Confetti.ts";
-import { createDancingFrog } from "../Frogsworth/DancingFrog.ts";
 import { paintCompressCard } from "./CompressCard.tsx";
-import { resultsNode } from "./CompressResults.tsx";
+import { LevelDialog, ResultsDialog } from "./CompressDialogs.tsx";
 import {
   markCompressDirty,
   flushCompressOnHide,
@@ -563,54 +563,25 @@ function backToFiles() {
 // --- Rendering ---
 
 /**
- * The compression-level chooser, as a modal.
- *
- * Built from nodes rather than an HTML string so the labels and blurbs never
- * pass through innerHTML, and routed through `showPopup` so it inherits the
- * app's modal contract for free: Escape, backdrop dismissal, focus restore and
- * scroll lock, all from `ModalManager` instead of three bespoke listeners.
+ * The compression-level chooser, as a modal, so it gets Escape, backdrop
+ * dismissal, focus restore and scroll lock from `ModalManager`.
  */
 function openLevelPopup(): void {
-  const current = compressLevel.value;
-  const make = (tag: string, className?: string, text?: string) => {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-
-  const wrap = make("div", "cw-level-dialog");
-  wrap.appendChild(make("h2", undefined, "Compression level"));
-
-  const list = make("div", "cw-level-list");
-  list.setAttribute("role", "radiogroup");
-  list.setAttribute("aria-label", "Compression level");
-
-  for (const level of COMPRESS_LEVELS) {
-    const option = make("button", "cw-level-option") as HTMLButtonElement;
-    option.type = "button";
-    option.setAttribute("role", "radio");
-    option.setAttribute("aria-checked", String(level.value === current));
-    option.dataset.level = level.value;
-    option.appendChild(make("span", undefined, level.label));
-    option.appendChild(make("span", "cw-level-blurb", level.blurb));
-    option.addEventListener("click", () => {
+  showPopup(createElement(LevelDialog, {
+    levels: COMPRESS_LEVELS,
+    current: compressLevel.value,
+    onPick: (value) => {
       hidePopup();
-      if (level.value === compressLevel.value) return;
-      setCompressLevel(level.value);
+      if (value === compressLevel.value) return;
+      setCompressLevel(value as typeof compressLevel.value);
       markCompressDirty("manifest");
       render();
       // Mirror into the settings menu, which shows this same setting.
       window.dispatchEvent(new CustomEvent("frog:compress-level", { detail: { from: "card" } }));
-    });
-    list.appendChild(option);
-  }
-
-  wrap.appendChild(list);
-  showPopup(wrap);
-  // Land focus on the current choice so a keyboard or screen-reader user
-  // arrives at where they are, not at the top of an unlabelled list.
-  wrap.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+    },
+  }));
+  // Land on the current choice, so a keyboard user arrives where they are.
+  ui.popupBox.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
 /**
@@ -625,30 +596,15 @@ function openLevelPopup(): void {
  * footer) had to be either re-implemented here or done without.
  */
 function showResultsModal() {
-  const h2 = document.createElement("h2");
-  h2.textContent = results.some(r => r.reason === "cancelled")
-    ? "Stopped"
-    : results.length > 1 ? "Files compressed! \u{1F389}" : "File compressed! \u{1F389}";
-
-  const body = resultsNode(results);
-
-  const actions = document.createElement("div");
-  actions.className = "popup-actions-footer";
-  const n = downloadableCount();
-  if (n > 0) {
-    actions.appendChild(createPopupButton(
-      n === 1 ? "Download" : `Download ${n} files (.zip)`,
-      "btn-primary",
-      // Returned, so the repeat-click guard holds until the ZIP is built.
-      () => downloadResults(),
-    ));
-  }
-  actions.appendChild(createPopupButton("Done", "btn-secondary", () => {
-    hidePopup();
-    backToFiles();
+  replacePopup(createElement(ResultsDialog, {
+    results,
+    downloadable: downloadableCount(),
+    onDownload: () => downloadResults(),
+    onDone: () => {
+      hidePopup();
+      backToFiles();
+    },
   }));
-
-  replacePopup([h2, createDancingFrog(), body, actions]);
 }
 
 // The privacy promise deliberately lives in #compress-description, the page

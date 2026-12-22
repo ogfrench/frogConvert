@@ -1,5 +1,3 @@
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import type { CompressOutcome } from "../../core/compression/compressBatch.ts";
 import { formatBytes, shortenFileName } from "../utils/index.ts";
 import { summarize, REASON_COPY } from "./resultsSummary.ts";
@@ -24,7 +22,7 @@ function ResultRow({ result: r }: { result: CompressOutcome }) {
     );
 }
 
-function CompressResults({ results }: { results: CompressOutcome[] }) {
+export function CompressResults({ results }: { results: CompressOutcome[] }) {
     const s = summarize(results);
     return (
         <div className="cw-results-card">
@@ -50,12 +48,4 @@ function CompressResults({ results }: { results: CompressOutcome[] }) {
             </ul>
         </div>
     );
-}
-
-/** A filled node, ready to hand to the popup. */
-export function resultsNode(results: CompressOutcome[]): HTMLElement {
-    const node = document.createElement("div");
-    const root = createRoot(node);
-    flushSync(() => root.render(<CompressResults results={results} />));
-    return node;
 }

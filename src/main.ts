@@ -1,3 +1,5 @@
+import { createElement, Fragment } from "react";
+import { ChoiceView } from "./components/Popup/PopupViews.tsx";
 import './styles/global.css';
 import { mountTopBar } from "./components/TopBar/mountTopBar.tsx";
 import { initTheme } from "./components/TopBar/theme.ts";
@@ -126,26 +128,18 @@ function surfaceUnhandled(kind: string, reason: unknown) {
   if (recoveryPopupOpen) return;
   try {
     recoveryPopupOpen = true;
-    const h2 = document.createElement("h2");
-    h2.textContent = "frogConvert hit an error";
-    const p = document.createElement("p");
-    p.textContent = "The app ran into an unexpected error. Reload to try again.";
     const summary = errorSummary(reason);
-    if (summary) {
-      const detail = document.createElement("span");
-      detail.className = "muted-text";
-      detail.textContent = summary;
-      p.appendChild(document.createElement("br"));
-      p.appendChild(detail);
-    }
-    const actions = document.createElement("div");
-    actions.className = "popup-actions-footer";
-    actions.appendChild(createPopupButton("Reload", "btn-primary", () => location.reload()));
-    actions.appendChild(createPopupButton("Dismiss", "btn-secondary", () => {
-      hidePopup();
-      recoveryPopupOpen = false;
+    showPopup(createElement(ChoiceView, {
+      title: "frogConvert hit an error",
+      body: createElement(Fragment, null,
+        "The app ran into an unexpected error. Reload to try again.",
+        summary && createElement("br"),
+        summary && createElement("span", { className: "muted-text" }, summary)),
+      actions: [
+        { label: "Reload", primary: true, onClick: () => location.reload() },
+        { label: "Dismiss", onClick: () => { hidePopup(); recoveryPopupOpen = false; } },
+      ],
     }));
-    showPopup([h2, p, actions]);
   } catch (popupErr) {
     // If the popup machinery itself failed we can't do much, leave the flag
     // armed so we don't loop, and keep the console log.
@@ -810,21 +804,15 @@ window.addEventListener(EXTERNAL_FILES_EVENT, (e) => {
   // likely headed for Compress as for either of the others, so it gets a
   // seat rather than being reachable only by sharing, cancelling, and
   // switching modes by hand.
-  const h2 = document.createElement("h2");
-  h2.textContent = files.length === 1 ? "Open shared PDF" : `Open ${files.length} shared PDFs`;
-  const p = document.createElement("p");
-  p.textContent = "Edit (merge, organize, watermark), convert to another format, or compress?";
-  const actions = document.createElement("div");
-  actions.className = "popup-actions-footer";
-  actions.appendChild(createPopupButton("Edit", "btn-primary", () => {
-    hidePopup(); deliverSharedToPdfEditor(files);
+  const open = (deliver: (files: File[]) => void) => () => { hidePopup(); deliver(files); };
+  showPopup(createElement(ChoiceView, {
+    title: files.length === 1 ? "Open shared PDF" : `Open ${files.length} shared PDFs`,
+    body: "Edit (merge, organize, watermark), convert to another format, or compress?",
+    actions: [
+      { label: "Edit", primary: true, onClick: open(deliverSharedToPdfEditor) },
+      { label: "Convert", onClick: open(deliverSharedToConverter) },
+      { label: "Compress", onClick: open(deliverSharedToCompress) },
+    ],
   }));
-  actions.appendChild(createPopupButton("Convert", "btn-secondary", () => {
-    hidePopup(); deliverSharedToConverter(files);
-  }));
-  actions.appendChild(createPopupButton("Compress", "btn-secondary", () => {
-    hidePopup(); deliverSharedToCompress(files);
-  }));
-  showPopup([h2, p, actions]);
 });
 

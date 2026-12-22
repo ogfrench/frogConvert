@@ -14,6 +14,13 @@ const FROG_FRAMES = [
 export function createDancingFrog(): HTMLElement {
     const frogDiv = document.createElement("div");
     frogDiv.className = "dancing-frog";
+    attachDancingFrog(frogDiv);
+    return frogDiv;
+}
+
+/** Fill an empty `.dancing-frog` element; its children are never React's. */
+export function attachDancingFrog(frogDiv: HTMLElement | null): void {
+    if (!frogDiv || frogDiv.childElementCount) return;
     const spanA = document.createElement("span");
     const spanB = document.createElement("span");
     spanA.textContent = BASE_FRAME;
@@ -48,5 +55,4 @@ export function createDancingFrog(): HTMLElement {
         frameIndex = 0;
         crossfadeTo(BASE_FRAME);
     });
-    return frogDiv;
 }

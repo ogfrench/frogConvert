@@ -36,7 +36,7 @@ import { Icons } from '../icons.ts';
 import { showPopup, hidePopup, replacePopup, createPopupButton, showConfirmPopup, showUploadSummaryPopup, type UploadResult } from '../Popup/Popup.ts';
 import { formatBytes, escapeHTML, shortenFileName, ensureMinDuration, announce } from '../utils/index.ts';
 import { toUserErrorInfo, appendSupportContact, FEEDBACK_CONTACT_TEXT } from '../../core/userText/userErrors.ts';
-import { createDancingFrog } from '../Frogsworth/DancingFrog.ts';
+import { ExportSplitDialog, ExtractDialog, PdfResultDialog } from './PdfDialogs.tsx';
 import { celebrateOnPopup } from '../../effects/Confetti/Confetti.ts';
 import { ui, updateScrollLock, pdfQuality } from '../store/store.ts';
 import {
@@ -2270,34 +2270,7 @@ interface ExportSplitOpts {
 }
 
 function showExportSplitModal(opts: ExportSplitOpts): void {
-  const wrap = el('div', { className: 'popup-choices' });
-
-  const closeBtn = el('button', { className: 'close-btn close-btn-lg modal-close-btn', innerHTML: Icons.x(), ariaLabel: 'Close' });
-  closeBtn.addEventListener('click', () => hidePopup());
-  wrap.appendChild(closeBtn);
-
-  wrap.appendChild(el('p', { className: 'ws-sidebar-count', textContent: opts.title }));
-
-  const combClass = opts.primary === 'combined' ? 'btn-primary' : 'ws-btn';
-  const combBtn = el('button', { className: `${combClass} ws-action-btn ws-action-full`, textContent: opts.combinedLabel });
-  combBtn.addEventListener('click', () => { hidePopup(); opts.onCombined(); });
-  wrap.appendChild(combBtn);
-
-  const splitClass = opts.primary === 'split' ? 'btn-primary' : 'ws-btn';
-  const splitBtn = el('button', { className: `${splitClass} ws-action-btn ws-action-full`, textContent: opts.splitLabel });
-  if (opts.splitDisabled) {
-    splitBtn.classList.add('disabled');
-    splitBtn.setAttribute('aria-disabled', 'true');
-  } else {
-    splitBtn.addEventListener('click', () => { hidePopup(); opts.onSplit(); });
-  }
-  wrap.appendChild(splitBtn);
-
-  if (opts.splitDisabled) {
-    wrap.appendChild(el('p', { className: 'ws-sidebar-hint', textContent: opts.splitDisabled.reason }));
-  }
-
-  showPopup(wrap, false, () => hidePopup());
+  showPopup(createElement(ExportSplitDialog, { ...opts, onClose: hidePopup }), false, () => hidePopup());
 }
 
 async function handleExtractClick() {
@@ -2309,24 +2282,11 @@ async function handleExtractClick() {
 
 
 function showExtractModal(indices: number[]) {
-  const count = indices.length;
-  const wrap = el('div', { className: 'popup-choices' });
-
-  const closeBtn = el('button', { className: 'close-btn close-btn-lg modal-close-btn', innerHTML: Icons.x(), ariaLabel: 'Close' });
-  closeBtn.addEventListener('click', () => hidePopup());
-  wrap.appendChild(closeBtn);
-
-  wrap.appendChild(el('p', { className: 'ws-sidebar-count', textContent: `Extract ${count} page${count !== 1 ? 's' : ''} as` }));
-
-  const combBtn = el('button', { className: 'btn-primary ws-action-btn ws-action-full', textContent: 'Combined PDF' });
-  combBtn.addEventListener('click', () => { hidePopup(); doExtract(indices, true); });
-  wrap.appendChild(combBtn);
-
-  const sepBtn = el('button', { className: 'ws-btn ws-action-btn ws-action-full', textContent: 'One file per page' });
-  sepBtn.addEventListener('click', () => { hidePopup(); doExtract(indices, false); });
-  wrap.appendChild(sepBtn);
-
-  showPopup(wrap, false, () => hidePopup());
+  showPopup(createElement(ExtractDialog, {
+    count: indices.length,
+    onExtract: (asOne) => { void doExtract(indices, asOne); },
+    onClose: hidePopup,
+  }), false, () => hidePopup());
 }
 
 // See src/tools/cancellation.ts - the groupAsOne branch below builds its
@@ -2878,20 +2838,15 @@ function offerPartialPdfResult(done: { bytes: Uint8Array; name: string }[], zipN
   lastPdfZipName = done.length > 1 ? zipName : null;
   lastPdfCompression = null;
 
-  const h2 = el('h2', { textContent: 'Stopped' });
-  const p = el('p', {});
-  p.innerHTML = done.length === 1
-    ? `<b>${escapeHTML(shortenFileName(done[0].name, 32))}</b> was finished before you stopped, and is ready to download.`
-    : `<b>${done.length}</b> files were finished before you stopped, and are ready to download.`;
-
-  const actions = el('div', { className: 'popup-actions-footer' });
-  actions.appendChild(createPopupButton(
-    done.length > 1 ? `Download ${done.length} files (.zip)` : 'Download',
-    'btn-primary',
-    redownloadLastPdfResult,
-  ));
-  actions.appendChild(createPopupButton('Done', 'btn-secondary', hidePopup));
-  replacePopup([h2, p, actions]);
+  replacePopup(createElement(PdfResultDialog, {
+    title: 'Stopped',
+    messageHtml: done.length === 1
+      ? `<b>${escapeHTML(shortenFileName(done[0].name, 32))}</b> was finished before you stopped, and is ready to download.`
+      : `<b>${done.length}</b> files were finished before you stopped, and are ready to download.`,
+    downloadLabel: done.length > 1 ? `Download ${done.length} files (.zip)` : 'Download',
+    onDownload: redownloadLastPdfResult,
+    onDone: hidePopup,
+  }));
 }
 
 function redownloadLastPdfResult(): Promise<unknown> | void {
@@ -2904,24 +2859,17 @@ function redownloadLastPdfResult(): Promise<unknown> | void {
 }
 
 function showPdfSuccessModal(title: string, resultHTML: string) {
-  const h2 = el('h2', { textContent: title });
-  const frogDiv = createDancingFrog();
-  const p = el('p', {});
-  // Added here rather than at the eleven call sites: every tool routes its
-  // result through `setPdfResult` and its modal through here, which is the
-  // whole reason both funnels exist.
-  p.innerHTML = resultHTML + compressionNote();
-
-  const actions = el('div', { className: 'popup-actions-footer' });
-  // Names the result rather than the gesture, matching the Converter and the
-  // Compress card. "Download again" claimed a download had already happened.
-  const dlLabel = lastPdfResult.length > 1
-    ? `Download ${lastPdfResult.length} files (.zip)`
-    : 'Download';
-  actions.appendChild(createPopupButton(dlLabel, 'btn-primary', redownloadLastPdfResult));
-  actions.appendChild(createPopupButton('Done', 'btn-secondary', hidePopup));
-
-  replacePopup([h2, frogDiv, p, actions]);
+  replacePopup(createElement(PdfResultDialog, {
+    title,
+    frog: true,
+    // Added here rather than at the call sites: every tool routes its result
+    // through `setPdfResult` and its dialog through here.
+    messageHtml: resultHTML + compressionNote(),
+    // Names the result rather than the gesture, matching Convert and Compress.
+    downloadLabel: lastPdfResult.length > 1 ? `Download ${lastPdfResult.length} files (.zip)` : 'Download',
+    onDownload: redownloadLastPdfResult,
+    onDone: hidePopup,
+  }));
 
   celebrateOnPopup(ui.popupBox);
   // Deliberately no automatic download - see the note in `actions.ts`. The
