@@ -1,9 +1,10 @@
 import { createElement, Fragment } from "react";
+import { flushSync } from "react-dom";
 import { ChoiceView } from "./components/Popup/PopupViews.tsx";
 import './styles/global.css';
-import { mountTopBar } from "./components/TopBar/mountTopBar.tsx";
-import { initTheme } from "./components/TopBar/theme.ts";
+import { mountApp } from "./components/shell/mountApp.tsx";
 import { applyMode } from "./components/TopBar/formatMode.ts";
+import { initTheme } from "./components/TopBar/theme.ts";
 import { appModeStore, APP_MODES } from "./components/shell/appMode.ts";
 import { initFrogsworth } from "./components/Frogsworth/FrogsworthWidget.ts";
 import type { FormatHandler } from "./core/FormatHandler/FormatHandler.js";
@@ -56,30 +57,29 @@ import {
   resetUploadZone,
   updateCategoryText,
   clearFormatSelection,
-  initParallax,
+  updateConvertView,
   initCustomCursor,
   currentFiles,
   activeCategory,
   selectedFromIndex,
   selectedToIndex,
   allOptionsRef,
+  formatMode,
   isLoadingPhase2,
   isLoadingHandlers,
   reachableIdentifiers,
-  ui,
   formatDisplayName,
   buildAcceptString,
 } from "./components/index.ts";
-import { pdfQuality, formatMode } from "./components/store/store.ts";
+import { pdfQuality } from "./components/store/store.ts";
 import { preloadGhostscript } from "./tools/ghostscriptPreload.ts";
 import { warmHandler } from "./conversion/workerClient.ts";
 import {
   findMatchingFormat,
-  initConvertButton,
+  convert,
   getIsConverting,
   setOnConversionEnd,
 } from "./conversion/actions.ts";
-import { triggerConfetti } from "./effects/Confetti/Confetti.ts";
 import {
   markConvertDirty,
   flushConvertOnHide,
@@ -151,22 +151,12 @@ window.addEventListener("error", (ev) => surfaceUnhandled("uncaught error", ev.e
 
 initTheme();
 applyMode(formatMode.value);
-initParallax();
-initCustomCursor();
-
-// Set device-appropriate browse hint ("or click to browse" vs "or tap to browse")
-const browseHint = isTouchUi()
-  ? "or tap to browse"
-  : "or click to browse";
-for (const el of document.querySelectorAll<HTMLElement>(".upload-hint")) {
-  el.textContent = browseHint;
-}
-
-const onModeChanged = () => renderFormatOptions(allOptionsRef.value, activeCategory.value);
-mountTopBar(document.getElementById("top-bar")!, {
+mountApp(document.getElementById("app")!, {
   onPickAppMode: (mode) => pickAppMode(mode),
-  onFormatModeChanged: onModeChanged,
+  onFormatModeChanged: () => renderFormatOptions(allOptionsRef.value, activeCategory.value),
+  onConvert: () => void convert(),
 });
+initCustomCursor();
 
 initFormatModal(allOptionsRef.value, selectToFormat);
 
@@ -196,76 +186,13 @@ mobileCategoryMq.addEventListener("change", resetHiddenMobileCategory);
 
 // --- App Mode Navigation (Converter ↔ PDF Editor) ---
 
-const converterEls = ["hero-title", "category-tabs", "convert-card", "description"].map(id => document.getElementById(id)!);
-const pdfWorkspaceEl = document.getElementById("pdf-workspace")!;
-const pdfDescriptionEl = document.getElementById("pdf-description")!;
-const compressWorkspaceEl = document.getElementById("compress-workspace")!;
-const compressDescriptionEl = document.getElementById("compress-description")!;
-
-/** Elements owned by each mode; everything not in the active list gets hidden. */
-const MODE_SURFACES: Record<AppMode, HTMLElement[]> = {
-  converter: converterEls,
-  "pdf-editor": [pdfWorkspaceEl, pdfDescriptionEl],
-  compress: [compressWorkspaceEl, compressDescriptionEl],
-};
-
-const bgEmojis = {
-  converter: ["🖼️", "📝", "🎵", "🎥", "📖", "📊", "🎨", "💻", "📦"],
-  "pdf-editor": ["📄", "✂️", "💧", "🔗", "🗂️", "📑", "🔖", "👁️", "📓"],
-  compress: ["🗜️", "📉", "🤏", "🧳", "🥫", "🫙", "🍃", "🪄", "🧽"],
-};
-const bgEmojiSpans = document.querySelectorAll<HTMLSpanElement>("#bg-visuals .bg-pop span");
-
-function replayEntranceAnimations(roots: Element[]) {
-  const pairs: [HTMLElement, string][] = [];
-  for (const root of roots) {
-    const all = [
-      ...(root.matches('.entrance, .word-entrance') ? [root as HTMLElement] : []),
-      ...root.querySelectorAll<HTMLElement>('.entrance, .word-entrance'),
-    ];
-    for (const el of all)
-      pairs.push([el, el.classList.contains('entrance') ? 'entrance' : 'word-entrance']);
-  }
-  for (const [el, cls] of pairs) el.classList.remove(cls);
-  if (pairs.length) void pairs[0][0].offsetHeight; // single reflow
-  for (const [el, cls] of pairs) el.classList.add(cls);
-}
-
 function setAppMode(mode: AppMode) {
-  appModeStore.set(mode);
-
-  // Swap background emojis with pop animation
-  const set = bgEmojis[mode as keyof typeof bgEmojis] ?? bgEmojis.converter;
-  bgEmojiSpans.forEach((span, i) => {
-    if (!set[i]) return;
-    span.style.animationPlayState = "paused";
-    span.style.transition = "scale 0.2s ease-in";
-    span.style.scale = "0";
-  });
-  setTimeout(() => {
-    bgEmojiSpans.forEach((span, i) => {
-      if (!set[i]) return;
-      span.textContent = set[i];
-      span.style.transition = "scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)";
-      span.style.scale = "1";
-      setTimeout(() => {
-        span.style.animationPlayState = "";
-        span.style.scale = "";
-        span.style.transition = "";
-      }, 350);
-    });
-  }, 200);
+  // Synchronous, so the workspaces below start on a visible page.
+  flushSync(() => appModeStore.set(mode));
 
   // Entering the PDF editor with compression already enabled means the next
   // save needs Ghostscript; start fetching it now rather than then.
   if (mode === "pdf-editor" && pdfQuality.value !== "lossless") preloadGhostscript();
-
-  // Show the active mode's elements, hide every other mode's.
-  for (const m of APP_MODES) {
-    const visible = m === mode;
-    for (const el of MODE_SURFACES[m]) el.style.display = visible ? "" : "none";
-  }
-  replayEntranceAnimations(MODE_SURFACES[mode]);
 
   // Lazy surfaces: init on enter, cleanup on leave. cleanup() preserves
   // module-level state (loaded files, page order, selections, watermark
@@ -441,7 +368,7 @@ async function initCacheMissHandlers(subset: FormatHandler[]) {
 }
 
 function updateFileInputAccept() {
-  ui.fileInput.accept = buildAcceptString(allOptionsRef.value);
+  updateConvertView({ accept: buildAcceptString(allOptionsRef.value) });
 }
 
 function computeReachability() {
@@ -624,8 +551,6 @@ if (typeof window !== "undefined") {
   window.addEventListener("offline", repaintForConnectivity);
 }
 
-initConvertButton();
-
 // --- Session persistence: flush on hide, restore on cold start ---
 
 function attemptConvertRestore(): void {
@@ -695,23 +620,6 @@ initFrogsworth(() => {
     pdfTool: onPdf ? _pdfWsModule?.getActiveTool() : undefined,
   };
 });
-
-// --- Footer Confetti ---
-
-const footerConfettiBtn = document.querySelector("#footer-confetti-btn");
-if (footerConfettiBtn) {
-  footerConfettiBtn.addEventListener("click", () => {
-    triggerConfetti();
-  });
-
-  const confettiMq = window.matchMedia("(max-width: 1100px), (max-height: 350px)");
-  const updateConfettiPlacement = (mobile: boolean) => {
-    footerConfettiBtn.classList.toggle("confetti-below-footer", mobile);
-    document.body.appendChild(footerConfettiBtn);
-  };
-  updateConfettiPlacement(confettiMq.matches);
-  confettiMq.addEventListener("change", (e) => updateConfettiPlacement(e.matches));
-}
 
 import { registerPWA } from "./pwa/registerSW";
 import { initShareTargetAndLaunchQueue } from "./pwa/shareTarget";

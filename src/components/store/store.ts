@@ -4,67 +4,6 @@ import normalizeMimeType from "../../core/utils/normalizeMimeType.ts";
 import { fileExtensionsOf, aliasesOf } from "../../core/FormatHandler/detectFormat.ts";
 import { createStore, type Store } from "../lib/createStore.ts";
 
-// --- DOM element references (lazy-initialized to allow testing) ---
-const uiInternal: Record<string, any> = {};
-
-const SELECTORS: Record<string, string> = {
-  fileInput: "#file-input",
-  uploadZone: "#upload-zone",
-  uploadText: "#upload-zone .upload-text",
-  uploadHint: "#upload-zone .upload-hint",
-  uploadFileInfo: ".upload-file-info",
-  uploadFileName: ".upload-file-name",
-  uploadLabel: "#upload-label",
-  expandFilesBtn: "#expand-files-btn",
-  replaceFileBtn: "#replace-file-btn",
-  removeFileBtn: "#remove-file-btn",
-  convertButton: "#convert-button",
-  libreofficeNotice: "#libreoffice-notice",
-  formatSelector: "#format-selector",
-  categoryTabs: "#category-tabs",
-};
-
-export const ui = new Proxy({} as any, {
-  get(_, prop: string) {
-    if (prop in uiInternal) return uiInternal[prop];
-
-    const selector = SELECTORS[prop];
-    if (selector) {
-      if (typeof document === "undefined") {
-        console.warn(`Attempted to access ui.${prop} in a non-browser environment.`);
-        return null;
-      }
-      uiInternal[prop] = document.querySelector(selector);
-      return uiInternal[prop];
-    }
-
-    // Safety check for developer errors
-    if (typeof prop === "string" && !["then", "toJSON", "constructor"].includes(prop)) {
-      console.error(`UI element "${prop}" not found in SELECTORS map.`);
-    }
-    return undefined;
-  },
-  set(_, prop: string, value: any) {
-    uiInternal[prop] = value;
-    return true;
-  },
-}) as {
-  fileInput: HTMLInputElement;
-  uploadZone: HTMLDivElement;
-  uploadText: HTMLParagraphElement;
-  uploadHint: HTMLParagraphElement;
-  uploadFileInfo: HTMLDivElement;
-  uploadFileName: HTMLSpanElement;
-  uploadLabel: HTMLLabelElement;
-  expandFilesBtn: HTMLButtonElement;
-  replaceFileBtn: HTMLButtonElement;
-  removeFileBtn: HTMLButtonElement;
-  convertButton: HTMLButtonElement;
-  libreofficeNotice: HTMLDivElement;
-  formatSelector: HTMLButtonElement;
-  categoryTabs: HTMLElement;
-};
-
 import { ABSOLUTE_MAX_FILES } from "../../constants/ui.ts";
 
 // --- File upload safeguards ---
@@ -186,8 +125,8 @@ const PLUS_FORMATS = new Set([
 /** A store that older code still reads and writes through `.value`. */
 export type Box<T> = Store<T> & { value: T };
 
-function box<T>(initial: T): Box<T> {
-  const store = createStore(initial);
+function box<T>(initial: T, prerendered?: T): Box<T> {
+  const store = createStore(initial, prerendered);
   return {
     ...store,
     get value() { return store.get(); },
@@ -208,7 +147,7 @@ export const formatMode = box<FormatMode>((() => {
   if (saved === "all" || saved === "advanced") return "all";
   if (saved === "plus") return "plus";
   return "core";
-})());
+})(), "core");
 
 /**
  * Compression: one control, three independent settings.
@@ -264,7 +203,7 @@ function persisted<T extends QualityLevel>(
   fallback: T,
 ): Box<T> {
   const saved = safeGetLocalStorage(key);
-  return box((allowed as readonly string[]).includes(saved ?? "") ? saved as T : fallback);
+  return box((allowed as readonly string[]).includes(saved ?? "") ? saved as T : fallback, fallback);
 }
 
 function persist(key: string, value: string) {
@@ -450,47 +389,6 @@ export function isFormatVisible(format: FileFormat, mode: FormatMode): boolean {
   const f = format.format.toLowerCase();
   if (mode === "core") return CORE_FORMATS.has(f);
   return PLUS_FORMATS.has(f);
-}
-
-// --- UI Helpers ---
-export function bindDragAndDropVisuals(
-  element: HTMLElement,
-  activeClass: string = "drag-over",
-  getOptions?: () => Array<{ format: FileFormat; handler: FormatHandler }>,
-) {
-  let dragCount = 0;
-  window.addEventListener("dragenter", (e) => {
-    if (!(e.dataTransfer?.types ?? []).includes("Files")) return;
-    if (++dragCount !== 1) return;
-    if (getOptions) {
-      const opts = getOptions();
-      if (opts.length > 0) {
-        const items = Array.from(e.dataTransfer?.items ?? []);
-        const allRejected = items.length > 0 && items.every(item => {
-          if (!item.type || item.type === "application/octet-stream") return false;
-          return !opts.some(o => o.format.from && o.format.mime === item.type);
-        });
-        if (allRejected) {
-          element.classList.add("drag-reject");
-          return;
-        }
-      }
-    }
-    element.classList.add(activeClass);
-  });
-  window.addEventListener("dragleave", (e) => {
-    if (!(e.dataTransfer?.types ?? []).includes("Files")) return;
-    dragCount = Math.max(0, dragCount - 1);
-    if (dragCount === 0) {
-      element.classList.remove(activeClass);
-      element.classList.remove("drag-reject");
-    }
-  });
-  window.addEventListener("drop", () => {
-    dragCount = 0;
-    element.classList.remove(activeClass);
-    element.classList.remove("drag-reject");
-  });
 }
 
 /** Build the `accept` attribute string for a file input from the current format list. */

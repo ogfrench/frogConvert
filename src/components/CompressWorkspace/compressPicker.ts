@@ -1,0 +1,42 @@
+import { createRef } from "react";
+import { createSlot } from "../lib/slot.ts";
+
+/** Filled by the workspace once its code has loaded. */
+export const compressCard = createSlot();
+
+export const compressInput = createRef<HTMLInputElement>();
+
+/** Everything this surface takes. `.pdf` as well as the MIME, because some
+ *  browsers hand over an empty type for a PDF picked from disk. */
+export const ALL_ACCEPT = "image/*,audio/*,video/*,application/pdf,.pdf";
+
+/**
+ * Whether the next successful pick replaces the batch instead of adding to it.
+ *
+ * One input serves the drop zone, the category pills and the replace button, and
+ * a dismissed picker fires no event at all - so a flag set at click time would
+ * survive that and turn the next drop-zone pick into a replace. Every caller
+ * goes through `openPicker`, which rewrites the flag on each open, so the last
+ * control pressed is always the one that decides.
+ */
+let replaceOnPick = false;
+
+export function openPicker(accept = "", replace = false) {
+  const input = compressInput.current;
+  if (!input) return;
+  replaceOnPick = replace;
+  input.accept = accept || ALL_ACCEPT;
+  input.click();
+}
+
+let receive: (files: File[], replace: boolean) => void = () => { };
+
+export const onCompressPick = (handler: typeof receive) => { receive = handler; };
+
+export function takePicked(input: HTMLInputElement) {
+  const files = Array.from(input.files ?? []);
+  const replace = replaceOnPick;
+  replaceOnPick = false;
+  input.value = "";
+  receive(files, replace);
+}

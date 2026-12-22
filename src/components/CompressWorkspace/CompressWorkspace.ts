@@ -9,7 +9,7 @@ import {
   LARGE_FILE_WARN_SIZE,
   compressBatchBudget,
 } from "../../constants/ui.ts";
-import { ui, allOptionsRef, compressLevel, setCompressLevel, COMPRESS_LEVEL_CHOICES, CATEGORY_LABELS, type CompressLevel } from "../store/store.ts";
+import { allOptionsRef, compressLevel, setCompressLevel, COMPRESS_LEVEL_CHOICES, CATEGORY_LABELS, type CompressLevel } from "../store/store.ts";
 import { findMatchingFormat } from "../../core/FormatHandler/detectFormat.ts";
 import {
   compressBatch,
@@ -34,7 +34,9 @@ import { openFilesModal, type FilesModalSource } from "../FilesModal/FilesModal.
 import { preloadGhostscript } from "../../tools/ghostscriptPreload.ts";
 import { downloadFile, downloadAsZip, timestampForFilename } from "../../conversion/download.ts";
 import { celebrateOnPopup } from "../../effects/Confetti/Confetti.ts";
-import { paintCompressCard } from "./CompressCard.tsx";
+import { CompressCard } from "./CompressCard.tsx";
+import { compressCard, onCompressPick, openPicker } from "./compressPicker.ts";
+import { fillSlot } from "../lib/slot.ts";
 import { LevelDialog, ResultsDialog } from "./CompressDialogs.tsx";
 import {
   markCompressDirty,
@@ -84,8 +86,8 @@ let progress = { done: 0, total: 0, current: "" };
  */
 let statusHandle: StatusHandle | null = null;
 
-let rootEl: HTMLElement | null = null;
-let fileInput: HTMLInputElement | null = null;
+/** Whether this surface is the one on screen. */
+let onScreen = false;
 
 /**
  * How the shared files modal reads and writes this surface's batch.
@@ -612,10 +614,10 @@ function showResultsModal() {
 // One line, in the same place the Converter and PDF Editor put theirs.
 
 function render() {
-  if (!rootEl) return;
+  if (!onScreen) return;
   // Neither "running" nor "done" has a view of its own: both are modals over
   // the card, so the batch is exactly where it was when either closes.
-  paintCompressCard(rootEl, {
+  fillSlot(compressCard, createElement(CompressCard, {
     files: files.map(e => e.file),
     levelLabel: COMPRESS_LEVELS.find(l => l.value === compressLevel.value)?.label ?? "Automatic",
     onPick: () => openPicker(),
@@ -631,44 +633,17 @@ function render() {
     },
     onChooseLevel: openLevelPopup,
     onCompress: () => { void runCompression(); },
-  });
-}
-
-/** Everything this surface takes, and the picker filter for each. Empty accept
- *  means "all of the above", which is the input's own markup default. */
-const ALL_ACCEPT = "image/*,audio/*,video/*,application/pdf,.pdf";
-
-/**
- * Whether the next successful pick replaces the batch instead of adding to it.
- *
- * One input serves the drop zone, the category pills and the replace button, and
- * a cancelled picker fires no event at all - so a flag set at click time would
- * survive the cancel and turn the next drop-zone pick into a replace. Every
- * caller goes through `openPicker`, which rewrites the flag on each open, so the
- * last control pressed is always the one that decides.
- */
-let replaceOnPick = false;
-
-function openPicker(accept = "", replace = false) {
-  if (!fileInput) return;
-  replaceOnPick = replace;
-  fileInput.multiple = true;
-  fileInput.accept = accept || ALL_ACCEPT;
-  fileInput.click();
+  }));
 }
 
 // --- Lifecycle (mirrors PdfWorkspace) ---
 
 export function initCompressWorkspace() {
-  if (initialized) {
-    resolveRefs();
-    wireCategoryTabs();
-    render();
-    return;
-  }
+  onScreen = true;
+  render();
+  if (initialized) return;
   initialized = true;
-  resolveRefs();
-  wireCategoryTabs();
+  onCompressPick(handleFiles);
 
   // Async and non-blocking: the empty state paints first when no session exists.
   void tryRestoreCompressSession({
@@ -701,56 +676,14 @@ export function initCompressWorkspace() {
     // raised itself are ignored - it has already rendered.
     window.addEventListener("frog:compress-level", (e) => {
       if ((e as CustomEvent).detail?.from === "card") return;
-      if (rootEl) render();
+      render();
     });
   }
-
-  fileInput?.addEventListener("change", () => {
-    const replacing = replaceOnPick;
-    replaceOnPick = false;
-    if (!fileInput?.files) return;
-    handleFiles(Array.from(fileInput.files), replacing);
-    fileInput.value = "";
-  });
-
-  wireCategoryTabs();
-  render();
 }
 
-function resolveRefs() {
-  rootEl = document.getElementById("compress-content");
-  fileInput = document.getElementById("compress-file-input") as HTMLInputElement | null;
-}
-
-/**
- * The category pills above the card. On the Converter they filter a format
- * list; there is no such list here, so they do the job the user actually came
- * for - they state what this surface accepts, and tapping one opens the picker
- * already narrowed to that kind of file. Wired once at init: they live outside
- * `#compress-content` and so survive every re-render.
- */
-function wireCategoryTabs() {
-  const tabs = document.getElementById("compress-category-tabs");
-  // The guard lives on the element, not in a module flag: a module flag would
-  // skip re-wiring if the markup were ever replaced, and would still
-  // double-wire a fresh element. This is idempotent either way.
-  if (!tabs || tabs.dataset.wired === "1") return;
-  tabs.dataset.wired = "1";
-  tabs.addEventListener("click", (e) => {
-    const tab = (e.target as HTMLElement).closest<HTMLElement>(".cat-tab");
-    if (!tab) return;
-    for (const t of tabs.querySelectorAll<HTMLElement>(".cat-tab")) {
-      const active = t === tab;
-      t.classList.toggle("active", active);
-      t.setAttribute("aria-pressed", String(active));
-    }
-    openPicker(tab.dataset.accept ?? "");
-  });
-}
-
-/** Tear down DOM refs but keep the user's batch, so mode switches don't lose work. */
+/** Leaves the user's batch alone, so mode switches don't lose work. */
 export function cleanup() {
-  rootEl = null;
+  onScreen = false;
 }
 
 /** Destructive reset - clears the batch and the chosen level. */
@@ -765,7 +698,7 @@ export function resetAll() {
   phase = "idle";
   results = [];
   void clearCompressSession();
-  if (rootEl) render();
+  render();
 }
 
 /** Share-target / launch-queue entry point, called through a lazy module handle.

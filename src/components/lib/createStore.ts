@@ -6,9 +6,12 @@ export interface Store<T> {
     get(): T;
     set(next: T): void;
     subscribe(listener: () => void): () => void;
+    /** What the build rendered into index.html, which hydration must see first. */
+    prerendered(): T;
 }
 
-export function createStore<T>(initial: T): Store<T> {
+/** `prerendered` differs from `initial` only when the initial value was read from this browser's storage. */
+export function createStore<T>(initial: T, prerendered: T = initial): Store<T> {
     let value = initial;
     const listeners = new Set<() => void>();
     return {
@@ -22,5 +25,6 @@ export function createStore<T>(initial: T): Store<T> {
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
+        prerendered: () => prerendered,
     };
 }

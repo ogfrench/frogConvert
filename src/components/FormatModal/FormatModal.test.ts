@@ -4,15 +4,33 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { CATEGORY_LABELS, ui, isLoadingHandlers, allOptionsRef, currentFiles, formatMode, activeCategory, reachableIdentifiers, selectedFromIndex, isLoadingPhase2 } from "../store/store.ts";
+import { CATEGORY_LABELS, isLoadingHandlers, allOptionsRef, currentFiles, formatMode, activeCategory, reachableIdentifiers, selectedFromIndex, isLoadingPhase2 } from "../store/store.ts";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { FormatList } from "./FormatPicker.tsx";
 import { formatToIdentifier } from "../../core/TraversionGraph/TraversionGraph.ts";
 import type { FileFormat, FormatHandler } from "../../core/FormatHandler/FormatHandler.ts";
-import { prepareOfficePdfConversion, updateConvertButtonState, renderFormatOptions, filterFormats } from "./FormatModal.ts";
+import { prepareOfficePdfConversion } from "./officeNotice.ts";
+import { ConvertCard } from "../ConvertCard/ConvertCard.tsx";
+import { updateConvertButtonState, renderFormatOptions, filterFormats } from "./FormatModal.ts";
 import { COMPRESS_THESE_EVENT } from "../../constants/ui.ts";
+
+/** The parts of the card the assertions below read. */
+const ui = {
+    get convertButton() { return document.querySelector<HTMLButtonElement>("#convert-button")!; },
+    get libreofficeNotice() { return document.querySelector<HTMLElement>("#libreoffice-notice")!; },
+};
+let card: Root;
+function showCard() {
+    document.body.innerHTML = `<div id="card"></div>`;
+    card = createRoot(document.getElementById("card")!);
+    flushSync(() => card.render(createElement(ConvertCard, { onConvert: () => { } })));
+}
+function removeCard() {
+    flushSync(() => card.unmount());
+    document.body.innerHTML = "";
+}
 
 
 // ---------------------------------------------------------------------------
@@ -119,19 +137,17 @@ describe("updateConvertButtonState logic", () => {
 
 describe("updateConvertButtonState (DOM)", () => {
     beforeEach(() => {
-        document.body.innerHTML = `<button id="convert-button"></button>`;
-        ui.convertButton = document.getElementById("convert-button") as HTMLButtonElement;
+        showCard();
         isLoadingHandlers.value = false;
     });
 
     afterEach(() => {
-        document.body.innerHTML = "";
+        removeCard();
         isLoadingHandlers.value = false;
-        (ui as any).convertButton = null;
     });
 
     it("removes 'disabled' and sets text to 'Convert' when both indices are non-null", () => {
-        ui.convertButton.classList.add("disabled");
+        updateConvertButtonState(null, null);
         updateConvertButtonState(0, 1);
         expect(ui.convertButton.classList.contains("disabled")).toBe(false);
         expect(ui.convertButton.textContent).toBe("Convert");
@@ -231,17 +247,15 @@ describe("updateConvertButtonState (same-format signpost)", () => {
     }
 
     beforeEach(() => {
-        document.body.innerHTML = `<button id="convert-button"></button>`;
-        ui.convertButton = document.getElementById("convert-button") as HTMLButtonElement;
+        showCard();
         isLoadingHandlers.value = false;
     });
 
     afterEach(() => {
-        document.body.innerHTML = "";
+        removeCard();
         isLoadingHandlers.value = false;
         allOptionsRef.value = [];
         (window as { supportedFormatCache?: Map<string, FileFormat[]> }).supportedFormatCache = new Map();
-        (ui as any).convertButton = null;
     });
 
     it("labels the same-format pick as a pass-through, not a conversion", () => {
@@ -379,14 +393,13 @@ describe("prepareOfficePdfConversion", () => {
     const setUA = (ua: string) => Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
 
     beforeEach(() => {
-        document.body.innerHTML = `<div id="libreoffice-notice" hidden></div>`;
-        ui.libreofficeNotice = document.getElementById("libreoffice-notice") as HTMLDivElement;
+        showCard();
         window.supportedFormatCache = new Map();
     });
 
     afterEach(() => {
         setUA(realUA);
-        document.body.innerHTML = "";
+        removeCard();
     });
 
     it("lets the desktop app without LibreOffice make the picture PDF its banner describes", async () => {

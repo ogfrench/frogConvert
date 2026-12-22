@@ -83,6 +83,8 @@ function commit(stack: OpenDialog[], leaving: OpenDialog[]): void {
 
 export const isDialogOpen = (id: string): boolean => store.get().stack.some(d => d.id === id);
 
+export const useDialogOpen = (id: string): boolean => useStore(store).stack.some(d => d.id === id);
+
 /** Open a dialog on top of any others. One already open changes in place and keeps its opener. */
 export function openDialog(id: string, options: DialogOptions): void {
     const { stack, leaving } = store.get();

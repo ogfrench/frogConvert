@@ -2,35 +2,31 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import type { FileFormat, FormatHandler } from "../../core/FormatHandler/FormatHandler.ts";
 import "./FormatModal.css";
-import { ui, CATEGORY_LABELS, formatDisplayName, formatMode, activeCategory, allOptionsRef, isLoadingPhase2, isLoadingHandlers, reachableIdentifiers, selectedFromIndex, selectedToIndex, currentFiles } from "../store/store.ts";
+import { CATEGORY_LABELS, formatDisplayName, formatMode, activeCategory, allOptionsRef, isLoadingPhase2, isLoadingHandlers, reachableIdentifiers, selectedFromIndex } from "../store/store.ts";
 import { buildFormatList } from "./formatList.ts";
 import { FormatPicker, formatListStore } from "./FormatPicker.tsx";
 import { isSameFormatCompressible } from "../../core/compression/resolveCompressor.ts";
-import { COMPRESS_THESE_EVENT } from "../../constants/ui.ts";
-import { AI_FLATTENING_NOTICE } from "../../core/ghostscript/postscriptInput.ts";
+import { closeDialog, isDialogOpen, openDialog } from "../Dialog/dialogs.tsx";
+import { isTouchUi } from "../../core/utils/touchUi.ts";
+import { updateConvertView } from "../ConvertCard/convertView.ts";
+import { updateOfficeNotice } from "./officeNotice.ts";
 
 // --- Format modal ---
 
-import { closeDialog, isDialogOpen, openDialog } from "../Dialog/dialogs.tsx";
-import { isTouchUi } from "../../core/utils/touchUi.ts";
-import { showToast } from "../Toast/Toast.tsx";
-import { officeEngineSupport, officeEngineDownloadSize, downloadOfficeEngine, isOfficeEngineCached } from "../../core/officeEngine/officeEngine.ts";
-import { formatBytes } from "../utils/index.ts";
-
-const DIALOG = "format-modal";
+export const FORMAT_DIALOG = "format-modal";
 let searchText = "";
 let pickFormat: (index: number) => void = () => { };
 
-export const isFormatModalOpen = () => isDialogOpen(DIALOG);
+export const isFormatModalOpen = () => isDialogOpen(FORMAT_DIALOG);
 
 export function closeFormatModal() {
-  closeDialog(DIALOG);
+  closeDialog(FORMAT_DIALOG);
 }
 
-function openFormatModal() {
+export function openFormatModal() {
   const label = CATEGORY_LABELS[activeCategory.value];
   filterFormats("");
-  openDialog(DIALOG, {
+  openDialog(FORMAT_DIALOG, {
     view: createElement(FormatPicker, {
       title: label ? `Choose ${label.toLowerCase()} format` : "Choose format",
       onSearch: filterFormats,
@@ -53,52 +49,16 @@ export function initFormatModal(
 ) {
   allOptionsRef.value = allOptions;
   pickFormat = onSelectFormat;
-  ui.formatSelector.addEventListener("click", openFormatModal);
-
-  document.getElementById("libreoffice-notice-dismiss")?.addEventListener("click", () => {
-    libreofficeNoticeDismissed = true;
-    ui.libreofficeNotice.hidden = true;
-  });
 }
 
 export function setSelectedFormat(index: number, allOptions: Array<{ format: FileFormat; handler: FormatHandler }>) {
   const opt = allOptions[index];
-  if (!opt) return;
-  const textEl = ui.formatSelector.querySelector(".selector-text") as HTMLSpanElement;
-  textEl.textContent = formatDisplayName(opt.format);
-  textEl.classList.remove("placeholder");
-  ui.formatSelector.classList.add("has-value");
+  if (opt) updateConvertView({ formatLabel: formatDisplayName(opt.format), formatChosen: true });
 }
 
 export function clearFormatSelection(activeCategory: string = "") {
-  const textEl = ui.formatSelector.querySelector(".selector-text") as HTMLSpanElement;
-  if (activeCategory && CATEGORY_LABELS[activeCategory]) {
-    textEl.textContent = `Choose ${CATEGORY_LABELS[activeCategory]} format...`;
-  } else {
-    textEl.textContent = "Choose a format...";
-  }
-  textEl.classList.add("placeholder");
-  ui.formatSelector.classList.remove("has-value");
-}
-
-/**
- * Same-format notice under the Convert button. Picking one format for both
- * sides converts nothing, so say that plainly up front and label the action
- * for what it actually does - hand the file back untouched - rather than
- * letting the user press "Convert" and discover it afterwards.
- * Lazy-created so it only enters the DOM for users who hit the case.
- */
-let _convertHintEl: HTMLSpanElement | null = null;
-function ensureConvertHint(): HTMLSpanElement {
-  if (_convertHintEl && _convertHintEl.isConnected) return _convertHintEl;
-  const el = document.createElement("span");
-  el.className = "convert-hint";
-  el.setAttribute("role", "status");
-  el.setAttribute("aria-live", "polite");
-  el.hidden = true;
-  ui.convertButton.insertAdjacentElement("afterend", el);
-  _convertHintEl = el;
-  return el;
+  const label = CATEGORY_LABELS[activeCategory];
+  updateConvertView({ formatLabel: label ? `Choose ${label} format...` : "Choose a format...", formatChosen: false });
 }
 
 /**
@@ -126,297 +86,26 @@ function waitingLabel(): string {
 }
 
 export function updateConvertButtonState(selectedFromIndex: number | null, selectedToIndex: number | null) {
-  const hint = ensureConvertHint();
-  const bothPicked = selectedFromIndex !== null && selectedToIndex !== null;
-  let samePick = false;
+  const from = selectedFromIndex === null ? undefined : allOptionsRef.value[selectedFromIndex];
+  const to = selectedToIndex === null ? undefined : allOptionsRef.value[selectedToIndex];
+  const ready = selectedFromIndex !== null && selectedToIndex !== null;
+  // Converts nothing, so the button and the hint say so before it is pressed.
+  const same = !!from && !!to && from.format.mime === to.format.mime && from.format.format === to.format.format;
 
-  if (bothPicked) {
-    ui.convertButton.classList.remove("disabled");
-    const fromOpt = allOptionsRef.value[selectedFromIndex];
-    const toOpt = allOptionsRef.value[selectedToIndex];
-    samePick = !!(fromOpt && toOpt
-      && fromOpt.format.mime === toOpt.format.mime
-      && fromOpt.format.format === toOpt.format.format);
-    // Honest label: this path returns the input unchanged.
-    ui.convertButton.textContent = samePick ? "Download original" : "Convert";
-  } else {
-    ui.convertButton.classList.add("disabled");
-    ui.convertButton.textContent = waitingLabel();
-  }
-  // A breathing button, only while it is genuinely waiting on a download.
-  // Without it the disabled grey reads as broken rather than busy - which is
-  // exactly how it reads on a slow connection, where this state can last a
-  // minute or more with nothing on screen changing.
-  ui.convertButton.classList.toggle("is-waiting", !bothPicked && isLoadingHandlers.value);
-  // index.html ships it disabled; without this, assistive tech announced
-  // Convert as disabled even once it worked.
-  ui.convertButton.setAttribute("aria-disabled", String(!bothPicked));
-
-  if (samePick) {
-    // Two different situations share this signpost. If Compress can shrink
-    // this format, the user who picked png->png almost certainly wanted it
-    // smaller, so point them at the surface built for exactly that instead of
-    // leaving them at a dead end. Only when no compressor exists is "you'll
-    // get it back unchanged" the whole story.
-    hint.textContent = "";
-    // samePick implies bothPicked, but TS cannot see through the boolean.
-    const fromOpt = selectedFromIndex !== null ? allOptionsRef.value[selectedFromIndex] : undefined;
-    const compressible = fromOpt
-      ? isSameFormatCompressible(fromOpt.format, allOptionsRef.value)
-      : false;
-    if (compressible) {
-      hint.append("Same format in and out, so there's nothing to convert. Want it smaller? ");
-      const go = document.createElement("button");
-      go.type = "button";
-      go.className = "convert-hint-action";
-      go.textContent = "Open Compress";
-      // Carry the batch across. Sending the user to an empty Compress card
-      // makes them pick the same files a second time, which reads as the
-      // button having done nothing - the files are the whole reason they are
-      // being offered the trip.
-      go.addEventListener("click", () => {
-        closeFormatModal();
-        window.dispatchEvent(new CustomEvent(COMPRESS_THESE_EVENT, {
-          detail: { files: currentFiles.value.slice() },
-        }));
-      });
-      hint.append(go);
-    } else {
-      hint.append("Same format in and out, so there's nothing to convert. You'll get your file back unchanged.");
-    }
-    hint.hidden = false;
-  } else if (bothPicked && isIllustratorInput(selectedFromIndex)) {
-    // #19 requires AI's lossiness to be stated "wherever it is offered", and
-    // this is the last moment before the user commits. The conversion is a
-    // good one - the artwork comes across whole - so this is a note, not a
-    // warning, and it reuses the hint slot rather than a dismissable banner
-    // that a returning user would never see again.
-    hint.textContent = AI_FLATTENING_NOTICE;
-    hint.hidden = false;
-  } else {
-    hint.hidden = true;
-    hint.textContent = "";
-  }
-
-  updateLibreofficeNoticeVisibility(selectedFromIndex, selectedToIndex);
-}
-
-/** True when the chosen input is an Illustrator file, whatever it converts to. */
-function isIllustratorInput(fromIdx: number | null): boolean {
-  if (fromIdx === null) return false;
-  return allOptionsRef.value[fromIdx]?.format.format === "ai";
-}
-
-/**
- * Office formats that LibreOffice can convert to PDF with high fidelity.
- * Must match the input formats declared in src/handlers/libreoffice.ts.
- */
-const LIBREOFFICE_INPUT_EXTS = new Set([
-  "pptx", "docx", "xlsx", "ppt", "odt", "odp", "ods"
-]);
-
-/** The browser engine supports modern Office formats only. */
-const BROWSER_OFFICE_INPUTS = new Set(["pptx", "docx", "xlsx", "odt", "odp", "ods"]);
-
-let libreofficeNoticeDismissed = false;
-let allowLimitedOnce = false;
-let officeDownload: Promise<boolean> | null = null;
-let officeDownloadController: AbortController | null = null;
-
-export function isOfficePdfConversion(from: string, to: string): boolean {
-  return LIBREOFFICE_INPUT_EXTS.has(from.toLowerCase()) && to.toLowerCase() === "pdf";
-}
-
-function hasOfficeHandler(inputExt: string): boolean {
-  const formats = window.supportedFormatCache?.get("libreoffice");
-  return Array.isArray(formats) && formats.some(f => f.from && f.format === inputExt);
-}
-
-function updateLibreofficeNoticeVisibility(fromIdx: number | null, toIdx: number | null) {
-  const notice = ui.libreofficeNotice;
-  if (!notice) return;
-
-  const fromOpt = fromIdx === null ? null : allOptionsRef.value[fromIdx];
-  const toOpt = toIdx === null ? null : allOptionsRef.value[toIdx];
-  const inputExt = fromOpt?.format.extension.toLowerCase() ?? "";
-  const outputExt = toOpt?.format.extension.toLowerCase() ?? "";
-  if (!isOfficePdfConversion(inputExt, outputExt) || hasOfficeHandler(inputExt)) {
-    notice.hidden = true;
-    return;
-  }
-
-  if (libreofficeNoticeDismissed && navigator.userAgent.includes("Electron")) {
-    notice.hidden = true;
-    return;
-  }
-  notice.hidden = false;
-  const dismiss = notice.querySelector<HTMLElement>(".convert-notice-dismiss");
-  if (dismiss) dismiss.hidden = !navigator.userAgent.includes("Electron");
-  if (navigator.userAgent.includes("Electron")) applyDesktopLibreofficeCopy(notice);
-  else void applyBrowserEngineOffer(notice, inputExt);
-}
-
-/** The conversion action calls this before it reads files or chooses a route. */
-export async function prepareOfficePdfConversion(inputExt: string, outputExt: string): Promise<"ready" | "limited" | "blocked"> {
-  inputExt = inputExt.toLowerCase();
-  if (!isOfficePdfConversion(inputExt, outputExt)) return "ready";
-  if (allowLimitedOnce) {
-    allowLimitedOnce = false;
-    return "limited";
-  }
-  if (hasOfficeHandler(inputExt)) return "ready";
-  // The desktop banner says the PDF will be a picture without LibreOffice, and
-  // has no limited-conversion button to unblock it, so that is what it does.
-  if (navigator.userAgent.includes("Electron")) return "limited";
-  if (!BROWSER_OFFICE_INPUTS.has(inputExt)) {
-    ui.libreofficeNotice.hidden = false;
-    return "blocked";
-  }
-
-  const support = await officeEngineSupport();
-  if (support === "unsupported") {
-    ui.libreofficeNotice.hidden = false;
-    return "blocked";
-  }
-  if (support === "available" && !(await installOfficeEngine(ui.libreofficeNotice))) return "blocked";
-  if (support === "cached" && !(await activateOfficeEngine(ui.libreofficeNotice))) return "blocked";
-  return hasOfficeHandler(inputExt) ? "ready" : "blocked";
-}
-
-/**
- * The desktop app converts through an installed LibreOffice
- * (src/electron-office.cjs), so there, unlike in a browser, installing it is
- * the fix. Swap the banner's advice once; the browser copy stays in index.html.
- */
-function applyDesktopLibreofficeCopy(notice: HTMLElement) {
-  if (!navigator.userAgent.includes("Electron") || notice.dataset.desktop) return;
-  notice.dataset.desktop = "1";
-  const title = notice.querySelector(".convert-notice-title");
-  const text = notice.querySelector(".convert-notice-text");
-  if (title) title.textContent = "Install LibreOffice for an exact PDF";
-  if (text) text.textContent = "Without it this PDF will be a picture of your document, with no selectable text. frogConvert uses LibreOffice when it is installed on this computer: install it, then restart frogConvert. Nothing is uploaded.";
-  const link = document.createElement("a");
-  link.className = "convert-notice-link";
-  link.href = "https://www.libreoffice.org/download/download-libreoffice/";
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.textContent = "Get LibreOffice \u2192";
-  notice.appendChild(link);
-}
-
-/** Make the existing inline Office notice available on all capable browsers. */
-async function applyBrowserEngineOffer(notice: HTMLElement, inputExt: string): Promise<void> {
-  if (officeDownload) return;
-  const title = notice.querySelector<HTMLElement>(".convert-notice-title");
-  const text = notice.querySelector<HTMLElement>(".convert-notice-text");
-  const download = notice.querySelector<HTMLButtonElement>("#office-engine-download")
-    ?? document.createElement("button");
-  download.type = "button";
-  download.id = "office-engine-download";
-  download.className = "convert-notice-link";
-  const limited = notice.querySelector<HTMLButtonElement>("#office-limited-convert")
-    ?? document.createElement("button");
-  limited.type = "button";
-  limited.id = "office-limited-convert";
-  limited.className = "convert-notice-secondary";
-  limited.textContent = "Try limited conversion";
-  limited.onclick = () => {
-    allowLimitedOnce = true;
-    ui.convertButton.click();
-    // A click rejected by the conversion reentrancy guard must not affect the next file.
-    queueMicrotask(() => { allowLimitedOnce = false; });
-  };
-  const support = await officeEngineSupport();
-  if (hasOfficeHandler(inputExt) || notice.hidden) return;
-  if (inputExt !== (selectedFromIndex.value === null
-    ? "" : allOptionsRef.value[selectedFromIndex.value]?.format.extension.toLowerCase())) return;
-  if (selectedToIndex.value === null || allOptionsRef.value[selectedToIndex.value]?.format.extension.toLowerCase() !== "pdf") return;
-
-  if (title) title.textContent = "Preserve your Office document";
-  if (text) text.textContent = "Without the Office engine, layouts and images may be lost and text will not be selectable. Limited conversion is optional.";
-  if (support === "available" && BROWSER_OFFICE_INPUTS.has(inputExt)) {
-    const bytes = await officeEngineDownloadSize();
-    if (notice.hidden || hasOfficeHandler(inputExt)) return;
-    if (title) title.textContent = "Get a high-quality PDF";
-    if (text) text.textContent = "Download the Office engine once to preserve slides, images, formatting and selectable text as closely as possible. Conversion stays on this device. The engine can use around 1.5 GB of memory.";
-    if (!ui.convertButton.classList.contains("disabled")) ui.convertButton.textContent = "Download engine & convert";
-    download.textContent = bytes ? `Download engine (${formatBytes(bytes)})` : "Download Office engine";
-    download.onclick = () => {
-      if (officeDownloadController) officeDownloadController.abort();
-      else void installOfficeEngine(notice);
-    };
-    notice.appendChild(download);
-  } else if (support === "cached" && BROWSER_OFFICE_INPUTS.has(inputExt)) {
-    download.remove();
-    if (title) title.textContent = "Office engine already downloaded";
-    if (text) text.textContent = "The Office engine is stored on this device. Press Convert to initialize it and preserve the document layout."; 
-  } else {
-    download.remove();
-    if (title) title.textContent = BROWSER_OFFICE_INPUTS.has(inputExt)
-      ? "Office engine unavailable in this browser"
-      : "This older Office format needs updating";
-    if (text) text.textContent = BROWSER_OFFICE_INPUTS.has(inputExt)
-      ? "This browser cannot run the Office engine. Export a PDF from your Office app, or try the limited conversion below."
-      : `Save this .${inputExt} file as a modern Office format first, or export a PDF from its original app. A limited conversion may lose layout and images.`;
-  }
-  notice.appendChild(limited);
-}
-
-async function activateOfficeEngine(notice: HTMLElement): Promise<boolean> {
-  const text = notice.querySelector<HTMLElement>(".convert-notice-text");
-  if (text) text.textContent = "Preparing the Office engine...";
-  try {
-    await new Promise<void>((resolve, reject) => {
-      window.dispatchEvent(new CustomEvent("frog:office-engine-ready", {
-        detail: { resolve, reject, refreshDuringConversion: true },
-      }));
-    });
-    return true;
-  } catch (err) {
-    if (text) text.textContent = `The Office engine could not start: ${err instanceof Error ? err.message : String(err)}. Try again or export from your Office app.`;
-    return false;
-  }
-}
-
-function installOfficeEngine(notice: HTMLElement): Promise<boolean> {
-  if (officeDownload) return officeDownload;
-  const text = notice.querySelector<HTMLElement>(".convert-notice-text");
-  const title = notice.querySelector<HTMLElement>(".convert-notice-title");
-  const button = notice.querySelector<HTMLButtonElement>("#office-engine-download");
-  const controller = new AbortController();
-  officeDownloadController = controller;
-  if (button) button.textContent = "Cancel download";
-
-  officeDownload = (async () => {
-    try {
-      if (!(await isOfficeEngineCached())) {
-        await downloadOfficeEngine(({ loaded, total, stage }) => {
-          const label = stage === "saving" ? "Saving Office engine"
-            : stage === "unpacking" ? "Unpacking Office engine" : "Downloading Office engine";
-          if (text) text.textContent = `${label}: ${Math.floor((loaded / total) * 100)}%. You can continue using the app.`;
-        }, controller.signal);
-      }
-      officeDownloadController = null;
-      if (!(await activateOfficeEngine(notice))) return false;
-      if (title) title.textContent = "Office engine ready";
-      if (text) text.textContent = "Your Office files can now become high-quality PDFs on this device.";
-      showToast("Office engine ready for PDF conversion.", "info", 6000);
-      return true;
-    } catch (err) {
-      if (text) text.textContent = controller.signal.aborted
-        ? "Download cancelled. Your file has not been converted."
-        : `Office engine download failed: ${(err instanceof Error ? err.message : String(err)).replace(/\.+$/, "")}. Try again.`;
-      return false;
-    } finally {
-      officeDownload = null;
-      officeDownloadController = null;
-      if (button) {
-        button.textContent = "Try downloading again";
-        button.onclick = () => { void installOfficeEngine(notice); };
-      }
-    }
-  })();
-  return officeDownload;
+  updateConvertView({
+    button: {
+      text: !ready ? waitingLabel() : same ? "Download original" : "Convert",
+      ready,
+      // Breathes only while waiting on a download: plain grey reads as broken
+      // on a slow connection, where this can last a minute.
+      waiting: !ready && isLoadingHandlers.value,
+    },
+    hint: same ? (isSameFormatCompressible(from.format, allOptionsRef.value) ? "same-format-compressible" : "same-format")
+      // Stated wherever it is offered (#19), and this is the last moment before the user commits.
+      : ready && from?.format.format === "ai" ? "illustrator"
+      : null,
+  });
+  updateOfficeNotice(from?.format.extension, to?.format.extension);
 }
 
 // --- Format list rendering ---

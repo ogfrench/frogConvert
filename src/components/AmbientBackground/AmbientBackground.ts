@@ -2,16 +2,19 @@ import { PARALLAX_MAX_DIST, PARALLAX_STRENGTH } from "../../constants/ui.ts";
 import { isTouchUi } from "../../core/utils/touchUi.ts";
 
 // --- Ambient Visuals ---
-export function initParallax() {
+const nothing = () => { };
+
+/** Runs until the returned function is called. */
+export function initParallax(container: Element): () => void {
   // Don't init on touch devices
-  if (isTouchUi()) return;
+  if (isTouchUi()) return nothing;
   // Honor system reduced-motion preference. The CSS gate caps animation/
   // transition durations but doesn't catch this loop's inline-style writes,
   // so we short-circuit at the JS level.
-  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return nothing;
 
-  const bgSpans = Array.from(document.querySelectorAll("#bg-visuals span")) as HTMLElement[];
-  if (bgSpans.length === 0) return;
+  const bgSpans = Array.from(container.querySelectorAll("span")) as HTMLElement[];
+  if (bgSpans.length === 0) return nothing;
 
   // Rest positions, used as the anchor for both the parallax push and the
   // proximity unblur below.
@@ -38,11 +41,12 @@ export function initParallax() {
   // the drift grows with the size of the resize. Coalesced through rAF so a
   // drag-resize measures once a frame instead of once an event.
   let resizePending = false;
-  window.addEventListener("resize", () => {
+  const onResize = () => {
     if (resizePending) return;
     resizePending = true;
     requestAnimationFrame(() => { resizePending = false; measurePositions(); });
-  });
+  };
+  window.addEventListener("resize", onResize);
 
   // initParallax() runs while `bgVisualEntrance` is still playing (its delays
   // run out to 1.8s), which holds the wrappers at translateY(20px) - so the
@@ -104,14 +108,20 @@ export function initParallax() {
       }
     }
 
-    requestAnimationFrame(updateParallax);
+    frame = requestAnimationFrame(updateParallax);
   }
 
-  requestAnimationFrame(updateParallax);
+  let frame = requestAnimationFrame(updateParallax);
 
-  document.addEventListener("mousemove", (e) => {
+  const onMouseMove = (e: MouseEvent) => {
     mouseX = e.clientX;
     mouseY = e.clientY;
     dirty = true;
-  });
+  };
+  document.addEventListener("mousemove", onMouseMove);
+  return () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener("resize", onResize);
+    document.removeEventListener("mousemove", onMouseMove);
+  };
 }

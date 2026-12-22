@@ -1,10 +1,10 @@
 import "./FilesModal.css";
 import {
-  ui, currentFiles, onClearFiles, onFilesChanged, getMaxFiles,
+  currentFiles, onClearFiles, onFilesChanged, getMaxFiles,
   checkFileSizeLimits, sortFilesByName,
 } from "../store/store.ts";
 import { closeDialog, openDialog } from "../Dialog/dialogs.tsx";
-import { showFileInUploadZone } from "../UploadZone/UploadZone.ts";
+import { openFilePicker, showFileInUploadZone } from "../UploadZone/UploadZone.ts";
 import { showSizeWarningPopup } from "../Popup/Popup.tsx";
 import { markConvertDirty, clearConvertSession } from "../persistence/convertPersist.ts";
 import { FilesView, filesStore } from "./FilesView.tsx";
@@ -70,7 +70,7 @@ const converterSource: FilesModalSource = {
     if (onClearFiles.value) onClearFiles.value();
   },
   sameTypeOnly: true,
-  openPicker: () => ui.fileInput.click(),
+  openPicker: openFilePicker,
   backLabel: "Go back to convert",
 };
 

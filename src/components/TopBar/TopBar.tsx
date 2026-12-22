@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import "./TopBar.css";
 import { useStore } from "../lib/useStore.ts";
 import { formatMode, type FormatMode } from "../store/store.ts";
 import { appModeStore, APP_MODES } from "../shell/appMode.ts";
@@ -30,24 +30,6 @@ const FORMAT_MODES: { value: FormatMode; short: string; blurb: string }[] = [
     { value: "all", short: "All", blurb: "Everything frogConvert supports" },
 ];
 
-/** Adds `.scrolled` to the header once the page has moved under it. */
-function useScrolledHeader() {
-    useEffect(() => {
-        // Coalesced so a fast scroll toggles the class at most once per frame.
-        let pending = false;
-        const onScroll = () => {
-            if (pending) return;
-            pending = true;
-            requestAnimationFrame(() => {
-                pending = false;
-                document.getElementById("top-bar")?.classList.toggle("scrolled", window.scrollY > 20);
-            });
-        };
-        window.addEventListener("scroll", onScroll, { passive: true });
-        return () => window.removeEventListener("scroll", onScroll);
-    }, []);
-}
-
 export function TopBar({ onPickAppMode, onFormatModeChanged }: TopBarProps) {
     const appMode = useStore(appModeStore);
     const format = useStore(formatMode);
@@ -57,7 +39,6 @@ export function TopBar({ onPickAppMode, onFormatModeChanged }: TopBarProps) {
     const levelLabel = binding.choices.find(c => c.value === level)?.label ?? "Balanced";
     const menus = useMenus();
     const mobile = useMobileMenu();
-    useScrolledHeader();
 
     const formatLabel = FORMAT_MODE_LABELS[format];
     const appLabel = APP_MODE_INFO[appMode].label;

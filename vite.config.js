@@ -181,7 +181,12 @@ function prerenderPlugin() {
       order: 'pre',
       async handler(html) {
         if (!html.includes('<!--prerender:')) return html;
-        const { module } = await runnerImport(resolve(__dirname, 'src/components/prerender.tsx'), { configFile: false, logLevel: 'error' });
+        const { module } = await runnerImport(resolve(__dirname, 'src/components/prerender.tsx'), {
+          configFile: false,
+          logLevel: 'error',
+          // Styles are bundled by the real build; vite cannot process them here.
+          plugins: [{ name: 'no-css', enforce: 'pre', resolveId: id => id.endsWith('.css') ? '\0no-css' : null, load: id => id === '\0no-css' ? '' : null }],
+        });
         return html.replace(/<!--prerender:([\w-]+)-->/g, (_, name) => module.prerender(name));
       },
     },

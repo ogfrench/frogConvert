@@ -3,6 +3,7 @@ import { FILES_PER_PAGE } from "../../constants/ui.ts";
 import { createStore } from "../lib/createStore.ts";
 import { useStore } from "../lib/useStore.ts";
 import { useFileDrag } from "../lib/useFileDrag.ts";
+import { useTouchUi } from "../lib/useTouchUi.ts";
 import { Button } from "../ui/button.tsx";
 import { DialogTitle } from "../ui/dialog.tsx";
 import { shortenFileName } from "../utils/index.ts";
@@ -88,6 +89,7 @@ export function FilesView(p: FilesViewProps) {
     const [wantedPage, setPage] = useState(0);
     const list = useSteadyHeight();
     const dragging = useFileDrag();
+    const touch = useTouchUi();
     const totalPages = Math.max(1, Math.ceil(files.length / FILES_PER_PAGE));
     const page = Math.min(wantedPage, totalPages - 1);
     const start = page * FILES_PER_PAGE;
@@ -120,7 +122,7 @@ export function FilesView(p: FilesViewProps) {
                     p.onAddMore();
                 }}>
                 <p>Drop more files</p>
-                <p className="upload-hint">or click to browse</p>
+                <p className="upload-hint">{touch ? "or tap to browse" : "or click to browse"}</p>
             </div>
             <div id="files-modal-error" className="files-error" style={{ display: error ? "flex" : "none" }} role="alert" aria-live="assertive">
                 <span id="files-modal-error-text">{error}</span>

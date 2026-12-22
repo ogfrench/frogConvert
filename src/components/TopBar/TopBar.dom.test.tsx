@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { formatMode, ui } from "../store/store.ts";
+import { formatMode } from "../store/store.ts";
 import { TopBar } from "./TopBar.tsx";
 import { FORMAT_MODE_LABELS, applyMode } from "./formatMode.ts";
 
@@ -20,9 +20,7 @@ const onModeChanged = vi.fn();
 const onPickAppMode = vi.fn();
 
 beforeEach(() => {
-    document.body.innerHTML = `<header id="top-bar"></header>
-        <div id="category-tabs"><button class="cat-tab active" data-category=""></button></div>`;
-    ui.categoryTabs = document.getElementById("category-tabs") as HTMLElement;
+    document.body.innerHTML = `<header id="top-bar"></header>`;
     formatMode.value = "core";
     onModeChanged.mockClear();
     onPickAppMode.mockClear();

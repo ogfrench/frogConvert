@@ -55,6 +55,11 @@ import { triggerConfetti } from '../../effects/Confetti/Confetti.ts';
 import { hidePopup } from '../Popup/Popup.tsx';
 import { openFilesModal } from '../FilesModal/FilesModal.tsx';
 
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { CompressSurface } from './CompressSurface.tsx';
+
 const showToastMock = vi.mocked(showToast);
 const compressBatchMock = vi.mocked(compressBatch);
 const downloadFileMock = vi.mocked(downloadFile);
@@ -62,26 +67,11 @@ const downloadAsZipMock = vi.mocked(downloadAsZip);
 const triggerConfettiMock = vi.mocked(triggerConfetti);
 const openFilesModalMock = vi.mocked(openFilesModal);
 
+let page: Root;
 function mountDom() {
-  // Mirrors index.html, including the page description that sits *outside* the
-  // card - the copy tests below only mean something if both are present.
-  document.body.innerHTML = `
-    <main id="compress-workspace">
-      <nav id="compress-category-tabs" class="tab-bar">
-        <button class="cat-tab active" data-accept="" aria-pressed="true">Any</button>
-        <button class="cat-tab" data-accept="image/*" aria-pressed="false">Image</button>
-        <button class="cat-tab" data-accept="audio/*" aria-pressed="false">Audio</button>
-        <button class="cat-tab" data-accept="video/*" aria-pressed="false">Video</button>
-        <button class="cat-tab" data-accept="application/pdf,.pdf" aria-pressed="false">PDF</button>
-      </nav>
-      <div id="compress-card" class="card-base">
-        <div id="compress-content"></div>
-      </div>
-      <input id="compress-file-input" type="file" multiple>
-    </main>
-    <p id="compress-description">Make files smaller without sending them anywhere.
-      Compress images, audio, video and PDFs, right here in your browser.</p>
-  `;
+  document.body.innerHTML = '<div id="page"></div>';
+  page = createRoot(document.getElementById('page')!);
+  flushSync(() => page.render(createElement(CompressSurface)));
 }
 
 // The real popup and the real progress dialog: the point of these tests is that
@@ -108,7 +98,7 @@ beforeEach(() => {
 // Several tests here start a run that never settles on purpose, and a run owns
 // a 1s interval. Without this the last one keeps ticking after the file is
 // done - which is how a suite with nothing failing still took CI red.
-afterEach(() => { ws.resetAll(); hidePopup(); });
+afterEach(() => { ws.resetAll(); hidePopup(); page.unmount(); });
 
 describe('CompressWorkspace - empty state', () => {
   it('renders a dropzone when no files are loaded', () => {
@@ -123,7 +113,7 @@ describe('CompressWorkspace - empty state', () => {
     const page = document.body.textContent ?? '';
     const promises = page.match(/leaves? your device|without sending them anywhere/gi) ?? [];
     expect(promises).toHaveLength(1);
-    expect(page).toMatch(/without sending them anywhere/i);
+    expect(page).toMatch(/your files never leave your device/i);
   });
 });
 
@@ -847,7 +837,7 @@ describe('CompressWorkspace - category pills', () => {
   });
 
   it('moves the active state to the tapped pill', () => {
-    tabs().find(t => t.textContent!.trim() === 'Video')!.click();
+    flushSync(() => tabs().find(t => t.textContent!.trim() === 'Video')!.click());
     const active = tabs().filter(t => t.classList.contains('active'));
     expect(active.map(t => t.textContent!.trim())).toEqual(['Video']);
     expect(active[0].getAttribute('aria-pressed')).toBe('true');

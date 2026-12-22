@@ -5,7 +5,7 @@ import { prerender } from "../src/components/prerender.tsx";
 const read = (relative: string) => readFileSync(new URL("../" + relative, import.meta.url), "utf8");
 
 describe("shared footer FPE attribution", () => {
-  const source = prerender("footer");
+  const source = prerender("app");
   const css = read("src/styles/global.css");
 
   it("has the approved copy and only one decorative canonical mark", () => {
