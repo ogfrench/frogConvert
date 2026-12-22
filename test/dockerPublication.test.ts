@@ -6,13 +6,14 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const workflow = readFileSync(resolve(process.cwd(), ".github/workflows/docker.yml"), "utf8");
+const ciWorkflow = readFileSync(resolve(process.cwd(), ".github/workflows/ci.yml"), "utf8");
 const sha = "a".repeat(40);
 const other = "b".repeat(40);
 const digest = "sha256:" + "1".repeat(64);
 const different = "sha256:" + "2".repeat(64);
 
 function script(name: string): string {
-  const lines = workflow.split("\n");
+  const lines = (name === "Classify exact master push for Docker" ? ciWorkflow : workflow).split("\n");
   const marker = lines.findIndex((line) => line.trim().replace(/^- /, "") === "name: " + name);
   if (marker < 0) throw new Error("Missing step: " + name);
   const start = lines.findIndex((line, i) => i > marker && line.trim() === "run: |");
@@ -31,7 +32,7 @@ const base = {
   PATH: process.env.PATH || "/usr/bin:/bin",
   GITHUB_REPOSITORY: "ogfrench/frogConvert",
   GITHUB_REPOSITORY_ID: "1167566309",
-  GITHUB_EVENT_NAME: "push",
+  GITHUB_EVENT_NAME: "workflow_dispatch",
   GITHUB_REF: "refs/heads/master",
   SOURCE_SHA: sha,
   MASTER: sha,
@@ -40,6 +41,13 @@ const base = {
   RUN_REPO: "ogfrench/frogConvert",
   RUN_CONCLUSION: "success",
   RUN_EVENT: "workflow_dispatch",
+  RUN_NAME: "Build Electron Distributions",
+  RUN_BRANCH: "master",
+  RUN_ID: "456",
+  RUN_ATTEMPT: "1",
+  GITHUB_SHA: sha,
+  BEFORE: other,
+  AFTER: sha,
   GITHUB_OUTPUT: "/dev/stdout",
   CASE: "valid",
   PROMOTED: "no",
@@ -67,12 +75,15 @@ const preflightMock = String.raw`gh() {
     [[ "$CASE" == draft ]] && { echo "true v3.5.13"; return; }
     echo "false v3.5.13"; return
   fi
+  if [[ "$2" == --paginate ]]; then printf "%s\n" "$CI_JOBS"; return; fi
   case "$2" in
     */git/ref/heads/master) [[ "$CASE" == api_error ]] && return 1; echo "$MASTER" ;;
     */compare/*) [[ "$CASE" == diverged ]] && { echo "$OTHER"; return; }; echo "$SOURCE_SHA" ;;
     */contents/package.json*) if [[ "$CASE" == bad_version ]]; then printf '%s' '{"version":"latest"}' | base64; else printf '%s' '{"version":"3.5.13"}' | base64; fi ;;
     */git/ref/tags/*) if [[ "$CASE" == moved ]]; then echo "commit $OTHER"; elif [[ "$CASE" == annotated ]]; then echo "tag $TAGOBJ"; else echo "commit $SOURCE_SHA"; fi ;;
     */git/tags/*) echo "commit $SOURCE_SHA" ;;
+    */actions/workflows/ci.yml) echo 789 ;;
+    */actions/runs/456) printf "%s\n" "$CI_RUN" ;;
     */actions/workflows/ci.yml/runs*) case "$CASE" in ci_fail) echo "$SOURCE_SHA master push completed failure";; ci_missing) echo none;; wrong_ci) echo "$OTHER master push completed success";; pr_ci) echo "$SOURCE_SHA master pull_request completed success";; ci_unfinished) echo "$SOURCE_SHA master push in_progress pending";; *) echo "$SOURCE_SHA master push completed success";; esac ;;
     *) return 1 ;;
   esac
@@ -82,7 +93,7 @@ sleep() { :; }
 
 const release = { GITHUB_EVENT_NAME: "workflow_run", MASTER: other };
 const sourceCases: Case[] = [
-  ["master green", {}, true],
+  ["direct push cannot publish", { GITHUB_EVENT_NAME: "push" }, false],
   ["manual master green", { GITHUB_EVENT_NAME: "workflow_dispatch" }, true],
   ["manual feature", { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/feature" }, false],
   ["stale master", { MASTER: other }, false],
@@ -106,10 +117,35 @@ const sourceCases: Case[] = [
   ["moved tag", { ...release, CASE: "moved" }, false],
 ];
 
+const ciRun = { id: 456, workflow_id: 789, name: "CI", path: ".github/workflows/ci.yml", run_attempt: 1, head_sha: sha, head_branch: "master", event: "push", status: "completed", conclusion: "success", repository: { id: 1167566309 }, head_repository: { id: 1167566309 } };
+const ciJob = { name: "build", conclusion: "success", status: "completed", head_sha: sha, run_id: 456, run_attempt: 1, steps: [{ name: "Docker publication scope approved", status: "completed", conclusion: "success" }] };
+const ciEvent = { GITHUB_EVENT_NAME: "workflow_run", RUN_NAME: "CI", RUN_EVENT: "push" };
+const ciCases: [string, object, object[], Record<string, string>, boolean, boolean][] = [
+  ["exact CI marker", ciRun, [ciJob], {}, true, true],
+  ["irrelevant push", ciRun, [{ ...ciJob, steps: [{ ...ciJob.steps[0], conclusion: "skipped" }] }], {}, true, false],
+  ["stale master", ciRun, [ciJob], { MASTER: other }, false, false],
+  ["foreign head", { ...ciRun, head_repository: { id: 42 } }, [ciJob], {}, false, false],
+  ["wrong workflow", { ...ciRun, workflow_id: 42 }, [ciJob], {}, false, false],
+  ["wrong path", { ...ciRun, path: ".github/workflows/other.yml" }, [ciJob], {}, false, false],
+  ["wrong attempt", { ...ciRun, run_attempt: 2 }, [ciJob], {}, false, false],
+  ["wrong branch", { ...ciRun, head_branch: "feature" }, [ciJob], {}, false, false],
+  ["PR event", { ...ciRun, event: "pull_request" }, [ciJob], {}, false, false],
+  ["CI incomplete", { ...ciRun, status: "in_progress" }, [ciJob], {}, false, false],
+  ["CI failure", { ...ciRun, conclusion: "failure" }, [ciJob], {}, false, false],
+  ["missing marker", ciRun, [{ ...ciJob, steps: [] }], {}, false, false],
+  ["duplicate marker", ciRun, [{ ...ciJob, steps: [...ciJob.steps, ...ciJob.steps] }], {}, false, false],
+  ["duplicate build job", ciRun, [ciJob, ciJob], {}, false, false],
+  ["wrong job source", ciRun, [{ ...ciJob, head_sha: other }], {}, false, false],
+  ["wrong job attempt", ciRun, [{ ...ciJob, run_attempt: 2 }], {}, false, false],
+  ["failed marker", ciRun, [{ ...ciJob, steps: [{ ...ciJob.steps[0], conclusion: "failure" }] }], {}, false, false],
+];
+
 const goodRun = { id: 123, head_sha: sha, event: "push", status: "completed", conclusion: "success", head_branch: "master" };
 const lookupCases: [string, object[], boolean][] = [
   ["exact master", [goodRun], true],
   ["exact manual master", [{ ...goodRun, event: "workflow_dispatch" }], true],
+  ["exact automatic latest", [{ ...goodRun, event: "workflow_run", display_title: "Latest Docker image " + sha }], true],
+  ["native promotion cannot certify latest", [{ ...goodRun, event: "workflow_run", display_title: "Promote Docker image " + sha }], false],
   ["wrong SHA", [{ ...goodRun, head_sha: other }], false],
   ["PR run", [{ ...goodRun, event: "pull_request" }], false],
   ["failed", [{ ...goodRun, conclusion: "failure" }], false],
@@ -182,7 +218,13 @@ it("keeps the normal PR probe read-only and every publisher dependent on non-PR 
   expect(probe).toContain("github.event_name == 'pull_request'");
   expect(probe).toContain("packages: read");
   expect(probe).not.toMatch(/checkout@|login-action@|build-push-action@|packages: write|secrets\./);
-  expect(job("preflight")).toContain("github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run'");
+  expect(job("preflight")).toContain("(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'workflow_run'");
+  expect(workflow).not.toMatch(/^  push:/m);
+  expect(workflow).toContain('workflows: ["CI", "Build Electron Distributions"]');
+  expect(ciWorkflow).toContain("needs: [build, verify, nginx, xlsx-provenance]");
+  expect(ciWorkflow).toContain("BEFORE: ${{ github.event.before }}");
+  expect(ciWorkflow).toContain("if: steps.docker_scope.outputs.publish == 'true'");
+  expect(job("promote_release")).toContain("startsWith(needs.preflight.outputs.alias, 'v')");
   for (const name of ["publish_latest", "promote_release"]) {
     expect(job(name)).toContain("needs: preflight");
     expect(job(name)).toContain("packages: write");
@@ -200,18 +242,58 @@ linuxShell("Docker publication trust boundary (local fixtures, no network)", () 
     }
   });
 
+  it.each(ciCases)("completed CI trust: %s", (_label, run, jobs, extra, allowed, publish) => {
+    const out = execute("Require accepted source and exact master CI", preflightMock,
+      { ...ciEvent, ...extra, CI_RUN: JSON.stringify(run), CI_JOBS: JSON.stringify([{ jobs }]) }, allowed);
+    expect(out.includes("alias=latest")).toBe(publish);
+  });
+
+  it.each([
+    ["docs only", "AGENTS.md\nCLAUDE.md\n.claude/skills/a.md\n.github/workflows/docker.yml", true, false],
+    ["app and docs", "AGENTS.md\nsrc/index.ts", true, true],
+    ["earlier commit source change in range", "src/index.ts", true, true],
+    ["workflow test changed", "test/dockerPublication.test.ts", true, true],
+    ["empty diff", "", true, false],
+    ["unknown predecessor", "src/index.ts", false, false],
+    ["unfetchable predecessor", "src/index.ts", true, false],
+    ["diff failure after partial output", "src/index.ts", true, false],
+  ])("exact push paths: %s", (_label, paths, beforeValid, publish) => {
+    const mock = String.raw`git() {
+  case "$1" in
+    rev-parse) echo "$AFTER" ;;
+    cat-file) [[ "$PATH_CASE" != "unfetchable predecessor" ]] ;;
+    fetch) return 1 ;;
+    diff) [[ "$*" == "diff --name-only --no-renames -z $BEFORE $AFTER --" ]] || return 1
+      if [[ -n "$PATHS" ]]; then while IFS= read -r path; do printf '%s\0' "$path"; done <<< "$PATHS"; fi
+      [[ "$PATH_CASE" != "diff failure after partial output" ]] ;;
+    *) return 1 ;;
+  esac
+}`;
+    const out = execute("Classify exact master push for Docker", mock, { PATHS: String(paths), PATH_CASE: String(_label), BEFORE: beforeValid ? other : "0".repeat(40) }, true);
+    expect(out.includes("publish=true")).toBe(publish);
+  });
+
   it.each(lookupCases)("image run: %s", (_label, runs, allowed) => {
     const out = execute("Locate exact-source successful image build",
-      'gh() { printf "%s\\n" "$RUNS"; }\nsleep() { if [[ -n "$NEXT_RUNS" ]]; then RUNS=$NEXT_RUNS; fi; }\n',
-      { RUNS: JSON.stringify({ workflow_runs: runs }) }, allowed);
+      'gh() { if [[ "$2" == --paginate ]]; then printf "%s\\n" "$IMAGE_JOB"; else printf "%s\\n" "$RUNS"; fi; }\nsleep() { if [[ -n "$NEXT_RUNS" ]]; then RUNS=$NEXT_RUNS; fi; }\n',
+      { RUNS: JSON.stringify({ workflow_runs: runs }), IMAGE_JOB: JSON.stringify([{ jobs: [{ name: "publish_latest", run_id: 123, head_sha: sha, status: "completed", conclusion: "success" }] }]) }, allowed);
     if (allowed) expect(out).toContain("run_id=123");
+  });
+
+  it("skips a successful no-publication run and finds the exact existing image", () => {
+    const runs = [{ ...goodRun, id: 124, event: "workflow_run", display_title: "Latest Docker image " + sha }, goodRun];
+    const jobFor = (id: number, conclusion: string) => JSON.stringify([{ jobs: [{ name: "publish_latest", run_id: id, head_sha: sha, status: "completed", conclusion }] }]);
+    const out = execute("Locate exact-source successful image build",
+      'gh() { if [[ "$*" == */runs/124/jobs* ]]; then printf "%s\\n" "$SKIP_JOB"; elif [[ "$*" == */runs/123/jobs* ]]; then printf "%s\\n" "$IMAGE_JOB"; else printf "%s\\n" "$RUNS"; fi; }',
+      { RUNS: JSON.stringify({ workflow_runs: runs }), SKIP_JOB: jobFor(124, "skipped"), IMAGE_JOB: jobFor(123, "success") }, true);
+    expect(out).toContain("run_id=123");
   });
 
   it("waits for the exact queued image run to complete", () => {
     const out = execute("Locate exact-source successful image build",
-      'gh() { printf "%s\\n" "$RUNS"; }\nsleep() { RUNS=$NEXT_RUNS; }\n',
+      'gh() { if [[ "$2" == --paginate ]]; then printf "%s\\n" "$IMAGE_JOB"; else printf "%s\\n" "$RUNS"; fi; }\nsleep() { RUNS=$NEXT_RUNS; }\n',
       { RUNS: JSON.stringify({ workflow_runs: [{ ...goodRun, status: "queued", conclusion: null }] }),
-        NEXT_RUNS: JSON.stringify({ workflow_runs: [goodRun] }) }, true);
+        NEXT_RUNS: JSON.stringify({ workflow_runs: [goodRun] }), IMAGE_JOB: JSON.stringify([{ jobs: [{ name: "publish_latest", run_id: 123, head_sha: sha, status: "completed", conclusion: "success" }] }]) }, true);
     expect(out).toContain("run_id=123");
   });
 
