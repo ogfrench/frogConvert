@@ -1,5 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPrintButton, preparePrintPage } from "./printPage.ts";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { preparePrintPage } from "./printPage.ts";
+import { PrintButton } from "./PrintButton.tsx";
+
+/** Shows a result card's print button, as React would inside the popup. */
+async function showCard(html: string, title: string) {
+    const box = document.createElement("div");
+    const root = createRoot(box);
+    await act(async () => root.render(createElement(PrintButton, { html, title, label: "Print as PDF" })));
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+    return { button: box.querySelector("button")!, close: () => act(async () => root.unmount()) };
+}
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("prepared HTML print view", () => {
     afterEach(() => {
@@ -36,21 +50,23 @@ describe("prepared HTML print view", () => {
     });
 
     it("prints a card's page inside the click, with no await before print()", async () => {
-        const button = createPrintButton("<html><body>Card</body></html>", "card", "Print as PDF");
-        await new Promise(resolve => setTimeout(resolve, 0));
+        const { button, close } = await showCard("<html><body>Card</body></html>", "card");
         const frame = document.querySelector("iframe")!;
         const nativePrint = vi.fn();
         Object.defineProperty(frame.contentWindow!, "print", { value: nativePrint, configurable: true });
         button.click();
         expect(nativePrint).toHaveBeenCalledOnce();
+        await close();
     });
 
     it("keeps one card print frame: a newer card disposes the previous one", async () => {
-        createPrintButton("<html><body>First</body></html>", "first", "Print as PDF");
-        createPrintButton("<html><body>Second</body></html>", "second", "Print as PDF");
-        await new Promise(resolve => setTimeout(resolve, 0));
+        const first = await showCard("<html><body>First</body></html>", "first");
+        await first.close();
+        const second = await showCard("<html><body>Second</body></html>", "second");
         const frames = document.querySelectorAll("iframe");
         expect(frames).toHaveLength(1);
         expect(frames[0].contentDocument?.body.textContent).toBe("Second");
+        await second.close();
+        expect(document.querySelector("iframe")).toBeNull();
     });
 });

@@ -459,48 +459,6 @@
 
   <button id="footer-confetti-btn" title="Party time!" aria-label="Launch confetti!"><svg width="19" height="19" viewBox="0 0 19 19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.00176 2H4.00176M3.00176 1V3M9.50176 1L9.00176 3M16.0018 2H18.0018M17.0018 1V3M13.0018 6L12.0018 7M16.0018 10L18.0018 9.5M16.0018 16H18.0018M17.0018 15V17M12.0018 13.518L5.48376 7L1.09376 16.58C1.00699 16.766 0.979555 16.9742 1.01518 17.1763C1.0508 17.3785 1.14776 17.5647 1.29289 17.7099C1.43802 17.855 1.6243 17.952 1.82643 17.9876C2.02856 18.0232 2.23676 17.9958 2.42276 17.909L12.0018 13.518Z"/></svg></button>
 
-  <div id="format-modal-bg" class="modal-overlay" aria-hidden="true"></div>
-  <div id="format-modal" class="card-base modal-container" role="dialog" aria-modal="true"
-    aria-labelledby="format-modal-title" aria-hidden="true">
-    <div class="format-modal-header modal-header">
-      <h2 id="format-modal-title">Choose format</h2>
-      <button class="close-btn close-btn-lg format-modal-close modal-close-btn" id="format-modal-close" title="Close"
-        aria-label="Close format picker">&times;</button>
-    </div>
-    <input type="text" id="format-search" name="format-search" class="format-search" placeholder="Search formats..."
-      aria-label="Search output formats">
-    <div class="format-options" id="format-options" role="listbox" aria-labelledby="format-modal-title"></div>
-  </div>
-
-  <div id="files-modal-bg" class="modal-overlay" aria-hidden="true"></div>
-  <div id="files-modal" class="card-base modal-container" role="dialog" aria-modal="true"
-    aria-labelledby="files-modal-title" aria-hidden="true">
-    <div class="files-modal-header modal-header">
-      <h2 id="files-modal-title">Your files</h2>
-      <button class="close-btn close-btn-lg files-modal-close modal-close-btn" id="files-modal-close" title="Close"
-        aria-label="Close file manager">&times;</button>
-    </div>
-    <div class="files-modal-top-actions">
-      <button id="files-replace-all">Replace all</button>
-      <button id="files-remove-all">Clear</button>
-    </div>
-    <div id="files-list" role="list" aria-label="Queued files"></div>
-    <div id="files-pagination" aria-label="File list pages"></div>
-    <div id="files-drop-more" role="button" tabindex="0" aria-label="Drop more files or browse">
-      <p>Drop more files</p>
-      <p class="upload-hint">or click to browse</p>
-    </div>
-    <div id="files-modal-error" class="files-error" style="display:none" role="alert" aria-live="assertive">
-      <span id="files-modal-error-text"></span>
-      <button id="files-modal-error-close" class="close-btn close-btn-md files-error-close" title="Dismiss"
-        aria-label="Dismiss error">&times;</button>
-    </div>
-  </div>
-
-  <div id="popup-bg" class="modal-overlay" aria-hidden="true"></div>
-  <div id="popup" class="card-base modal-container popup-size" role="status" aria-live="polite" aria-atomic="true">
-  </div>
-
   <!-- The app's one live region, for changes that happen without any text on
        screen changing to describe them - removing a file from the PDF Editor,
        say, where the row simply vanishes.

@@ -5,10 +5,10 @@ import {
   allOptionsRef, isLoadingHandlers, isLoadingPhase2, isFileSupported,
 } from "../store/store.ts";
 import { DEFAULT_UPLOAD_LABEL } from "../../constants/ui.ts";
-import { showSizeWarningPopup, showFileTypeMismatchPopup, showUploadSummaryPopup, LEGACY_OFFICE_HINT, type UploadResult } from "../Popup/Popup.ts";
+import { showSizeWarningPopup, showFileTypeMismatchPopup, showUploadSummaryPopup, LEGACY_OFFICE_HINT, type UploadResult } from "../Popup/Popup.tsx";
 import { showToast } from "../Toast/Toast.tsx";
 import { shortenFileName } from "../utils/index.ts";
-import { openFilesModal } from "../FilesModal/FilesModal.ts";
+import { openFilesModal } from "../FilesModal/FilesModal.tsx";
 import { markConvertDirty, clearConvertSession } from "../persistence/convertPersist.ts";
 
 // --- Drop zone ---

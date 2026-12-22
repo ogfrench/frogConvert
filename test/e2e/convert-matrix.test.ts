@@ -130,10 +130,9 @@ describe.skipIf(!requested || !distBuilt())("Converter matrix (opt-in: FROG_E2E_
             await waitForRegistry(page);
             await chooseFormats(page, "core");
             const listed = () => page.$$eval(".format-option", els => els.map(el => el.textContent ?? ""));
+            await page.click("#format-selector");
             const coreList = await listed();
             expect(coreList.some(t => t.startsWith("XLSX"))).toBe(false);
-
-            await page.click("#format-selector");
             // Opening must put the cursor in search: the visibility transition
             // used to leave the modal unfocusable when focus() ran (#107).
             expect(await page.evaluate(() => document.activeElement?.id)).toBe("format-search");

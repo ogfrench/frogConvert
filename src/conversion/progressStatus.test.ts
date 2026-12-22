@@ -1,4 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { JobMessageView, type StatusRows } from "./JobDialog.tsx";
+
+/** The markup a status block is drawn as, with <br> as the DOM serialises it. */
+const drawn = (message: StatusRows) =>
+    renderToStaticMarkup(createElement(JobMessageView, { message })).replaceAll("<br/>", "<br>");
 
 // `isTouchUi` captures one matchMedia result at module load, so pointer type
 // has to be swappable from here rather than set on the document.
@@ -7,22 +14,18 @@ vi.mock("../core/utils/touchUi.ts", () => ({
     isTouchUi: () => coarsePointer,
 }));
 
-// The status tick reaches the DOM two ways, and the test below is about what
-// happens when the document behind both of them goes away. `ui` is stubbed the
-// way the real store behaves - resolving elements lazily, through `document` -
-// because resolving them eagerly would hide the very thing being tested.
-vi.mock("../components/store/store.ts", () => ({
-    ui: new Proxy({} as Record<string, HTMLElement | null>, {
-        get: (_, prop: string) => document.querySelector(`#${prop}`),
-    }),
+// The tick stops once the popup no longer shows the job. Read off the document,
+// so the test below can take the document away.
+vi.mock("../components/Popup/Popup.tsx", () => ({
+    popupShows: () => !!document.querySelector("#popup.open"),
 }));
 // Captured rather than discarded: the composition of the rendered lines - which
 // span the clock lands in, and which one is announced - is behaviour, and a
 // no-op mock cannot see it.
 const painted = vi.fn();
 vi.mock("./cancellation.ts", () => ({
-    showConversionInProgress: (html: string, title: string, phase: string) =>
-        painted(html, title, phase),
+    showConversionInProgress: (message: StatusRows, title: string, phase: string) =>
+        painted(drawn(message), title, phase),
     updateCancelProgress: () => {},
 }));
 
@@ -34,7 +37,7 @@ const {
     mmss,
     reassuranceLine,
     startConversionStatus,
-    statusHTML,
+    statusRows,
     restatesSubtitle,
     REASSURANCE_LINE,
     KEEP_OPEN_LINE,
@@ -183,11 +186,11 @@ describe("reassuranceLine", () => {
 });
 
 describe("where the rendered lines put the clock", () => {
-    // The tick self-limits once the modal is gone, judged through `ui.popupBox`,
+    // The tick self-limits once the modal is gone, judged through `popupShows`,
     // so a run being observed has to have one open for the clock to ever start.
     const withOpenModal = (fn: () => void) => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<div id="popupBox" class="open"></div>';
+        document.body.innerHTML = '<div id="popup" class="open"></div>';
         painted.mockClear();
         try { fn(); } finally {
             document.body.innerHTML = "";
@@ -256,14 +259,14 @@ describe("the row count, which is the modal's height", () => {
     // assertion - that it is four, whatever the run is doing - because a row
     // that comes and goes moves the box under whatever the user is reading.
     //
-    // The one state that does not come from statusHTML is the soft-cancel
+    // The one state that does not come from statusRows is the soft-cancel
     // notice, which cancellation.ts builds itself; its row count is asserted in
     // cancellation.dom.test.ts, under the same heading.
     const rows = (html: string) => html.split("<br>").length;
 
     const withOpenModal = (fn: () => void) => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<div id="popupBox" class="open"></div>';
+        document.body.innerHTML = '<div id="popup" class="open"></div>';
         painted.mockClear();
         try { fn(); } finally {
             document.body.innerHTML = "";
@@ -318,7 +321,7 @@ describe("the row count, which is the modal's height", () => {
     it("reserves the engine's row rather than omitting it", () => {
         // An omitted row and an empty one read the same to a user and differ by
         // ~22px of modal, which is the whole bug.
-        const html = statusHTML({ main: "Reading your files...", subtitle: "getting ready to convert" });
+        const html = drawn(statusRows({ main: "Reading your files...", subtitle: "getting ready to convert" }));
         // Painted already hidden, so the first line the engine reports fades in
         // rather than snapping into existence. The row is still *there*, which
         // is what this test is about: an omitted row and an empty one read the
@@ -336,15 +339,15 @@ describe("the row count, which is the modal's height", () => {
         // directly. They used to render two rows of a different shape, so the
         // box changed height on the way into and out of every conversion.
         const phases = [
-            statusHTML({ main: "Warming up the engines...", subtitle: "finding the best conversion route" }),
-            statusHTML({ main: "Downloading the image converter...", subtitle: "this happens once and may take a moment" }),
-            statusHTML({ main: "Creating a ZIP folder", subtitle: "packing your files" }),
+            drawn(statusRows({ main: "Warming up the engines...", subtitle: "finding the best conversion route" })),
+            drawn(statusRows({ main: "Downloading the image converter...", subtitle: "this happens once and may take a moment" })),
+            drawn(statusRows({ main: "Creating a ZIP folder", subtitle: "packing your files" })),
         ];
         for (const html of phases) expect(rows(html)).toBe(4);
     });
 
     it("escapes the subtitle, which is a file name on the Compress surface", () => {
-        const html = statusHTML({ main: "Compressing your file...", subtitle: '<img src=x onerror=1>.png' });
+        const html = drawn(statusRows({ main: "Compressing your file...", subtitle: '<img src=x onerror=1>.png' }));
         expect(html).not.toContain("<img");
         expect(html).toContain("&lt;img");
     });
@@ -379,7 +382,7 @@ describe("the live row, when the engine only repeats the subtitle", () => {
     });
 
     it("still reserves the row, so the modal does not change height", () => {
-        const html = statusHTML({ main: "Compressing your file...", subtitle: NAME, live: `Compressing ${NAME}` });
+        const html = drawn(statusRows({ main: "Compressing your file...", subtitle: NAME, live: `Compressing ${NAME}` }));
         expect(html.split("<br>").length).toBe(4);
         expect(html.match(/DOC-20250501/g)?.length).toBe(1);
     });
@@ -419,7 +422,7 @@ describe("the live row holding still", () => {
     // it was not.
     const withOpenModal = (fn: () => void) => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<div id="popupBox" class="open"></div>';
+        document.body.innerHTML = '<div id="popup" class="open"></div>';
         painted.mockClear();
         try { fn(); } finally {
             document.body.innerHTML = "";
@@ -487,7 +490,7 @@ describe("the live row holding still", () => {
 describe("whose clock the elapsed counter is", () => {
     const withOpenModal = (fn: () => void) => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<div id="popupBox" class="open"></div>';
+        document.body.innerHTML = '<div id="popup" class="open"></div>';
         painted.mockClear();
         try { fn(); } finally {
             document.body.innerHTML = "";

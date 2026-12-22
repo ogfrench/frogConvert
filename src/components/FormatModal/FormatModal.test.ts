@@ -5,6 +5,10 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { CATEGORY_LABELS, ui, isLoadingHandlers, allOptionsRef, currentFiles, formatMode, activeCategory, reachableIdentifiers, selectedFromIndex, isLoadingPhase2 } from "../store/store.ts";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { FormatList } from "./FormatPicker.tsx";
 import { formatToIdentifier } from "../../core/TraversionGraph/TraversionGraph.ts";
 import type { FileFormat, FormatHandler } from "../../core/FormatHandler/FormatHandler.ts";
 import { prepareOfficePdfConversion, updateConvertButtonState, renderFormatOptions, filterFormats } from "./FormatModal.ts";
@@ -411,10 +415,13 @@ describe("format picker global search", () => {
     const handler = { name: "fake", ready: true, supportedFormats: formats } as FormatHandler;
     const items = formats.map(format => ({ format, handler }));
 
+    let root: Root;
+    const list = () => document.getElementById("format-options")!;
+
     beforeEach(() => {
-        document.body.innerHTML = '<input id="search" /><div id="format-options"></div>';
-        ui.formatSearch = document.getElementById("search") as HTMLInputElement;
-        ui.formatOptions = document.getElementById("format-options") as HTMLDivElement;
+        document.body.innerHTML = '<div id="format-options"></div>';
+        root = createRoot(list());
+        flushSync(() => root.render(createElement(FormatList, { onPick: () => {} })));
         allOptionsRef.value = items;
         formatMode.value = "core";
         activeCategory.value = "image";
@@ -422,6 +429,8 @@ describe("format picker global search", () => {
         isLoadingPhase2.value = false;
     });
     afterEach(() => {
+        root.unmount();
+        filterFormats("");
         document.body.innerHTML = "";
         formatMode.value = "core";
         activeCategory.value = "";
@@ -429,7 +438,7 @@ describe("format picker global search", () => {
         selectedFromIndex.value = null;
         allOptionsRef.value = [];
     });
-    const displayed = () => Array.from(ui.formatOptions.querySelectorAll<HTMLButtonElement>(".format-option"))
+    const displayed = () => Array.from(list().querySelectorAll<HTMLButtonElement>(".format-option"))
         .map(node => ({ name: node.firstChild?.textContent?.split(" - ")[0], tier: node.querySelector(".format-tier-tag")?.textContent }));
 
     it("finds Plus and All formats outside the active tier and category", () => {
@@ -454,16 +463,16 @@ describe("format picker global search", () => {
         expect(displayed()).toEqual([{ name: "XLSX", tier: "Core+" }]);
         filterFormats("does-not-exist");
         expect(displayed()).toEqual([]);
-        expect(ui.formatOptions.textContent).toContain("No matching formats.");
+        expect(list().textContent).toContain("No matching formats.");
     });
 
     it("describes unavailable search results without saying the source cannot be converted", () => {
         selectedFromIndex.value = 0;
         reachableIdentifiers.value = new Set([formatToIdentifier(formats[0])]);
         filterFormats("xlsx");
-        expect(ui.formatOptions.textContent).toContain("No matching formats are available from PNG.");
-        expect(ui.formatOptions.textContent).not.toContain("Conversions from PNG aren't available yet");
-        expect(ui.formatOptions.querySelector(".format-option")?.getAttribute("aria-disabled")).toBe("true");
+        expect(list().textContent).toContain("No matching formats are available from PNG.");
+        expect(list().textContent).not.toContain("Conversions from PNG aren't available yet");
+        expect(list().querySelector(".format-option")?.getAttribute("aria-disabled")).toBe("true");
     });
 });
 

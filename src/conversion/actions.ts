@@ -1,7 +1,7 @@
 import normalizeMimeType from "../core/utils/normalizeMimeType.ts";
 import { downloadFile, downloadAsZip, timestampForFilename } from "./download.ts";
 import { isSafari } from "../tools/pdfThumbnails.ts";
-import type { FileData, ConvertPathNode, QualityPreset, Notice } from "../core/FormatHandler/FormatHandler.ts";
+import type { FileData, ConvertPathNode, Notice } from "../core/FormatHandler/FormatHandler.ts";
 import { celebrateOnPopup } from "../effects/Confetti/Confetti.ts";
 import {
     ui,
@@ -11,14 +11,12 @@ import {
     allOptionsRef,
     CATEGORY_LABELS,
     convertQuality,
-    CONVERT_QUALITY_CHOICES,
 } from "../components/store/store.ts";
-import { escapeHTML } from "../components/utils/index.ts";
 import {
     hidePopup,
     showAlertPopup,
-    replacePopup,
-} from "../components/Popup/Popup.ts";
+    showPopup,
+} from "../components/Popup/Popup.tsx";
 import {
     isCancelled,
     resetCancellation,
@@ -38,12 +36,13 @@ import { createElement } from "react";
 import { ConvertResultDialog, type NoticeCard } from "./ConvertDialogs.tsx";
 import { clearConvertSession } from "../components/persistence/convertPersist.ts";
 import { shortenFileName, ensureMinDuration, formatBytes } from "../components/utils/index.ts";
-import { toUserErrorInfo, SUPPORT_CONTACT_TEXT, GENERIC_CONVERSION_ERROR_TEXT, CONVERSION_NOT_AVAILABLE_TEXT, isOffline, OFFLINE_MESSAGE, type UserErrorInfo } from "../core/userText/userErrors.ts";
+import { toUserErrorInfo } from "../core/userText/userErrors.ts";
+import { showConversionFailedPopup, showConversionNotFoundPopup, showNothingToConvertPopup, showUnexpectedFailurePopup } from "./failurePopups.tsx";
+import { conversionResultText } from "./resultText.tsx";
 import { runConversion, type AppliedQuality, type RunView } from "./runConversion.ts";
-import { startConversionStatus, statusHTML } from "./progressStatus.ts";
+import { startConversionStatus, statusRows } from "./progressStatus.ts";
 import { PRINT_ACTION_LABEL } from "../core/userText/routeQuality.ts";
-import { createPrintButton } from "./printPage.ts";
-import { isBrowserHtmlPdfExport, showHtmlPdfExport } from "./htmlPdfExport.ts";
+import { isBrowserHtmlPdfExport, showHtmlPdfExport } from "./htmlPdfExport.tsx";
 import { dismissToast } from "../components/Toast/Toast.tsx";
 import { isOfficePdfConversion, prepareOfficePdfConversion } from "../components/FormatModal/FormatModal.ts";
 import { directOfficePath } from "./officeRoute.ts";
@@ -88,174 +87,12 @@ async function downloadAllConvertedFiles() {
     }
 }
 
-function showConversionNotFoundPopup(fromFormat: string, toFormat: string) {
-    const contact = `<span class="muted-text error-detail">${escapeHTML(SUPPORT_CONTACT_TEXT)}</span>`;
-    showAlertPopup(
-        "Conversion not available yet",
-        `<b>${fromFormat}</b> to <b>${toFormat}</b> isn't available yet.${contact}`,
-    );
-}
-
-function showConversionFailedPopup(fromFormat: string, toFormat: string, error: UserErrorInfo) {
-    // Cancellation routes through showPartialDownloadPopup; if one ever leaks
-    // here, don't render it under a failure title.
-    if (error.kind === "cancelled") return;
-
-    // Offline outranks every other diagnosis. The converters are fetched on
-    // first use, so with no network the failure is always the download and
-    // never the file - and "the converter isn't available yet" would send
-    // someone hunting for a problem that reconnecting fixes.
-    if (isOffline()) {
-        showAlertPopup("You're offline", escapeHTML(OFFLINE_MESSAGE));
-        return;
-    }
-
-    // Suppress the muted detail line when error.message is one of the catch-all
-    // strings already conveyed by the kind-specific body. Specific messages
-    // (password-protected, worker crashed, etc.) still surface.
-    const isInformativeDetail =
-        error.message.length > 0
-        && error.message !== GENERIC_CONVERSION_ERROR_TEXT
-        && error.message !== CONVERSION_NOT_AVAILABLE_TEXT;
-    const detail = isInformativeDetail ? `<span class="muted-text error-detail">${escapeHTML(error.message)}</span>` : "";
-    const contact = `<span class="muted-text error-detail">${escapeHTML(SUPPORT_CONTACT_TEXT)}</span>`;
-    const fromTo = `<b>${fromFormat}</b> to <b>${toFormat}</b>`;
-
-    // The engine, not the file. Said before anything else, because every other
-    // message here would send the user to look at their document.
-    if (error.kind === "engine_download") {
-        showAlertPopup("Couldn't download the converter", escapeHTML(error.message));
-        return;
-    }
-
-    if (error.kind === "not_available") {
-        showAlertPopup(
-            "Conversion not available yet",
-            `${fromTo} isn't available yet.${detail}${contact}`,
-        );
-        return;
-    }
-    if (error.kind === "unknown") {
-        // Default for unrecognised errors: a capability gap, not a file issue.
-        // Don't blame the file when we have no positive evidence the input is
-        // the cause; surface the maintainer email so the user can flag it.
-        showAlertPopup(
-            "Conversion not available yet",
-            `${fromTo} didn't complete this time. Try a different target format or another file.${detail}${contact}`,
-        );
-        return;
-    }
-
-    const copy = modeCopy();
-    if (error.kind === "input_issue") {
-        showAlertPopup(
-            copy.failedTitle,
-            `${fromTo} didn't go through. The file may be password-protected, corrupted, or in a variant the ${copy.toolLabel} can't read.${detail}${contact}`,
-        );
-        return;
-    }
-    // runtime_failure
-    showAlertPopup(
-        copy.failedTitle,
-        `${fromTo} was interrupted. Try again, or use a smaller file.${detail}${contact}`,
-    );
-}
-
-/**
- * The one sentence the success modal says about what just happened.
- *
- * Pulled out of the click handler so it can be read and tested on its own -
- * the handler around it needs a format graph, live handlers and a popup to
- * reach this point, which is why the copy went unverified for so long.
- *
- * Returns HTML: the caller assigns it with innerHTML, so every interpolated
- * value is escaped here.
- */
-export function conversionResultText(opts: {
-    /** Files the user dropped. */
-    fileCount: number;
-    /** Files produced. Not always the same number. */
-    outCount: number;
-    firstInputName: string;
-    /** Target format, upper-cased. */
-    format: string;
-    /** "converted" / "compressed", from the active mode. */
-    verb: string;
-    /** Level the route ran at, Automatic already resolved. Null when none ran. */
-    applied: QualityPreset | null;
-    /** What the *setting* says, so Automatic can be named as Automatic. */
-    requested: string;
-    /**
-     * Whether the target format's engine reads the quality argument at all.
-     * False for containers like ZIP and for the ~35 handlers that ignore it.
-     * Defaults to true so existing callers keep their behaviour.
-     */
-    qualityApplies?: boolean;
-}): string {
-    const { fileCount, outCount, firstInputName, verb, applied, requested } = opts;
-    const qualityApplies = opts.qualityApplies ?? true;
-    const fmt = escapeHTML(opts.format);
-    const first = `<b>${escapeHTML(shortenFileName(firstInputName, 32))}</b>`;
-
-    // How many went in, and how many came out.
-    //
-    // These are not always the same number, and this used to report the output
-    // count as though it were the input one - so a single 3-page PDF converted
-    // to EPS, which the format requires to be one file per page, announced
-    // "3 files converted". The user converted one. Where they differ, say
-    // both: the second number is the surprising one, and is the whole reason
-    // this release had to document the behaviour.
-    let text: string;
-    if (outCount > fileCount) {
-        const subject = fileCount === 1 ? first : `${fileCount} files`;
-        text = `${subject} became <b>${outCount} ${fmt} files</b>, one per page, zipped up and ready to download.`;
-    } else if (outCount > 1) {
-        text = `${outCount} files ${verb} to <b>${fmt}</b> and zipped up, ready to download.`;
-    } else {
-        text = `${first} has been ${verb} to <b>${fmt}</b> and is ready to download.`;
-    }
-
-    // One clause when the conversion also compressed, and nothing at all when
-    // it did not.
-    //
-    // The Converter defaults to Original quality, so reaching this at any
-    // other level means the user went to the settings menu and asked for it.
-    // Confirming it was honoured is the least the modal can do; until now the
-    // only evidence was the file size, on the one operation where the format
-    // change moves that anyway.
-    //
-    // It names the level rather than a saving, deliberately. A PNG -> JPG is
-    // smaller because it is a JPEG, and crediting that to the compression dial
-    // would be a number the app cannot stand behind. The level is a fact about
-    // what was asked for and done. Automatic is named by the tier it resolved
-    // to *and* as Automatic, since "Balanced" alone would look like a setting
-    // the user never chose.
-    if (applied && applied !== "lossless") {
-        // Label from the shared menu, so the modal cannot call a level
-        // something the settings menu does not.
-        const label = CONVERT_QUALITY_CHOICES.find(c => c.value === applied)?.label ?? applied;
-        const suffix = requested === "auto" ? " (Automatic)" : "";
-        text += ` Compressed at <b>${escapeHTML(label)}</b>${escapeHTML(suffix)}.`;
-    } else if (!qualityApplies && requested !== "lossless") {
-        // The user went to the settings menu, chose a level, and it did
-        // nothing - because this target has no quality knob to turn. Saying so
-        // costs one clause and answers the question they are about to ask,
-        // which is why the file did not get smaller. Naming the format matters:
-        // "doesn't apply here" invites "where does it apply, then?".
-        // Pluralised rather than written "file(s) was/were": the whole point of
-        // this sentence is to be read without decoding.
-        const subject = outCount === 1 ? "file was" : "files were";
-        text += ` Compression is not available for <b>${fmt}</b> files, so the converted ${subject} not compressed.`;
-    }
-    return text;
-}
-
 // --- Progress screens ---
 
 /** The dialog a run reports into. `startedAt` is wall-clock, for the elapsed counter. */
 function conversionView(startedAt: number): RunView {
     const warming = () => showConversionInProgress(
-        statusHTML({ main: "Warming up the engines...", subtitle: `finding the best ${modeCopy().routeLabel}` }),
+        statusRows({ main: "Warming up the engines...", subtitle: `finding the best ${modeCopy().routeLabel}` }),
         _convertingTitle,
         "idle",
     );
@@ -265,7 +102,7 @@ function conversionView(startedAt: number): RunView {
             const cat = Array.isArray(output.category) ? output.category[0] : output.category;
             const label = (cat && CATEGORY_LABELS[cat]) ? CATEGORY_LABELS[cat].toLowerCase() : "file";
             showConversionInProgress(
-                statusHTML({
+                statusRows({
                     // Same wording as the Compress surface: this fires before
                     // `init()`, and engines differ on whether they download there.
                     main: `Getting the ${label} ${modeCopy().toolLabel} ready...`,
@@ -338,7 +175,7 @@ export function initConvertButton() {
             }
 
             if (window.traversionGraph.nodeCount === 0) {
-                showEnginesLoadingPopup();
+                showEnginesLoadingPopup(() => ui.convertButton.click());
                 return;
             }
 
@@ -380,7 +217,7 @@ export function initConvertButton() {
 
             const startupStartTime = performance.now();
             showConversionInProgress(
-                statusHTML({
+                statusRows({
                     main: `Reading your ${fileCount > 1 ? "files" : "file"}...`,
                     subtitle: "getting ready to convert",
                 }),
@@ -435,11 +272,10 @@ export function initConvertButton() {
             if (inputFileData.length === 0) {
                 await ensureMinDuration(conversionStartTime);
                 const fmt = outputFormat.format.toUpperCase();
+                showNothingToConvertPopup(fmt, fileCount, shortenFileName(inputFiles[0].name, 32));
                 if (fileCount === 1) {
                     downloadFile(allOutputFiles[0].bytes, allOutputFiles[0].name);
-                    showAlertPopup("No conversion needed", `<b>${escapeHTML(shortenFileName(inputFiles[0].name, 32))}</b> is already a <b>${escapeHTML(fmt)}</b> file, so there's nothing to convert. Downloading the original for you.`);
                 } else {
-                    showAlertPopup("No conversion needed", `These <b>${fileCount} files</b> are already in <b>${escapeHTML(fmt)}</b> format, so there's nothing to convert. Downloading the originals for you.`);
                     await downloadAsZip(allOutputFiles, `original-files-${timestampForFilename()}.zip`);
                 }
                 return;
@@ -516,7 +352,7 @@ export function initConvertButton() {
                 const packingStartTime = performance.now();
                 setCancelEnabled(false);
                 showConversionInProgress(
-                    statusHTML({ main: "Creating a ZIP folder", subtitle: "packing your files" }),
+                    statusRows({ main: "Creating a ZIP folder", subtitle: "packing your files" }),
                     "Packing your files",
                 );
                 await waitForPaint();
@@ -589,14 +425,14 @@ export function initConvertButton() {
                 scope: scopeOf(files),
                 action: notice.action,
                 print: printable && notice.body.includes(PRINT_ACTION_LABEL)
-                    ? () => createPrintButton(printable, allOutputFiles[0].name.replace(/\.pdf$/i, ""), PRINT_ACTION_LABEL)
+                    ? { html: printable, title: allOutputFiles[0].name.replace(/\.pdf$/i, ""), label: PRINT_ACTION_LABEL }
                     : undefined,
             }));
             for (const [body, files] of legacyWarnings) notices.push({ title: null, body, scope: scopeOf(files) });
 
-            replacePopup(createElement(ConvertResultDialog, {
+            showPopup(createElement(ConvertResultDialog, {
                 title: successTitle,
-                messageHtml: resultText,
+                message: resultText,
                 notices,
                 // Names the result rather than the gesture: nothing has been
                 // downloaded yet.
@@ -613,7 +449,7 @@ export function initConvertButton() {
             clearConvertSession();
             // Show confetti faster for immediate celebration. Confetti is
             // popup-anchored, so skip it if the user already dismissed.
-            if (!degradedRoute) celebrateOnPopup(ui.popupBox);
+            if (!degradedRoute) celebrateOnPopup(document.getElementById("popup"));
             // The pre-convert warning toast (touch UIs) repeats what the
             // result's notice now says, and sat over its Download button.
             dismissToast();
@@ -630,11 +466,7 @@ export function initConvertButton() {
             if (isCancelled) return;
             console.error(e);
             const detail = toUserErrorInfo(e).message || "Something went wrong while converting this file.";
-            const detailHTML = `<span class="muted-text error-detail">${escapeHTML(SUPPORT_CONTACT_TEXT)}</span>`;
-            showAlertPopup(
-                "Conversion failed",
-                `${escapeHTML(detail)}${detailHTML}`,
-            );
+            showUnexpectedFailurePopup(detail);
         } finally {
             // Split cleanup and state-reset: anything in the cleanup block can
             // throw (completeCancellation awaits UI animations; user callbacks

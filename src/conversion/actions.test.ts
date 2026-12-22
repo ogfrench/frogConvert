@@ -4,7 +4,9 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { findMatchingFormat, setLastConvertedFiles, getIsConverting, conversionResultText } from "./actions.ts";
+import { findMatchingFormat, setLastConvertedFiles, getIsConverting } from "./actions.ts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { conversionResultText as resultText } from "./resultText.tsx";
 import type { FileFormat, FormatHandler, QualityPreset } from "../core/FormatHandler/FormatHandler.ts";
 
 // ---------------------------------------------------------------------------
@@ -148,6 +150,8 @@ describe("getIsConverting", () => {
 // Success-modal copy
 // ---------------------------------------------------------------------------
 
+const conversionResultText = (opts: Parameters<typeof resultText>[0]) => renderToStaticMarkup(resultText(opts));
+
 describe("conversionResultText", () => {
     const base = {
         fileCount: 1,
@@ -253,7 +257,7 @@ describe("conversionResultText", () => {
         expect(text).not.toMatch(/\d+%|smaller|saved/i);
     });
 
-    it("escapes names, since the caller assigns this with innerHTML", () => {
+    it("shows a name as text, never as markup", () => {
         const text = conversionResultText({ ...base, firstInputName: '<img src=x onerror=alert(1)>.png' });
         expect(text).not.toMatch(/<img/);
         expect(text).toMatch(/&lt;img/);

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 vi.mock('../../tools/pdfThumbnails.ts', () => ({
   renderPageThumbnail: vi.fn(async () => ''),
@@ -22,9 +22,9 @@ class MockIntersectionObserver {
 (globalThis as any).IntersectionObserver = MockIntersectionObserver;
 
 const { __testing } = await import('./PdfWorkspace.ts');
+const { hidePopup } = await import('../Popup/Popup.tsx');
 import { renderPageThumbnail } from '../../tools/pdfThumbnails.ts';
 import type { PageEntry, SourceFile } from '../../tools/types.ts';
-import { ui } from '../store/store.ts';
 
 const renderPageThumbnailMock = vi.mocked(renderPageThumbnail);
 
@@ -631,15 +631,7 @@ describe('Watermark selection across file mutations', () => {
 // ---------------------------------------------------------------------------
 
 describe('a cancelled per-file save offers what it finished', () => {
-  beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="popup-bg" class="modal-overlay"></div>
-      <div id="popup" class="card-base modal-container"></div>`;
-    // `ui` resolved its refs when the store module loaded, against a document
-    // this file has since replaced.
-    (ui as any).popupBox = document.getElementById('popup');
-    (ui as any).popupBackground = document.getElementById('popup-bg');
-  });
+  afterEach(hidePopup);
 
   const doc = (name: string) => ({ name, bytes: new Uint8Array([1, 2, 3]) });
 
@@ -667,7 +659,7 @@ describe('a cancelled per-file save offers what it finished', () => {
     // The popup is already closed, and "0 files were saved" is worse than the
     // editor simply reappearing intact.
     __testing.offerPartialPdfResult([], 'organized.zip');
-    expect(document.getElementById('popup')!.querySelector('h2')).toBeNull();
+    expect(document.getElementById('popup')).toBeNull();
   });
 
   it('does not claim a download is under way', () => {
@@ -711,10 +703,6 @@ describe('sidebar file management', () => {
   }
 
   it('asks before clearing, and keeps the files if the confirm is dismissed', () => {
-    document.body.insertAdjacentHTML('beforeend',
-      '<div id="popup-bg" class="modal-overlay"></div><div id="popup" class="card-base modal-container"></div>');
-    (ui as any).popupBox = document.getElementById('popup');
-    (ui as any).popupBackground = document.getElementById('popup-bg');
     __testing.setupForTest('merge', [sf(1, 2), sf(2, 3)]);
 
     const clear = [...document.querySelectorAll<HTMLButtonElement>('.ws-count-btn-group button')]

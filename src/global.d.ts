@@ -8,8 +8,6 @@ declare global {
     supportedFormatCache: Map<string, FileFormat[]>;
     traversionGraph: TraversionGraph;
     printSupportedFormatCache: () => string;
-    showPopup: (html: string) => void;
-    hidePopup: () => void;
     launchQueue?: {
       setConsumer(consumer: (params: { files: ReadonlyArray<FileSystemFileHandle> }) => void): void;
     };

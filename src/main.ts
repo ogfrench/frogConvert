@@ -45,20 +45,18 @@ import {
   initUploadZone,
   showPopup,
   hidePopup,
-  createPopupButton,
   showUnsupportedFilePopup,
   closeFormatModal,
+  isFormatModalOpen,
   setSelectedFormat,
   updateConvertButtonState,
   renderFormatOptions,
-  filterFormats,
   showFileInUploadZone,
   showDetectedFormat,
   resetUploadZone,
   updateCategoryText,
   clearFormatSelection,
   initParallax,
-  initFilesModal,
   initCustomCursor,
   currentFiles,
   activeCategory,
@@ -137,9 +135,9 @@ function surfaceUnhandled(kind: string, reason: unknown) {
         summary && createElement("span", { className: "muted-text" }, summary)),
       actions: [
         { label: "Reload", primary: true, onClick: () => location.reload() },
-        { label: "Dismiss", onClick: () => { hidePopup(); recoveryPopupOpen = false; } },
+        { label: "Dismiss", onClick: hidePopup },
       ],
-    }));
+    }), { onGone: () => { recoveryPopupOpen = false; } });
   } catch (popupErr) {
     // If the popup machinery itself failed we can't do much, leave the flag
     // armed so we don't loop, and keep the console log.
@@ -155,7 +153,6 @@ initTheme();
 applyMode(formatMode.value);
 initParallax();
 initCustomCursor();
-initFilesModal();
 
 // Set device-appropriate browse hint ("or click to browse" vs "or tap to browse")
 const browseHint = isTouchUi()
@@ -189,9 +186,8 @@ const resetHiddenMobileCategory = () => {
   if (!mobileCategoryMq.matches || !activeCategory.value) return;
   selectCategoryTab("", { notify: false });
   activeCategory.value = "";
-  if (ui.formatModal.classList.contains("open")) {
+  if (isFormatModalOpen()) {
     renderFormatOptions(allOptionsRef.value, "");
-    if (ui.formatSearch.value) filterFormats(ui.formatSearch.value);
   }
   if (selectedToIndex.value === null) clearFormatSelection("");
 };
@@ -393,11 +389,6 @@ function applyQueryPreselect(): void {
   selectToFormat(index);
 }
 
-// --- Popup (global) ---
-
-window.showPopup = showPopup;
-window.hidePopup = hidePopup;
-
 // --- Format cache ---
 
 window.supportedFormatCache = new Map();
@@ -442,9 +433,8 @@ async function initCacheMissHandlers(subset: FormatHandler[]) {
         added++;
       }
       // Incrementally show formats as each handler loads (DOM render only, no graph rebuild)
-      if (added > 0 && ui.formatModal.classList.contains("open")) {
+      if (added > 0 && isFormatModalOpen()) {
         renderFormatOptions(allOptionsRef.value, activeCategory.value);
-        if (ui.formatSearch.value) filterFormats(ui.formatSearch.value);
       }
     }
   }
@@ -482,9 +472,6 @@ async function refreshUI() {
   window.traversionGraph.init(window.supportedFormatCache, handlers);
   computeReachability();
   renderFormatOptions(allOptionsRef.value, activeCategory.value);
-  if (ui.formatModal.classList.contains("open")) {
-    filterFormats(ui.formatSearch.value);
-  }
 
   // Refresh convert button + notice banner (handler availability may have changed)
   updateConvertButtonState(selectedFromIndex.value, selectedToIndex.value);
@@ -593,9 +580,8 @@ let convertRestoreAttempted = false;
     const countBefore = handlers.length;
     try {
       isLoadingPhase2.value = true;
-      if (ui.formatModal.classList.contains("open")) {
+      if (isFormatModalOpen()) {
         renderFormatOptions(allOptionsRef.value, activeCategory.value);
-        if (ui.formatSearch.value) filterFormats(ui.formatSearch.value);
       }
       await loadBackgroundHandlers();
       populateFromCache(handlers.slice(countBefore));

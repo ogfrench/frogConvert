@@ -1,29 +1,31 @@
-/** The content of the app's shared dialogs. Popup.ts opens them. */
-import { useRef, type ReactNode } from "react";
+/** The content of the app's shared dialogs. Popup.tsx opens them. */
+import { useRef, type ComponentProps, type ReactNode } from "react";
+import { Button } from "../ui/button.tsx";
+import { DialogTitle } from "../ui/dialog.tsx";
 import { shortenFileName } from "../utils/index.ts";
 import { guardRepeat } from "./guardRepeat.ts";
 
-export function PopupButton({ id, className, onClick, children }: {
-    id?: string; className: string; onClick: () => void | Promise<unknown>; children: ReactNode;
+/** A dialog action that ignores the second click of a double-click. */
+export function PopupButton({ onClick, ...props }: Omit<ComponentProps<typeof Button>, "onClick"> & {
+    onClick: () => void | Promise<unknown>;
 }) {
     const action = useRef(onClick);
     action.current = onClick;
     const run = useRef<() => Promise<void>>(undefined);
     run.current ??= guardRepeat(() => action.current());
-    return <button id={id} className={className} onClick={() => { void run.current!(); }}>{children}</button>;
+    return <Button {...props} onClick={() => { void run.current!(); }} />;
 }
 
-const Footer = ({ children }: { children: ReactNode }) => <div className="popup-actions-footer">{children}</div>;
+export const PopupFooter = ({ children }: { children: ReactNode }) => <div className="popup-actions-footer">{children}</div>;
 
-/** `messageHtml` is trusted markup: callers escape anything user-supplied. */
-export function AlertView({ title, messageHtml, buttonText, onDone }: {
-    title: string; messageHtml: string; buttonText: string; onDone: () => void;
+export function AlertView({ title, message, buttonText, onDone }: {
+    title: string; message: ReactNode; buttonText: string; onDone: () => void;
 }) {
     return (
         <>
-            <h2>{title}</h2>
-            <p dangerouslySetInnerHTML={{ __html: messageHtml }} />
-            <Footer><PopupButton className="btn-primary" onClick={onDone}>{buttonText}</PopupButton></Footer>
+            <DialogTitle>{title}</DialogTitle>
+            <p>{message}</p>
+            <PopupFooter><PopupButton onClick={onDone}>{buttonText}</PopupButton></PopupFooter>
         </>
     );
 }
@@ -34,13 +36,13 @@ export function ChoiceView({ title, body, actions }: {
 }) {
     return (
         <>
-            <h2>{title}</h2>
+            <DialogTitle>{title}</DialogTitle>
             <p>{body}</p>
-            <Footer>
+            <PopupFooter>
                 {actions.map(a => (
-                    <PopupButton key={a.label} className={a.primary ? "btn-primary" : "btn-secondary"} onClick={a.onClick}>{a.label}</PopupButton>
+                    <PopupButton key={a.label} variant={a.primary ? "default" : "secondary"} onClick={a.onClick}>{a.label}</PopupButton>
                 ))}
-            </Footer>
+            </PopupFooter>
         </>
     );
 }
@@ -59,23 +61,23 @@ export function TypeFilterView({ choices, onKeep, onBack }: {
 }) {
     return (
         <>
-            <h2>Multiple file types detected</h2>
+            <DialogTitle>Multiple file types detected</DialogTitle>
             <p>Select which files to keep:</p>
             <div className="popup-actions popup-actions-stacked type-filter-scroll">
                 {choices.map(c => {
                     const files = `(${c.count} file${c.count > 1 ? "s" : ""})`;
                     return (
-                        <button key={c.type} className={`type-filter-row${c.supported ? "" : " type-filter-row--unsupported"}`}
+                        <Button variant="plain" key={c.type} className={`type-filter-row${c.supported ? "" : " type-filter-row--unsupported"}`}
                             disabled={!c.supported} onClick={() => onKeep(c.type)}>
                             <span>{c.supported ? `Keep only ${c.ext} ${files}` : `${c.ext} not available ${files}`}</span>
                             {c.supported
                                 ? <span className="type-filter-arrow">›</span>
                                 : <span className="type-filter-tag">{c.tag}</span>}
-                        </button>
+                        </Button>
                     );
                 })}
             </div>
-            <Footer><PopupButton className="btn-secondary" onClick={onBack}>Go back</PopupButton></Footer>
+            <PopupFooter><PopupButton variant="secondary" onClick={onBack}>Go back</PopupButton></PopupFooter>
         </>
     );
 }
@@ -85,7 +87,7 @@ export function UploadSummaryView({ title, limit, rows, onDone }: {
 }) {
     return (
         <>
-            <h2>{title}</h2>
+            <DialogTitle>{title}</DialogTitle>
             {limit && <p className="upload-summary-sub">{limit}</p>}
             <ul className="upload-summary-list">
                 {rows.map((r, i) => (
@@ -95,7 +97,7 @@ export function UploadSummaryView({ title, limit, rows, onDone }: {
                     </li>
                 ))}
             </ul>
-            <Footer><PopupButton className="btn-primary" onClick={onDone}>Got it</PopupButton></Footer>
+            <PopupFooter><PopupButton onClick={onDone}>Got it</PopupButton></PopupFooter>
         </>
     );
 }
@@ -106,7 +108,7 @@ export function UnsupportedView({ many, ext, hint, onDone }: {
 }) {
     return (
         <>
-            <h2>{many ? "Unsupported files" : "Unsupported file"}</h2>
+            <DialogTitle>{many ? "Unsupported files" : "Unsupported file"}</DialogTitle>
             {many ? (
                 <p>These formats aren't supported yet.<br /><br />Stay tuned, they might be on the way!</p>
             ) : (
@@ -115,7 +117,7 @@ export function UnsupportedView({ many, ext, hint, onDone }: {
                     {hint ? `Open it in ${hint.app} and save as .${hint.modern} to convert it here.` : "Stay tuned, this format might be on the way!"}
                 </p>
             )}
-            <Footer><PopupButton className="btn-primary" onClick={onDone}>Got it</PopupButton></Footer>
+            <PopupFooter><PopupButton onClick={onDone}>Got it</PopupButton></PopupFooter>
         </>
     );
 }

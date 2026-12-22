@@ -1,12 +1,8 @@
 import type { ProgressEvent } from "../core/FormatHandler/FormatHandler.ts";
-import { escapeHTML } from "../components/utils/index.ts";
-import { ui } from "../components/store/store.ts";
+import { popupShows } from "../components/Popup/Popup.tsx";
 import { isTouchUi } from "../core/utils/touchUi.ts";
-import {
-    showConversionInProgress,
-    updateCancelProgress,
-    type ProgressPhase,
-} from "./cancellation.ts";
+import { JobDialog, type ProgressPhase, type StatusRows } from "./JobDialog.tsx";
+import { showConversionInProgress, updateCancelProgress } from "./cancellation.ts";
 
 /**
  * The live status line shared by every long-running surface.
@@ -177,74 +173,29 @@ export function restatesSubtitle(live: string, subtitle: string): boolean {
 }
 
 /**
- * The four rows of the progress modal, rendered as one HTML string: the main
- * line, the subtitle, the reassurance and, last, the engine's own line.
+ * The four rows of the progress dialog: the main line, the subtitle, the
+ * reassurance and, last, the engine's own line.
  *
- * Every row is emitted every time, empty ones included. The modal is
- * auto-height, so a row that is omitted rather than left blank takes ~22px of
- * box with it: the engine's own line arrives a second or two into a run and
- * disappears again at every phase change (and at every file boundary, where
- * `actions.ts` starts a fresh handle), which made the modal breathe in and out
- * under whatever the user was reading. An empty `<br>`-delimited span still
- * takes a full line box from the paragraph's strut, so a reserved row costs
- * exactly what a filled one does and the box stops moving.
+ * Every row is there every time, empty ones included. The dialog is
+ * auto-height, so a row omitted rather than left blank takes ~22px of box with
+ * it, and the dialog breathed in and out under whatever the user was reading.
  *
- * The same shape is what the phases that don't own a status handle - reading,
- * warming up, downloading an engine, packing a ZIP - render through, so those
- * are the same height as the conversion they bracket.
+ * The phases that don't own a status handle - reading, warming up, downloading
+ * an engine, packing a ZIP - use the same rows, so they are the same height as
+ * the conversion they bracket.
  *
- * SECURITY: `main` is injected as HTML and must never carry user-supplied
- * content; it is app copy in every caller. `subtitle`, `live` and `clock` are
- * escaped, which is what lets `subtitle` be a file name.
- *
- * @param live The handler's own progress, from {@link formatProgress}. Empty
- *             reserves the row.
- * @param clock The elapsed suffix, from {@link elapsedSuffix}. Rides on the
- *              reassurance row, so it costs no row of its own either way.
+ * @param live The handler's own progress, from {@link formatProgress}.
+ * @param clock The elapsed suffix, from {@link elapsedSuffix}.
  */
-export function statusHTML(
+export function statusRows(
     { main, subtitle, live = "", clock = "" }:
         { main: string; subtitle: string; live?: string; clock?: string },
-): string {
-    // Reserved rather than removed - see the note above on the box breathing.
-    const engineRow = restatesSubtitle(live, subtitle) ? "" : live;
-    /**
-     * An empty transient row is painted already hidden, so that the first time
-     * it gains content it fades in like every later change.
-     *
-     * Without this the initial paint - which builds the block rather than
-     * patching it - left the row at full opacity with nothing in it, and the
-     * engine's first line and the clock's arrival at 20s both snapped into
-     * existence. Those are the two most visible instances of the thing this is
-     * all for, so they cannot be the two that are exempt.
-     */
-    const blank = (v: string) => (v ? "" : " status-row-blank");
-    return [
-        // Wrapped, and the subtitle classed, so that `patchStatusRows` in
-        // cancellation.ts can address one row at a time. Replacing the whole
-        // paragraph is what made every change a hard cut: a row rebuilt from
-        // scratch has no previous state to transition from, so no amount of
-        // CSS could soften it.
-        `<span class="status-main">${main}</span>`,
-        `<span class="status-sub muted-text">${escapeHTML(subtitle)}</span>`,
-        // aria-hidden, deliberately. #popup is role="status" aria-live="polite"
-        // aria-atomic="true", so every write re-announces the whole modal. This
-        // line changes once a second for the clock and faster still for a
-        // percentage, which would turn a screen reader into a metronome. The
-        // lines that carry meaning stay announced.
-        // The reassurance, announced once; the clock rides on it in its own
-        // aria-hidden span, so the sentence is not re-read every second.
-        `<span class="status-reassure"><span class="muted-text">${reassuranceLine()}</span>`
-        + `<span class="status-clock muted-text${blank(clock)}" aria-hidden="true">${escapeHTML(clock)}</span></span>`,
-        // The engine's own line, last. Between the subtitle and the
-        // reassurance it left an empty line until the engine first spoke (and
-        // again at every phase change); last, an empty row is just room at the
-        // bottom of the block. It is reserved either way, so nothing moves:
-        // its text only fades in and out. aria-hidden: #popup is aria-live
-        // and aria-atomic, and a line that ticks would re-announce the whole
-        // modal.
-        `<span class="status-live muted-text${blank(engineRow)}" aria-hidden="true">${escapeHTML(engineRow)}</span>`,
-    ].join("<br>");
+): StatusRows {
+    return {
+        kind: "status", main, subtitle, clock,
+        reassurance: reassuranceLine(),
+        live: restatesSubtitle(live, subtitle) ? "" : live,
+    };
 }
 
 /**
@@ -253,7 +204,7 @@ export function statusHTML(
  * muted live line (the handler's own progress), and its own permanent
  * reassurance line beneath it, carrying the elapsed clock once the run passes
  * {@link ELAPSED_AFTER_MS}. All four are always present - see
- * {@link statusHTML}.
+ * {@link statusRows}.
  */
 export type StatusHandle = {
     cancel: () => void;
@@ -291,7 +242,7 @@ export function startConversionStatus(
 ): StatusHandle {
     let tickTimer: ReturnType<typeof setInterval> | null = null;
     let latest: ProgressEvent | undefined;
-    let lastHTML: string | null = null;
+    let last: StatusRows | null = null;
     let mainLine = main;
     let subLine = subtitle;
     let currentPhase: ProgressPhase = phase;
@@ -319,15 +270,15 @@ export function startConversionStatus(
     const render = () => {
         const fresh = formatProgress(latest);
         if (fresh) sticky = fresh;
-        const html = statusHTML({
+        const rows = statusRows({
             main: mainLine,
             subtitle: subLine,
             live: sticky,
             clock: elapsedSuffix(Date.now() - startedAt),
         });
-        if (html === lastHTML) return;
-        lastHTML = html;
-        showConversionInProgress(html, title, currentPhase);
+        if (last && (Object.keys(rows) as (keyof StatusRows)[]).every(k => rows[k] === last![k])) return;
+        last = rows;
+        showConversionInProgress(rows, title, currentPhase);
         painted = true;
     };
 
@@ -346,9 +297,8 @@ export function startConversionStatus(
     tickTimer = setInterval(() => {
         // Nothing to paint on, so stop rather than reach for it. A repeating
         // timer can outlive the document it was painting - a page torn down
-        // mid-run, or a test environment disposed of between ticks - and every
-        // line below this one goes through `ui`, which resolves against that
-        // document. This is the structural end of the failure, not a guard
+        // mid-run, or a test environment disposed of between ticks - and
+        // painting needs one. This is the structural end of the failure, not a guard
         // against one caller: it holds for every surface that starts a status,
         // including ones not written yet.
         if (typeof document === "undefined") { stop(); return; }
@@ -358,7 +308,7 @@ export function startConversionStatus(
         // Once the modal is gone - results replaced it, the surface tore down,
         // the caller forgot to cancel - there is nothing left to paint, and a
         // handle that keeps ticking would write into a modal that has moved on.
-        if (painted && !ui.popupBox?.classList.contains("open")) { stop(); return; }
+        if (painted && !popupShows(JobDialog)) { stop(); return; }
         render();
     }, 1000);
 

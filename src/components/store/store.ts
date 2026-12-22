@@ -21,27 +21,7 @@ const SELECTORS: Record<string, string> = {
   convertButton: "#convert-button",
   libreofficeNotice: "#libreoffice-notice",
   formatSelector: "#format-selector",
-  formatModal: "#format-modal",
-  formatOptions: "#format-options",
-  formatSearch: "#format-search",
-  formatModalBg: "#format-modal-bg",
-  formatModalClose: "#format-modal-close",
-  formatModalTitle: "#format-modal-title",
   categoryTabs: "#category-tabs",
-  popupBox: "#popup",
-  popupBackground: "#popup-bg",
-  filesModal: "#files-modal",
-  filesModalBg: "#files-modal-bg",
-  filesModalClose: "#files-modal-close",
-  filesModalTitle: "#files-modal-title",
-  filesList: "#files-list",
-  filesPagination: "#files-pagination",
-  filesDropMore: "#files-drop-more",
-  filesReplaceAll: "#files-replace-all",
-  filesRemoveAll: "#files-remove-all",
-  filesModalError: "#files-modal-error",
-  filesModalErrorText: "#files-modal-error-text",
-  filesModalErrorClose: "#files-modal-error-close",
 };
 
 export const ui = new Proxy({} as any, {
@@ -82,27 +62,7 @@ export const ui = new Proxy({} as any, {
   convertButton: HTMLButtonElement;
   libreofficeNotice: HTMLDivElement;
   formatSelector: HTMLButtonElement;
-  formatModal: HTMLDivElement;
-  formatOptions: HTMLDivElement;
-  formatSearch: HTMLInputElement;
-  formatModalBg: HTMLDivElement;
-  formatModalClose: HTMLButtonElement;
-  formatModalTitle: HTMLHeadingElement;
   categoryTabs: HTMLElement;
-  popupBox: HTMLDivElement;
-  popupBackground: HTMLDivElement;
-  filesModal: HTMLDivElement;
-  filesModalBg: HTMLDivElement;
-  filesModalClose: HTMLButtonElement;
-  filesModalTitle: HTMLHeadingElement;
-  filesList: HTMLDivElement;
-  filesPagination: HTMLDivElement;
-  filesDropMore: HTMLDivElement;
-  filesReplaceAll: HTMLButtonElement;
-  filesRemoveAll: HTMLButtonElement;
-  filesModalError: HTMLDivElement;
-  filesModalErrorText: HTMLSpanElement;
-  filesModalErrorClose: HTMLButtonElement;
 };
 
 import { ABSOLUTE_MAX_FILES } from "../../constants/ui.ts";
@@ -436,8 +396,6 @@ export function setPdfQuality(next: PdfQuality) {
 export const currentFiles: { value: File[] } = { value: [] };
 export const onFilesChanged: { value: ((files: File[]) => void) | null } = { value: null };
 export const onClearFiles: { value: (() => void) | null } = { value: null };
-export const filesModalPage = { value: 0 };
-export const filesModalResizeHandler: { value: (() => void) | null } = { value: null };
 export const allOptionsRef: { value: Array<{ format: FileFormat; handler: FormatHandler }> } = { value: [] };
 export const activeCategory = { value: "" };
 export const selectedFromIndex: { value: number | null } = { value: null };
@@ -575,23 +533,3 @@ export function sortFilesByName(files: File[]): void {
 }
 
 // --- Theme ---
-
-
-// --- Scroll Lock ---
-
-/**
- * Checks if any modal or popup is currently open and applies/removes
- * the .scroll-lock class on the html element accordingly.
- */
-export function updateScrollLock() {
-  if (typeof document === "undefined") return;
-
-  const isAnyModalOpen =
-    ui.formatModal?.classList.contains("open") ||
-    ui.filesModal?.classList.contains("open") ||
-    document.getElementById("top-controls")?.classList.contains("menu-open") ||
-    ui.popupBox?.classList.contains("open") ||
-    !!document.querySelector(".ws-tray.ws-tray-open");
-
-  document.documentElement.classList.toggle("scroll-lock", !!isAnyModalOpen);
-}

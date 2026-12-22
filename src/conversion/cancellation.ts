@@ -1,9 +1,10 @@
 import "./conversion.css";
 import { createElement } from "react";
-import { PartialDownloadDialog } from "./ConvertDialogs.tsx";
-import { ui } from "../components/store/store.ts";
-import { showPopup, hidePopup, createPopupButton, replacePopup } from "../components/Popup/Popup.ts";
-import { ModalManager } from "../components/utils/ModalManager.ts";
+import { flushSync } from "react-dom";
+import { EnginesLoadingDialog, PartialDownloadDialog } from "./ConvertDialogs.tsx";
+import { JobDialog, jobStore, type Job, type JobMessage, type ProgressPhase } from "./JobDialog.tsx";
+import { showPopup, hidePopup, popupShows } from "../components/Popup/Popup.tsx";
+import { updateTopDialog } from "../components/Dialog/dialogs.tsx";
 import { ensureMinDuration } from "../components/utils/index.ts";
 
 export let isCancelled = false;
@@ -123,182 +124,26 @@ export async function completeCancellation(shouldHide = true) {
     }
 }
 
-// Safari's blur+contrast filter doesn't sharpen gooey edges cleanly - fall back to the plain spinner.
-const CONVERSION_SPINNER_CLASS = navigator.vendor === 'Apple Computer, Inc.' ? "loader-spinner" : "loader-gooey";
-
-export type ProgressPhase = "idle" | "converting";
-
-let lastShownTitle: string | null = null;
-let lastShownMessage: string | null = null;
-
-/** Rows that carry a phase heading and swap wholesale when the phase changes. */
-const PHASE_ROWS = [".status-main", ".status-sub"] as const;
-/** Rows that come and go mid-run, and so fade rather than blink. */
-const TRANSIENT_ROWS = [".status-live", ".status-clock"] as const;
-const BLANK_CLASS = "status-row-blank";
-const ENTER_CLASS = "status-row-in";
-const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-
-/**
- * Swap a phase row's text as a crossfade. Written straight in, the old line
- * vanished in one frame and only the new one faded, which read as a flash.
- *
- * The new text goes into the row at once, so the popup (an aria-live region)
- * and anything reading it are never behind. The old text fades out from a
- * copy laid over the row from outside the popup, aria-hidden, so it is never
- * part of what is announced. Not done when the row is not rendered (nothing to
- * see) or for reduced motion.
- */
-function swapPhaseRow(el: HTMLElement, html: string) {
-    if (!reducedMotion() && el.getClientRects().length > 0 && el.textContent) {
-        const rect = el.getBoundingClientRect();
-        const cs = getComputedStyle(el);
-        const ghost = document.createElement("span");
-        ghost.className = "status-row-ghost";
-        ghost.setAttribute("aria-hidden", "true");
-        ghost.innerHTML = el.innerHTML;
-        Object.assign(ghost.style, {
-            left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`,
-            font: cs.font, lineHeight: cs.lineHeight, letterSpacing: cs.letterSpacing,
-            color: cs.color, opacity: cs.opacity, textAlign: cs.textAlign,
-        });
-        document.body.appendChild(ghost);
-        ghost.addEventListener("animationend", () => ghost.remove(), { once: true });
-        // In case the animation never runs (a background tab, a stylesheet that
-        // failed): the copy must not outlive the fade.
-        setTimeout(() => ghost.remove(), 500);
-    }
-    el.innerHTML = html;
-    // Remove, force a reflow, re-add: an animation restarts only once the
-    // element has been seen without the class.
-    el.classList.remove(ENTER_CLASS);
-    void el.offsetWidth;
-    el.classList.add(ENTER_CLASS);
-}
-
-/**
- * Update the status block's rows in place, instead of rebuilding the paragraph.
- *
- * `p.innerHTML = messageHTML` is what made every change a hard cut. It destroys
- * all four rows and creates four new ones, and an element that did not exist a
- * frame ago has no previous opacity to transition from - so the engine's line
- * snapped out of existence at every phase change, the clock appeared from
- * nowhere at 20s, and no stylesheet could have softened either. Patching the
- * rows that changed keeps the elements alive, which is the whole precondition
- * for the fades in conversion.css.
- *
- * Returns false when either side is not a four-row status block, which is the
- * caller's cue to replace the paragraph wholesale: `showConversionInProgress`
- * is also called with plain copy (the soft-cancel notice, and the first paint
- * before any block exists), and those have no rows to patch.
- */
-function patchStatusRows(p: HTMLElement, messageHTML: string): boolean {
-    const incoming = document.createElement("div");
-    incoming.innerHTML = messageHTML;
-    // Validated up front rather than row by row: a patch that bailed halfway
-    // would leave the modal showing half of each of two phases.
-    for (const sel of [...PHASE_ROWS, ...TRANSIENT_ROWS]) {
-        if (!p.querySelector(sel) || !incoming.querySelector(sel)) return false;
-    }
-
-    for (const sel of PHASE_ROWS) {
-        const el = p.querySelector<HTMLElement>(sel)!;
-        const next = incoming.querySelector(sel)!.innerHTML;
-        if (el.innerHTML === next) continue;
-        // A phase change happens a handful of times per run, so the forced
-        // layout inside costs nothing - and it is deliberately not done on the
-        // rows below, which change every tick.
-        swapPhaseRow(el, next);
-    }
-
-    for (const sel of TRANSIENT_ROWS) {
-        const el = p.querySelector<HTMLElement>(sel)!;
-        const text = incoming.querySelector(sel)!.textContent ?? "";
-        // Emptiness is the one change not written through. The outgoing text
-        // has to survive in order to fade, so the row is hidden with its last
-        // line still in it; a new line is written while the row is still at
-        // zero opacity, so the swap itself is never seen.
-        if (text) el.textContent = text;
-        el.classList.toggle(BLANK_CLASS, !text);
-    }
-
-    // The reassurance row is deliberately untouched. It is static copy for the
-    // life of the run, and #popup is aria-atomic, so rewriting it would
-    // re-announce the whole modal on every tick.
-    return true;
+/** Synchronous, so the dialog is never behind the job. */
+function updateJob(change: Partial<Job>) {
+    const next = { ...jobStore.get(), ...change };
+    if (popupShows(JobDialog)) flushSync(() => jobStore.set(next));
+    else jobStore.set(next);
 }
 
 export function showConversionInProgress(
-    messageHTML: string,
+    message: JobMessage,
     title: string = modeCopy().titleIng,
     phase: ProgressPhase = "converting",
 ) {
-    // If cancellation is in progress, don't overwrite the popup
-    if (cancelStartTime !== null) {
+    // Once a stop is under way its own words stay up.
+    if (cancelStartTime !== null) return;
+    if (popupShows(JobDialog)) {
+        updateJob({ title, phase, message });
         return;
     }
-
-    // Idle phases (pathfinding, WASM download, file reading) get the plain
-    // rotating ring so users can tell we're not encoding yet.
-    const targetClass = phase === "idle" ? "loader-spinner" : CONVERSION_SPINNER_CLASS;
-
-    const existingSpinner = ui.popupBox.classList.contains("open")
-        ? ui.popupBox.querySelector(".loader-gooey, .loader-spinner")
-        : null;
-    if (existingSpinner) {
-        if (!existingSpinner.classList.contains(targetClass)) {
-            existingSpinner.classList.remove("loader-gooey", "loader-spinner", "loader-swap-in");
-            existingSpinner.classList.add(targetClass);
-            void (existingSpinner as HTMLElement).offsetWidth;
-            existingSpinner.classList.add("loader-swap-in");
-        }
-
-        // Hot path: pathfinding fires every "searching" tick with constant
-        // content. Skip DOM writes when nothing changed so we don't reparse
-        // the message subtree on every event.
-        if (title !== lastShownTitle) {
-            const h2 = ui.popupBox.querySelector("h2");
-            if (h2) h2.textContent = title;
-            lastShownTitle = title;
-        }
-
-        const p = existingSpinner.nextElementSibling as HTMLElement;
-        if (p && p.tagName === "P") {
-            // For the case where the paragraph being reused came from some
-            // other popup that happened to have a spinner - the engines-loading
-            // notice, most often - so the height floor travels with the class
-            // rather than with the position. Guarded rather than unconditional:
-            // this is the same hot path the message diff below protects, and it
-            // runs on every pathfinding tick.
-            if (!p.classList.contains("conversion-status")) {
-                p.classList.add("conversion-status");
-            }
-            if (messageHTML !== lastShownMessage) {
-                if (!patchStatusRows(p, messageHTML)) p.innerHTML = messageHTML;
-                lastShownMessage = messageHTML;
-            }
-            // If the status paragraph was muted (from cancellation popup), make it normal
-            if (p.classList.contains("muted-text")) {
-                p.classList.remove("muted-text");
-            }
-        }
-
-        // Ensure visibility is handled by ModalManager/classes
-    } else {
-        const h2 = document.createElement("h2");
-        h2.textContent = title;
-
-        const spinner = document.createElement("div");
-        spinner.className = targetClass;
-
-        const p = document.createElement("p");
-        p.className = "conversion-status";
-        p.innerHTML = messageHTML;
-
-        showPopup([h2, spinner, p], true);
-        lastShownTitle = title;
-        lastShownMessage = messageHTML;
-    }
+    updateJob({ title, phase, message, stop: null });
+    showPopup(createElement(JobDialog), { persistent: true });
 }
 
 // Hard-timeout for cancellation. If the worker doesn't yield (stuck inside a
@@ -354,17 +199,8 @@ export function triggerCancellation() {
         workerCancelCallback = null;
         armHardCancelTimer();
 
-        const h2 = document.createElement("h2");
-        h2.textContent = modeCopy().cancellingTitle;
-
-        const spinner = document.createElement("div");
-        spinner.className = "loader-spinner";
-
-        const p = document.createElement("p");
-        p.className = "conversion-status";
-        p.textContent = "Stopping now...";
-
-        replacePopup([h2, spinner, p], true);
+        updateJob({ title: modeCopy().cancellingTitle, phase: "idle", message: "Stopping now...", stop: null });
+        showPopup(createElement(JobDialog), { persistent: true });
     } else {
         // Update status copy in place BEFORE setting cancelStartTime. The
         // guard at the top of showConversionInProgress bails once cancelStartTime
@@ -381,23 +217,16 @@ export function triggerCancellation() {
         const fileRef = _currentFileTotal > 1
             ? `file ${_currentFileIndex} of ${_currentFileTotal}`
             : "this file";
-        showConversionInProgress(
-            `Finishing ${fileRef}, then stopping.<br>`
-            // The engine's live detail lands here. The row is in the markup
-            // from the start, empty, so the detail arrives into a box that
-            // already existed - see updateCancelProgress for what it cost when
-            // it did not. aria-hidden for the same reason statusHTML's live row
-            // is: #popup is role="status" aria-live="polite" aria-atomic="true",
-            // so a line that changes per page would re-announce the whole
-            // notice every time it ticked.
-            + `<span class="cancel-live-progress muted-text" aria-hidden="true"></span>`
-            // 76 characters, which is two rows at 250px. The 89-character
-            // version this replaces was three, and three rows of note plus one
-            // of detail does not fit under the floor whatever the main line
-            // says. Same two facts, one sentence each.
-            + `<span class="conversion-path">this step can't be interrupted mid-file. Refresh the page to stop right now.</span>`,
-            modeCopy().cancellingTitle,
-        );
+        showConversionInProgress({
+            kind: "finishing",
+            main: `Finishing ${fileRef}, then stopping.`,
+            // 76 characters, which is two rows at 250px. Three would not fit
+            // under the four-row floor.
+            note: "this step can't be interrupted mid-file. Refresh the page to stop right now.",
+            // Reserved empty, so the engine's detail arrives into a row that
+            // was already there. See updateCancelProgress.
+            live: "",
+        }, modeCopy().cancellingTitle);
         // Disabled rather than removed: clicking it again only hits the
         // isCancelled guard and is a no-op, but taking the footer off the modal
         // takes ~110px of box with it, and shrinking the modal in the same
@@ -422,162 +251,61 @@ export function triggerCancellation() {
  * Called via `slowHandle.update({ detail })`, the same channel that feeds the
  * normal slow-conversion notice. No-op when cancel isn't active.
  *
- * Fills a row that is already there; it does not build one. It used to insert a
- * `<br>` and the span the first time a detail arrived, into a paragraph whose
- * main line already ended in a `<br>` - so the pair rendered as two consecutive
- * breaks and the detail cost an empty row as well as its own. Measured in
- * Chromium against the real stylesheets, that grew the modal 394.59px ->
- * 414.55px at 1280, 375 and 320px alike, at the moment the engine first
- * reported anything: the box moved under the user one beat after they pressed
- * Stop. One row, reserved in the markup, fits under the four-row floor
- * `.conversion-status` already imposes (87.18px of 89.6px), so the notice is now
- * the same height as every phase around it, before and after the detail lands.
- *
- * No-op when the row is absent, which is the hard-cancel popup. That path
- * replaces the modal with a bare "Stopping now..." line and terminates the
- * worker; a late detail from an in-flight handler used to build itself a row
- * there too and grow that modal instead. There is nothing left to report the
- * progress of, so there is nothing to say.
+ * Fills a row the notice already reserves, so the box does not grow under the
+ * user one beat after they pressed Stop. The hard-cancel popup has no such row:
+ * its worker is gone, and there is nothing left to report on.
  */
 export function updateCancelProgress(detail: string) {
-    if (cancelStartTime === null) return;
-    if (!ui.popupBox.classList.contains("open")) return;
-    if (!detail) return;
-    const liveSpan = ui.popupBox.querySelector<HTMLElement>(".cancel-live-progress");
-    if (!liveSpan) return;
-    liveSpan.textContent = detail;
+    const { message } = jobStore.get();
+    if (cancelStartTime === null || !detail) return;
+    if (typeof message === "string" || message.kind !== "finishing") return;
+    updateJob({ message: { ...message, live: detail } });
 }
 
 export function removeCancelButton() {
-    const actions = ui.popupBox.querySelector(".popup-actions-footer");
-    if (actions) {
-        actions.querySelector("#cancel-conversion-btn")?.remove();
-        if (!actions.children.length) actions.remove();
-    }
-    ModalManager.updateTop({ onEscape: undefined });
+    updateJob({ stop: null });
+    updateTopDialog({ onEscape: undefined });
 }
 
 /**
- * Take cancelling off the table without taking the footer off the modal.
+ * Take stopping off the table without taking the footer off the dialog.
  *
- * There are stretches of a run where cancelling isn't offered - the warm-up
- * before a retry path search, the ZIP packing at the end, the wind-down after
- * a soft cancel - and the way to express that used to be to delete the button,
- * which deleted the footer with it: a border, 40px of padding and a 45px
- * button, ~110px of modal, appearing and disappearing three phases into a
- * conversation the user is reading. The invariant those callers care about is
- * that cancelling can't be *reached*, and a disabled button plus an unbound
- * Escape says that exactly as well while leaving the box where it was.
+ * There are stretches of a run where it isn't offered: the warm-up before a
+ * retry path search, the ZIP packing at the end, the wind-down after a soft
+ * cancel. A disabled button plus an unbound Escape says so while leaving the
+ * footer's ~110px where they were.
  *
  * Safe to call before the button exists; the phases that mount it call
  * {@link ensureCancelButton}, which leaves it enabled.
  */
 export function setCancelEnabled(enabled: boolean) {
-    const btn = ui.popupBox.querySelector<HTMLButtonElement>("#cancel-conversion-btn");
-    if (!btn) return;
-    btn.disabled = !enabled;
-    ModalManager.updateTop({ onEscape: enabled ? triggerCancellation : undefined });
+    const { stop } = jobStore.get();
+    if (!stop) return;
+    updateJob({ stop: { ...stop, enabled } });
+    updateTopDialog({ onEscape: enabled ? triggerCancellation : undefined });
 }
 
 export function ensureCancelButton() {
-    let actions = ui.popupBox.querySelector(".popup-actions-footer");
-    if (!actions) {
-        actions = document.createElement("div");
-        actions.className = "popup-actions-footer";
-        ui.popupBox.appendChild(actions);
-    }
-
-    if (!actions.querySelector("#cancel-conversion-btn")) {
-        const btn = createPopupButton(modeCopy().cancelButton, "btn-secondary", () => triggerCancellation());
-        btn.id = "cancel-conversion-btn";
-        actions.appendChild(btn);
-    }
-
-    // Unconditional, so this doubles as the re-enable after a stretch where
-    // cancelling was disabled rather than removed.
-    setCancelEnabled(true);
+    updateJob({ stop: { label: modeCopy().cancelButton, enabled: true, onStop: triggerCancellation } });
+    updateTopDialog({ onEscape: triggerCancellation });
 }
 
-// --- Engines loading popup ---
-
-let _enginesLoadingPollId: ReturnType<typeof setInterval> | null = null;
-
-export function showEnginesLoadingPopup() {
-    if (_enginesLoadingPollId !== null) {
-        clearInterval(_enginesLoadingPollId);
-        _enginesLoadingPollId = null;
-    }
-
-    const popupStartTime = performance.now();
-
-    showPopup(
-        `<h2>Wow, you're fast! ⚡</h2>` +
-        `<div class="loader-spinner"></div>` +
-        `<p>${modeCopy().action} engines are starting up. This only happens on first load, so it'll be instant next time!</p>` +
-        `<div class="popup-actions">` +
-        `<button class="btn-secondary" id="engines-dismiss-btn">Dismiss</button>` +
-        `</div>`,
-    );
-    ui.popupBox.dataset.enginesLoading = "1";
-    requestAnimationFrame(() => {
-        document.getElementById("engines-dismiss-btn")?.addEventListener("click", () => {
-            delete ui.popupBox.dataset.enginesLoading;
+/** `onConvert` runs when the user picks up where they left off, once the engines are in. */
+export function showEnginesLoadingPopup(onConvert: () => void) {
+    const { action, readyLabel, actionButton } = modeCopy();
+    showPopup(createElement(EnginesLoadingDialog, {
+        action, readyLabel, actionButton,
+        onDismiss: hidePopup,
+        onConvert: () => {
             hidePopup();
-        });
-    });
-    _enginesLoadingPollId = setInterval(async () => {
-        // This one polls every 200ms and only stops itself once the graph has
-        // loaded - so if it never does, it never stops. Nothing to poll for
-        // once the window is gone; see the note on the status tick.
-        if (typeof window === "undefined") {
-            clearInterval(_enginesLoadingPollId!);
-            _enginesLoadingPollId = null;
-            return;
-        }
-        if (window.traversionGraph.nodeCount > 0) {
-            clearInterval(_enginesLoadingPollId!);
-            _enginesLoadingPollId = null;
-            await ensureMinDuration(popupStartTime, 1200);
-            _updatePopupToEnginesReady();
-        }
-    }, 200);
-}
-
-function _updatePopupToEnginesReady() {
-    // Guard 1: popup was dismissed before engines loaded - don't update a hidden popup
-    if (!ui.popupBox.classList.contains("open")) return;
-    // Guard 2: another popup replaced our content - check for the unique marker set when this popup opened
-    if (!ui.popupBox.dataset.enginesLoading) return;
-    delete ui.popupBox.dataset.enginesLoading;
-    const spinner = ui.popupBox.querySelector<HTMLElement>(".loader-spinner");
-    if (!spinner) return;
-
-    const h2 = ui.popupBox.querySelector("h2");
-    const p = ui.popupBox.querySelector("p");
-    const actions = ui.popupBox.querySelector(".popup-actions");
-
-    const icon = document.createElement("div");
-    icon.className = "engines-ready-icon";
-    spinner.replaceWith(icon);
-
-    if (h2) h2.textContent = `${modeCopy().action} engines ready!`;
-    if (p) p.textContent = `All ${modeCopy().action} engines loaded. ${modeCopy().readyLabel}`;
-    if (actions) {
-        actions.innerHTML = "";
-        const btn = document.createElement("button");
-        btn.className = "btn-primary";
-        btn.textContent = modeCopy().actionButton;
-        btn.addEventListener("click", () => {
-            hidePopup();
-            ui.convertButton.click();
-        });
-        actions.appendChild(btn);
-    }
+            onConvert();
+        },
+    }));
 }
 
 export function showPartialDownloadPopup(count: number, onDownload: () => void) {
     const { cancelledTitle, verb } = modeCopy();
-    replacePopup(createElement(PartialDownloadDialog, {
+    showPopup(createElement(PartialDownloadDialog, {
         title: cancelledTitle,
         message: `${count} file${count > 1 ? "s" : ""} ${count > 1 ? "were" : "was"} successfully ${verb} before stopping.`,
         count,

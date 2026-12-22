@@ -110,7 +110,7 @@
 
 /* --- Progress modal: a box that doesn't move ---
    The modal is auto-height, so every row the message gains or loses moves it.
-   `statusHTML` keeps the row count at four for every phase; these three rules
+   `statusRows` keeps the row count at four for every phase; these three rules
    are what stop the layout undoing that. */
 
 /* Cancel, disabled rather than removed, for the stretches where it isn't
@@ -168,7 +168,7 @@
 }
 
 /* Hidden rather than emptied. There has to be outgoing text left to fade, so
-   `patchStatusRows` leaves the last line in place and turns this on instead of
+   `TransientRow` leaves the last line in place and turns this on instead of
    clearing it. Costs nothing: the row is aria-hidden, so the invisible text is
    never announced, and what sits there is the last true thing the engine said
    rather than a stale guess. */
@@ -183,9 +183,13 @@
 @keyframes status-row-in {
   from { opacity: 0; }
 }
+/* The same fade under a second name; see PhaseRow. */
+@keyframes status-row-in-again {
+  from { opacity: 0; }
+}
 
-/* The outgoing phase text, a copy laid over its row (swapPhaseRow in
-   cancellation.ts), fading while the new text fades in underneath. */
+/* The outgoing phase text, a copy laid over its row (PhaseRow in
+   JobDialog.tsx), fading while the new text fades in underneath. */
 .status-row-ghost {
   position: fixed;
   z-index: calc(var(--z-modal) + 1);
@@ -197,7 +201,7 @@
   to { opacity: 0; }
 }
 
-/* A status block from `statusHTML`: four rows at fixed positions, top to
+/* A status block from `statusRows`: four rows at fixed positions, top to
    bottom - main line, subtitle, reassurance, and the engine's line last, so
    an empty engine row is room at the bottom of the block rather than a gap
    between lines. Nothing moves; rows only fade. Scoped with :has() to the
@@ -218,7 +222,7 @@
 /* The heading and the subtitle, which swap as a block at every phase boundary -
    "Reading your file..." to "Compressing 2 of 5..." - and always have content,
    so there is nothing for them to fade in from. Re-triggered on change by
-   `patchStatusRows`: only the incoming text animates, which is what keeps the
+   `PhaseRow`: only the incoming text animates, which is what keeps the
    row from double-fading through a phase change. */
 .status-main.status-row-in,
 .status-sub.status-row-in {
@@ -228,8 +232,11 @@
      the new text invisible through the delay. */
   animation: status-row-in 180ms ease-out 110ms backwards;
 }
+.status-row-in[data-swap="0"] {
+  animation-name: status-row-in-again;
+}
 
-/* The floor, for the states that don't come from `statusHTML` at all - the
+/* The floor, for the states that don't come from `statusRows` at all - the
    soft-cancel notice, the hard-cancel popup, and whatever a later phase adds
    without reading this file. Four rows at the paragraph's own size and
    leading, which is exactly what a full status block occupies, so it can only

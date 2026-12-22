@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { updateScrollLock } from "../store/store.ts";
+import { setScrollLock } from "../lib/scrollLock.ts";
 
 function focusable(): HTMLElement[] {
     return [...document.querySelectorAll<HTMLElement>(
@@ -12,10 +12,8 @@ export function useMobileMenu() {
     const [open, setOpen] = useState(false);
     const openedFrom = useRef<HTMLElement | null>(null);
 
-    // The scroll lock is read off the `.menu-open` class, so it has to be in
-    // the DOM first.
     useLayoutEffect(() => {
-        updateScrollLock();
+        setScrollLock("menu", open);
         if (!open) {
             openedFrom.current?.focus();
             openedFrom.current = null;

@@ -29,8 +29,8 @@ import {
   isCancelled,
   modeCopy,
 } from "../../conversion/cancellation.ts";
-import { hidePopup, showPopup, replacePopup } from "../Popup/Popup.ts";
-import { openFilesModal, type FilesModalSource } from "../FilesModal/FilesModal.ts";
+import { hidePopup, showPopup } from "../Popup/Popup.tsx";
+import { openFilesModal, type FilesModalSource } from "../FilesModal/FilesModal.tsx";
 import { preloadGhostscript } from "../../tools/ghostscriptPreload.ts";
 import { downloadFile, downloadAsZip, timestampForFilename } from "../../conversion/download.ts";
 import { celebrateOnPopup } from "../../effects/Confetti/Confetti.ts";
@@ -462,7 +462,7 @@ export async function runCompression() {
   showResultsModal();
   // Same 150ms beat the Converter and the PDF Editor use, and the same guard:
   // confetti is popup-anchored, so skip it if the user already dismissed.
-  if (celebrate) celebrateOnPopup(ui.popupBox);
+  if (celebrate) celebrateOnPopup(document.getElementById("popup"));
 }
 
 /** Mirrors the Converter's "Converting your files" heading. */
@@ -564,7 +564,7 @@ function backToFiles() {
 
 /**
  * The compression-level chooser, as a modal, so it gets Escape, backdrop
- * dismissal, focus restore and scroll lock from `ModalManager`.
+ * dismissal, focus restore and scroll lock from the dialog host.
  */
 function openLevelPopup(): void {
   showPopup(createElement(LevelDialog, {
@@ -580,8 +580,6 @@ function openLevelPopup(): void {
       window.dispatchEvent(new CustomEvent("frog:compress-level", { detail: { from: "card" } }));
     },
   }));
-  // Land on the current choice, so a keyboard user arrives where they are.
-  ui.popupBox.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
 /**
@@ -596,7 +594,7 @@ function openLevelPopup(): void {
  * footer) had to be either re-implemented here or done without.
  */
 function showResultsModal() {
-  replacePopup(createElement(ResultsDialog, {
+  showPopup(createElement(ResultsDialog, {
     results,
     downloadable: downloadableCount(),
     onDownload: () => downloadResults(),

@@ -1,40 +1,45 @@
+import { createElement } from "react";
+import { flushSync } from "react-dom";
 import type { FileFormat, FormatHandler } from "../../core/FormatHandler/FormatHandler.ts";
 import "./FormatModal.css";
 import { ui, CATEGORY_LABELS, formatDisplayName, formatMode, activeCategory, allOptionsRef, isLoadingPhase2, isLoadingHandlers, reachableIdentifiers, selectedFromIndex, selectedToIndex, currentFiles } from "../store/store.ts";
 import { buildFormatList } from "./formatList.ts";
-import { paintFormatList } from "./FormatList.tsx";
+import { FormatPicker, formatListStore } from "./FormatPicker.tsx";
 import { isSameFormatCompressible } from "../../core/compression/resolveCompressor.ts";
 import { COMPRESS_THESE_EVENT } from "../../constants/ui.ts";
 import { AI_FLATTENING_NOTICE } from "../../core/ghostscript/postscriptInput.ts";
 
 // --- Format modal ---
 
-import { ModalManager } from "../utils/ModalManager.ts";
+import { closeDialog, isDialogOpen, openDialog } from "../Dialog/dialogs.tsx";
 import { isTouchUi } from "../../core/utils/touchUi.ts";
 import { showToast } from "../Toast/Toast.tsx";
 import { officeEngineSupport, officeEngineDownloadSize, downloadOfficeEngine, isOfficeEngineCached } from "../../core/officeEngine/officeEngine.ts";
 import { formatBytes } from "../utils/index.ts";
 
-let _searchTimeout: ReturnType<typeof setTimeout> | undefined;
+const DIALOG = "format-modal";
+let searchText = "";
+let pickFormat: (index: number) => void = () => { };
+
+export const isFormatModalOpen = () => isDialogOpen(DIALOG);
 
 export function closeFormatModal() {
-  clearTimeout(_searchTimeout);
-  ModalManager.close(ui.formatModal, ui.formatModalBg);
+  closeDialog(DIALOG);
 }
 
 function openFormatModal() {
   const label = CATEGORY_LABELS[activeCategory.value];
-  ui.formatModalTitle.textContent = label ? `Choose ${label.toLowerCase()} format` : "Choose format";
-  ui.formatSearch.value = "";
-  renderFormatOptions(allOptionsRef.value, activeCategory.value);
   filterFormats("");
-
-  ModalManager.open(ui.formatModal, ui.formatModalBg, closeFormatModal);
-
-  // Don't auto-focus search on mobile to prevent keyboard popup
-  if (!isTouchUi()) {
-    ui.formatSearch.focus();
-  }
+  openDialog(DIALOG, {
+    view: createElement(FormatPicker, {
+      title: label ? `Choose ${label.toLowerCase()} format` : "Choose format",
+      onSearch: filterFormats,
+      onPick: (index: number) => pickFormat(index),
+      onClose: closeFormatModal,
+    }),
+    // Not on touch, where focusing the search opens the keyboard over the list.
+    initialFocus: isTouchUi() ? undefined : "#format-search",
+  });
 }
 
 export function filterFormats(query: string) {
@@ -47,85 +52,13 @@ export function initFormatModal(
   onSelectFormat: (index: number) => void,
 ) {
   allOptionsRef.value = allOptions;
-
-  ui.formatSelector.addEventListener("click", () => {
-    if (ui.formatModal.classList.contains("open")) {
-      closeFormatModal();
-    } else {
-      openFormatModal();
-    }
-  });
-
-  ui.formatSearch.addEventListener("input", () => {
-    clearTimeout(_searchTimeout);
-    // The input is held, not resolved again inside the debounce, for the same
-    // reason the confetti timer holds its popup: `ui` reaches through to the
-    // document, and a timer can outlive it.
-    const input = ui.formatSearch;
-    _searchTimeout = setTimeout(() => filterFormats(input.value), 80);
-  });
-
-  ui.formatOptions.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest(".format-option");
-    if (btn && !btn.classList.contains("unavailable")) {
-      const index = parseInt(btn.getAttribute("data-index") || "", 10);
-      if (!isNaN(index)) onSelectFormat(index);
-    }
-  });
-
-  // Backdrop dismissal is `ModalManager`'s, not this module's. It kept its own
-  // listener from before the manager had one, so after backdrop dismissal went
-  // app-wide a single click ran both: the bespoke handler closed this modal
-  // and popped it off the stack, then the manager's handler called `closeTop`
-  // against whatever was left - which is the modal *underneath* when this one
-  // is stacked. One gesture, one owner.
-  ui.formatModalClose.addEventListener("click", () => closeFormatModal());
-
-  // Arrow-key navigation across the visible format-option list. The list can
-  // hold ~70 options; without this, keyboard users had to Tab through every
-  // entry to reach the bottom.
-  ui.formatSearch.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowDown") return;
-    const first = visibleFormatOption(0);
-    if (!first) return;
-    e.preventDefault();
-    first.focus();
-  });
-  ui.formatOptions.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
-    const opts = visibleFormatOptions();
-    if (!opts.length) return;
-    const current = opts.indexOf(document.activeElement as HTMLElement);
-    let next = current;
-    if (e.key === "ArrowDown") next = current < 0 ? 0 : Math.min(opts.length - 1, current + 1);
-    else if (e.key === "ArrowUp") {
-      // Up from the first option pulls focus back into the search field.
-      if (current <= 0) {
-        e.preventDefault();
-        ui.formatSearch.focus();
-        return;
-      }
-      next = current - 1;
-    }
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = opts.length - 1;
-    e.preventDefault();
-    opts[next].focus();
-  });
+  pickFormat = onSelectFormat;
+  ui.formatSelector.addEventListener("click", openFormatModal);
 
   document.getElementById("libreoffice-notice-dismiss")?.addEventListener("click", () => {
     libreofficeNoticeDismissed = true;
     ui.libreofficeNotice.hidden = true;
   });
-}
-
-function visibleFormatOptions(): HTMLElement[] {
-  return Array.from(ui.formatOptions.querySelectorAll<HTMLElement>(".format-option"))
-    .filter(el => el.style.display !== "none");
-}
-
-function visibleFormatOption(idx: number): HTMLElement | null {
-  return visibleFormatOptions()[idx] ?? null;
 }
 
 export function setSelectedFormat(index: number, allOptions: Array<{ format: FileFormat; handler: FormatHandler }>) {
@@ -491,11 +424,12 @@ function installOfficeEngine(notice: HTMLElement): Promise<boolean> {
 export function renderFormatOptions(
   allOptions: Array<{ format: FileFormat; handler: FormatHandler }>,
   category: string,
-  query = ui.formatSearch.value,
+  query = searchText,
 ) {
+  searchText = query;
   activeCategory.value = category;
   const fromIdx = selectedFromIndex.value;
-  paintFormatList(ui.formatOptions, buildFormatList({
+  const model = buildFormatList({
     options: allOptions,
     category,
     query,
@@ -503,5 +437,7 @@ export function renderFormatOptions(
     reachable: reachableIdentifiers.value,
     sourceExtension: fromIdx !== null ? (allOptions[fromIdx]?.format.extension ?? null) : null,
     loadingMore: isLoadingPhase2.value,
-  }));
+  });
+  // Synchronous, so an option is there to focus or measure straight away.
+  flushSync(() => formatListStore.set(model));
 }

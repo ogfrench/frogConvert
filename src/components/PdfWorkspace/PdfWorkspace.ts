@@ -7,6 +7,7 @@ import {
   MergePanel, OrganizePanel, WatermarkPanel, wmStyleIsDefault, extractBtnText,
   type FileActions, type MergeActions, type OrganizeActions, type WatermarkActions,
 } from './PdfPanels.tsx';
+import { setScrollLock } from '../lib/scrollLock.ts';
 import Sortable from 'sortablejs';
 import { PDFDocument, StandardFonts, degrees } from 'pdf-lib';
 import { loadEditablePdf } from '../../tools/pdfSource.ts';
@@ -33,12 +34,12 @@ import { downloadFile, downloadAsZip, timestampForFilename } from '../../convers
 import { isTouchUi } from '../../core/utils/touchUi.ts';
 import { showToast } from '../Toast/Toast.tsx';
 import { Icons } from '../icons.ts';
-import { showPopup, hidePopup, replacePopup, createPopupButton, showConfirmPopup, showUploadSummaryPopup, type UploadResult } from '../Popup/Popup.ts';
-import { formatBytes, escapeHTML, shortenFileName, ensureMinDuration, announce } from '../utils/index.ts';
+import { showPopup, hidePopup, popupShows, showConfirmPopup, showUploadSummaryPopup, type UploadResult } from '../Popup/Popup.tsx';
+import { formatBytes, shortenFileName, ensureMinDuration, announce } from '../utils/index.ts';
 import { toUserErrorInfo, appendSupportContact, FEEDBACK_CONTACT_TEXT } from '../../core/userText/userErrors.ts';
-import { ExportSplitDialog, ExtractDialog, PdfResultDialog } from './PdfDialogs.tsx';
+import { ExportSplitDialog, ExtractDialog, PdfJobDialog, PdfResultDialog, ReadyText, pdfJob, type Ready } from './PdfDialogs.tsx';
 import { celebrateOnPopup } from '../../effects/Confetti/Confetti.ts';
-import { ui, updateScrollLock, pdfQuality } from '../store/store.ts';
+import { pdfQuality } from '../store/store.ts';
 import {
   compressPdfOutputs,
   cancelPdfOutputCompression,
@@ -355,30 +356,25 @@ async function setPdfResult(
 ): Promise<{ bytes: Uint8Array; name: string }[]> {
   const level = pdfQuality.value;
   resetPdfOutputCompression();
-  let skipButton: HTMLElement | null = null;
   if (level !== 'lossless' && results.length > 0) {
-    // The popup still reads "Stitching your pages..." from whichever job called
+    // The dialog still reads "Stitching your pages..." from whichever job called
     // us. Compressing a big scan takes seconds, and a message describing work
-    // that already finished reads as a hang. Best-effort: no popup, no update.
-    const note = document.querySelector<HTMLElement>('.ws-processing p');
-    if (note) {
-      note.textContent = results.length > 1
+    // that already finished reads as a hang. The heading moves with it.
+    pdfJob.set({
+      ...pdfJob.get(),
+      title: 'Compressing...',
+      text: results.length > 1
         ? `Compressing ${results.length} PDFs. The first one takes a little longer.`
-        : 'Compressing your PDF. The first one takes a little longer.';
-    }
-    // The heading moves with it. Left saying "Merging..." over a body about
-    // compression, the two lines describe different jobs and the one that has
-    // already finished is the one shouted in bold.
-    const heading = document.querySelector<HTMLElement>('.ws-processing h2');
-    if (heading) heading.textContent = 'Compressing...';
-    // A way out. Worst case here is the first-ever use on a large scan over a
-    // slow line: a 16 MB engine fetch, a WASM compile and the pass itself,
-    // behind a spinner whose only other exit was the 10-minute worker timeout.
-    //
-    // Safe by construction: the edit finished before this step started, so
-    // skipping hands back the finished document uncompressed - precisely what
-    // Original quality would have produced. Nothing the user asked for is lost.
-    skipButton = addSkipCompressionButton();
+        : 'Compressing your PDF. The first one takes a little longer.',
+      // A way out. Worst case here is the first-ever use on a large scan over a
+      // slow line: a 16 MB engine fetch, a WASM compile and the pass itself,
+      // behind a spinner whose only other exit was the 10-minute worker timeout.
+      //
+      // Safe by construction: the edit finished before this step started, so
+      // skipping hands back the finished document uncompressed - precisely what
+      // Original quality would have produced. Nothing the user asked for is lost.
+      onSkipCompression: cancelPdfOutputCompression,
+    });
   }
   // Both totals are to hand right here - the documents going in, and the ones
   // coming out - so nothing has to be threaded through the engine to report
@@ -389,7 +385,6 @@ async function setPdfResult(
   // percentage - including, on first use, the download of its own ~16 MB engine
   // - and all of it used to be discarded here.
   const startedAt = Date.now();
-  const note = document.querySelector<HTMLElement>('.ws-processing p');
   let ticker: ReturnType<typeof setInterval> | null = null;
   let latest: ProgressEvent | undefined;
   let position = '';
@@ -401,8 +396,7 @@ async function setPdfResult(
    * the sentence sideways.
    */
   let sticky = '';
-  const paint = () => {
-    if (!note) return;
+  const showProgress = () => {
     // The clock sits after the reassurance, matching the modal: the engine's
     // own detail says what is happening, the clock says only how long it has
     // been happening, and the two do not share a slot. This surface is a
@@ -414,18 +408,18 @@ async function setPdfResult(
     const live = liveLine(sticky);
     const tail = reassuranceLine() + elapsedSuffix(Date.now() - startedAt);
     const line = live ? `${live} · ${tail}` : tail;
-    note.textContent = position ? `${position} · ${line}` : line;
+    pdfJob.set({ ...pdfJob.get(), text: position ? `${position} · ${line}` : line });
   };
-  if (note) ticker = setInterval(paint, 1000);
+  if (popupShows(PdfJobDialog)) ticker = setInterval(showProgress, 1000);
   try {
     lastPdfResult = await compressPdfOutputs(results, level, (p, index, total) => {
       latest = p;
       position = total > 1 ? `PDF ${index + 1} of ${total}` : '';
-      paint();
+      showProgress();
     });
   } finally {
     if (ticker) clearInterval(ticker);
-    skipButton?.remove();
+    pdfJob.set({ ...pdfJob.get(), onSkipCompression: undefined });
   }
   const after = lastPdfResult.reduce((n, r) => n + r.bytes.byteLength, 0);
   const skipped = level !== 'lossless' && wasPdfOutputCompressionCancelled();
@@ -454,30 +448,10 @@ function compressionNote(c = lastPdfCompression): string {
     // says what the user has rather than dressing it up as a failure. A batch
     // stopped part-way still saved something, and that is worth stating.
     return saved > 0
-      ? ` Compression stopped early, after ${escapeHTML(formatBytes(saved))}.`
+      ? ` Compression stopped early, after ${formatBytes(saved)}.`
       : ' Compression skipped, your pages are untouched.';
   }
-  return ` Compressed ${escapeHTML(formatBytes(c.before))} → ${escapeHTML(formatBytes(c.after))}.`;
-}
-
-/** Cancel control for the optional compression step, added to the live popup. */
-function addSkipCompressionButton(): HTMLElement | null {
-  const wrap = document.querySelector<HTMLElement>('.ws-processing');
-  if (!wrap) return null;
-  const actions = el('div', { className: 'popup-actions-footer' });
-  const btn = el('button', {
-    className: 'btn-secondary',
-    textContent: 'Skip compression',
-    type: 'button',
-  }) as HTMLButtonElement;
-  btn.addEventListener('click', () => {
-    btn.disabled = true;
-    btn.textContent = 'Finishing up...';
-    cancelPdfOutputCompression();
-  });
-  actions.appendChild(btn);
-  wrap.appendChild(actions);
-  return actions;
+  return ` Compressed ${formatBytes(c.before)} → ${formatBytes(c.after)}.`;
 }
 
 let toolContent: HTMLElement;
@@ -880,7 +854,7 @@ async function handleMerge() {
   }, (r) => {
     showPdfSuccessModal(
       'PDF merged! \u{1F389}',
-      `<b>${escapeHTML(shortenFileName(r.name, 32))}</b> is ready to download.`,
+      { name: r.name },
     );
   });
 }
@@ -1547,12 +1521,12 @@ async function doWatermarkExportPerSource() {
       if (isBatch) {
         showPdfSuccessModal(
           `${out.length} PDFs watermarked! \u{1F389}`,
-          `Your <b>${out.length}</b> watermarked PDFs are zipped up and ready to download.`,
+          { count: out.length, what: 'watermarked PDFs' },
         );
       } else {
         showPdfSuccessModal(
           'PDF watermarked! \u{1F389}',
-          `<b>${escapeHTML(shortenFileName(out[0].name, 32))}</b> is ready to download.`,
+          { name: out[0].name },
         );
       }
     },
@@ -1579,12 +1553,12 @@ async function doWatermarkPassthroughPerSource() {
       if (isBatch) {
         showPdfSuccessModal(
           `${results.length} PDFs saved! \u{1F389}`,
-          `Your <b>${results.length}</b> source PDFs are zipped up and ready to download.`,
+          { count: results.length, what: 'source PDFs' },
         );
       } else {
         showPdfSuccessModal(
           'PDF saved! \u{1F389}',
-          `<b>${escapeHTML(shortenFileName(results[0].name, 32))}</b> is ready to download.`,
+          { name: results[0].name },
         );
       }
     },
@@ -1605,7 +1579,7 @@ async function doWatermarkPassthroughCombined() {
     (results) => {
       showPdfSuccessModal(
         'PDF saved! \u{1F389}',
-        `<b>${escapeHTML(shortenFileName(results[0].name, 32))}</b> is ready to download.`,
+        { name: results[0].name },
       );
     },
   );
@@ -1653,7 +1627,7 @@ async function doWatermarkExportCombined() {
     (results) => {
       showPdfSuccessModal(
         'PDF watermarked! \u{1F389}',
-        `<b>${escapeHTML(shortenFileName(results[0].name, 32))}</b> is ready to download.`,
+        { name: results[0].name },
       );
     },
   );
@@ -1891,12 +1865,9 @@ export function cleanup() {
   if (wmRafId !== null) { cancelAnimationFrame(wmRafId); wmRafId = null; }
   // Remove body-appended mobile elements (toolbar, tray, overlay)
   document.querySelectorAll('.ws-toolbar, .ws-tray, .ws-tray-overlay').forEach(e => e.remove());
-  // The lock is derived from `.ws-tray.ws-tray-open` existing, so deleting an
-  // open tray without re-deriving it leaves `html.scroll-lock` - and its
-  // `overflow-y: hidden` - applied with no sheet on screen and nothing left to
-  // dismiss. Re-deriving here makes "the lock follows the tray" true by
-  // construction instead of by every caller remembering.
-  updateScrollLock();
+  // Deleting an open tray has to release its lock too, or the page stays
+  // unscrollable with no sheet on screen to dismiss.
+  setScrollLock('pdf-tray', false);
 }
 
 function resetAll() {
@@ -2201,7 +2172,7 @@ async function doOrganizeSaveCombined() {
   }, (r) => {
     showPdfSuccessModal(
       'PDF saved! \u{1F389}',
-      `<b>${escapeHTML(shortenFileName(r.name, 32))}</b> is ready to download.`,
+      { name: r.name },
     );
   });
 }
@@ -2224,12 +2195,12 @@ async function doOrganizeSavePerSource() {
     if (results.length > 1) {
       showPdfSuccessModal(
         `${results.length} PDFs saved! \u{1F389}`,
-        `Your <b>${results.length}</b> PDFs are zipped up and ready to download.`,
+        { count: results.length, what: 'PDFs' },
       );
     } else if (results.length === 1) {
       showPdfSuccessModal(
         'PDF saved! \u{1F389}',
-        `<b>${escapeHTML(shortenFileName(results[0].name, 32))}</b> is ready to download.`,
+        { name: results[0].name },
       );
     }
   }, 1200, () => offerPartialPdfResult(out, zipName));
@@ -2270,7 +2241,7 @@ interface ExportSplitOpts {
 }
 
 function showExportSplitModal(opts: ExportSplitOpts): void {
-  showPopup(createElement(ExportSplitDialog, { ...opts, onClose: hidePopup }), false, () => hidePopup());
+  showPopup(createElement(ExportSplitDialog, { ...opts, onClose: hidePopup }));
 }
 
 async function handleExtractClick() {
@@ -2286,7 +2257,7 @@ function showExtractModal(indices: number[]) {
     count: indices.length,
     onExtract: (asOne) => { void doExtract(indices, asOne); },
     onClose: hidePopup,
-  }), false, () => hidePopup());
+  }));
 }
 
 // See src/tools/cancellation.ts - the groupAsOne branch below builds its
@@ -2371,7 +2342,7 @@ async function doExtract(indices: number[], groupAsOne: boolean) {
       const pageWord = extractCount === 1 ? 'page' : 'pages';
       showPdfSuccessModal(
         'Pages extracted! \u{1F389}',
-        `${extractCount} ${pageWord} extracted, ready to download.`,
+        { text: `${extractCount} ${pageWord} extracted, ready to download.` },
       );
     },
     1000,
@@ -2586,7 +2557,7 @@ function wireTrayToggle(tray: HTMLElement, overlay: HTMLElement, iconBtn: HTMLEl
     iconBtn.innerHTML = open ? COLLAPSE_SVG : MORE_SVG;
     iconBtn.setAttribute('aria-label', open ? 'Hide options' : 'More options');
     iconBtn.setAttribute('aria-expanded', String(open));
-    updateScrollLock();
+    setScrollLock('pdf-tray', open);
     if (open) {
       // Move focus into the tray. Prefer the first focusable; fall back to
       // the tray container itself.
@@ -2791,16 +2762,8 @@ async function runWithPopup<T>(
   onCancelled?: () => void,
 ): Promise<void> {
   const controller = new AbortController();
-  const wrap = el('div', { className: 'ws-processing' });
-  wrap.appendChild(el('h2', { textContent: `${verb}...` }));
-  wrap.appendChild(el('div', { className: 'ws-spinner' }));
-  wrap.appendChild(el('p', { textContent: subtext }));
-  const actions = el('div', { className: 'popup-actions-footer' });
-  // "Stop", not "Cancel": this abandons work already running, and the app says
-  // stop everywhere else it offers that (see modeCopy in cancellation.ts).
-  actions.appendChild(createPopupButton('Stop', 'btn-secondary', () => controller.abort()));
-  wrap.appendChild(actions);
-  showPopup(wrap, true, () => controller.abort());
+  pdfJob.set({ title: `${verb}...`, text: subtext, onStop: () => controller.abort() });
+  showPopup(createElement(PdfJobDialog), { persistent: true, onEscape: () => controller.abort() });
   const startTime = performance.now();
   try {
     const result = await fn(controller.signal);
@@ -2838,11 +2801,12 @@ function offerPartialPdfResult(done: { bytes: Uint8Array; name: string }[], zipN
   lastPdfZipName = done.length > 1 ? zipName : null;
   lastPdfCompression = null;
 
-  replacePopup(createElement(PdfResultDialog, {
+  showPopup(createElement(PdfResultDialog, {
     title: 'Stopped',
-    messageHtml: done.length === 1
-      ? `<b>${escapeHTML(shortenFileName(done[0].name, 32))}</b> was finished before you stopped, and is ready to download.`
-      : `<b>${done.length}</b> files were finished before you stopped, and are ready to download.`,
+    message: createElement(ReadyText, {
+      ready: done.length === 1 ? { name: done[0].name } : { count: done.length },
+      stopped: true,
+    }),
     downloadLabel: done.length > 1 ? `Download ${done.length} files (.zip)` : 'Download',
     onDownload: redownloadLastPdfResult,
     onDone: hidePopup,
@@ -2852,26 +2816,26 @@ function offerPartialPdfResult(done: { bytes: Uint8Array; name: string }[], zipN
 function redownloadLastPdfResult(): Promise<unknown> | void {
   if (lastPdfResult.length === 0) return;
   if (lastPdfResult.length === 1) downloadFile(lastPdfResult[0].bytes, lastPdfResult[0].name);
-  // Returned so the button's repeat-click guard (createPopupButton) holds
+  // Returned so the button's repeat-click guard (PopupButton) holds
   // until the ZIP is built. `downloadAsZip` reports its own failures and
   // never rejects.
   else return downloadAsZip(lastPdfResult, lastPdfZipName!);
 }
 
-function showPdfSuccessModal(title: string, resultHTML: string) {
-  replacePopup(createElement(PdfResultDialog, {
+function showPdfSuccessModal(title: string, ready: Ready) {
+  showPopup(createElement(PdfResultDialog, {
     title,
     frog: true,
     // Added here rather than at the call sites: every tool routes its result
     // through `setPdfResult` and its dialog through here.
-    messageHtml: resultHTML + compressionNote(),
+    message: createElement(ReadyText, { ready, note: compressionNote() }),
     // Names the result rather than the gesture, matching Convert and Compress.
     downloadLabel: lastPdfResult.length > 1 ? `Download ${lastPdfResult.length} files (.zip)` : 'Download',
     onDownload: redownloadLastPdfResult,
     onDone: hidePopup,
   }));
 
-  celebrateOnPopup(ui.popupBox);
+  celebrateOnPopup(document.getElementById('popup'));
   // Deliberately no automatic download - see the note in `actions.ts`. The
   // edit is finished and the file is held; the button is what sends it.
 }
@@ -2919,7 +2883,6 @@ export const __testing = {
     session.lastClickedIdx = -1;
     clearHistory();
   },
-  compressionNote,
   offerPartialPdfResult,
   cleanup,
   getPages: () => session.pages,

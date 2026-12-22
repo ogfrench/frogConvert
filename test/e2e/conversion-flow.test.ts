@@ -171,8 +171,7 @@ describe.skipIf(!hasFullRegistry)(`E2E Conversion Flow [${MISSING_DEPS_REASON}]`
             }, { timeout: 30000 }); // Wait up to 30s for conversion
 
             // There should be a download all button now or the files-list is populated
-            const fileList = await page.$("#files-list");
-            const childrenLength = await page.evaluate(el => el?.children.length, fileList);
+            const childrenLength = await page.evaluate(() => document.querySelectorAll("#files-list > *").length);
             expect(childrenLength).toBe(0); // Files are cleared after successful conversion
 
         } finally {

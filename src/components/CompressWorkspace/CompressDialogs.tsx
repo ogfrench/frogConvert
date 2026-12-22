@@ -1,7 +1,9 @@
 /** The level chooser and the finished-batch dialog. */
 import type { CompressOutcome } from "../../core/compression/compressBatch.ts";
-import { PopupButton } from "../Popup/PopupViews.tsx";
-import { attachDancingFrog } from "../Frogsworth/DancingFrog.ts";
+import { PopupButton, PopupFooter } from "../Popup/PopupViews.tsx";
+import { DancingFrog } from "../Frogsworth/DancingFrog.tsx";
+import { Button } from "../ui/button.tsx";
+import { DialogTitle } from "../ui/dialog.tsx";
 import { CompressResults } from "./CompressResults.tsx";
 
 export function LevelDialog({ levels, current, onPick }: {
@@ -9,14 +11,16 @@ export function LevelDialog({ levels, current, onPick }: {
 }) {
     return (
         <div className="cw-level-dialog">
-            <h2>Compression level</h2>
+            <DialogTitle>Compression level</DialogTitle>
             <div className="cw-level-list" role="radiogroup" aria-label="Compression level">
                 {levels.map(level => (
-                    <button key={level.value} type="button" className="cw-level-option" role="radio"
+                    <Button variant="plain" key={level.value} className="cw-level-option" role="radio"
+                        // Where a keyboard user already is.
+                        autoFocus={level.value === current}
                         aria-checked={level.value === current} data-level={level.value} onClick={() => onPick(level.value)}>
                         <span>{level.label}</span>
                         <span className="cw-level-blurb">{level.blurb}</span>
-                    </button>
+                    </Button>
                 ))}
             </div>
         </div>
@@ -31,17 +35,17 @@ export function ResultsDialog({ results, downloadable, onDownload, onDone }: {
         : results.length > 1 ? "Files compressed! \u{1F389}" : "File compressed! \u{1F389}";
     return (
         <>
-            <h2>{title}</h2>
-            <div className="dancing-frog" ref={attachDancingFrog} />
+            <DialogTitle>{title}</DialogTitle>
+            <DancingFrog />
             <div><CompressResults results={results} /></div>
-            <div className="popup-actions-footer">
+            <PopupFooter>
                 {downloadable > 0 && (
-                    <PopupButton className="btn-primary" onClick={onDownload}>
+                    <PopupButton onClick={onDownload}>
                         {downloadable === 1 ? "Download" : `Download ${downloadable} files (.zip)`}
                     </PopupButton>
                 )}
-                <PopupButton className="btn-secondary" onClick={onDone}>Done</PopupButton>
-            </div>
+                <PopupButton variant="secondary" onClick={onDone}>Done</PopupButton>
+            </PopupFooter>
         </>
     );
 }

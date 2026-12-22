@@ -168,7 +168,8 @@ export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 export async function waitForRegistry(page: Page, timeout = 60_000): Promise<void> {
     await page.waitForFunction(
         () => (window as unknown as { __formatsReady?: boolean }).__formatsReady === true
-            || document.querySelectorAll("#format-options *").length > 0
+            // The app narrows the picker to what it can read once the formats are in.
+            || !!document.querySelector<HTMLInputElement>("#file-input")?.accept
             || !!document.querySelector(".cw-compress"),
         { timeout },
     );
@@ -238,7 +239,10 @@ export async function takeModalDownload(
         () => [...document.querySelectorAll("#popup button")]
             .some(b => /^(Download|Got it)/.test(b.textContent?.trim() ?? "")),
         { timeout },
-    );
+    ).catch(async (e) => {
+        const shown = await page.evaluate(() => document.querySelector("#popup")?.textContent ?? "no dialog");
+        throw new Error(`no result dialog after ${timeout} ms; on screen: ${shown.slice(0, 400)}`, { cause: e });
+    });
     const modalText = await page.evaluate(() =>
         document.querySelector("#popup")?.textContent?.replace(/\s+/g, " ").trim().slice(0, 400) ?? "");
     const canDownload = await page.evaluate(() => [...document.querySelectorAll(".popup-actions-footer button")]
