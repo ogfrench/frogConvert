@@ -1,7 +1,7 @@
 import normalizeMimeType from "../core/utils/normalizeMimeType.ts";
 import { downloadFile, downloadAsZip, timestampForFilename } from "./download.ts";
 import { isSafari } from "../tools/pdfThumbnails.ts";
-import type { FileFormat, FormatHandler, FileData, ConvertPathNode, ProgressEvent, QualityPreset, Notice } from "../core/FormatHandler/FormatHandler.ts";
+import type { FileData, ConvertPathNode, QualityPreset, Notice } from "../core/FormatHandler/FormatHandler.ts";
 import { celebrateOnPopup } from "../effects/Confetti/Confetti.ts";
 import {
     ui,
@@ -39,10 +39,9 @@ import { createDancingFrog } from "../components/Frogsworth/DancingFrog.ts";
 import { clearConvertSession } from "../components/persistence/convertPersist.ts";
 import { shortenFileName, ensureMinDuration, formatBytes } from "../components/utils/index.ts";
 import { toUserErrorInfo, SUPPORT_CONTACT_TEXT, GENERIC_CONVERSION_ERROR_TEXT, CONVERSION_NOT_AVAILABLE_TEXT, isOffline, OFFLINE_MESSAGE, type UserErrorInfo } from "../core/userText/userErrors.ts";
-import { runInWorker, warmHandler, WORKER_TIMEOUT_MS } from "./workerClient.ts";
-import { hopQualityArgs, resolveAutoQuality } from "../core/compression/hopQuality.ts";
-import { startConversionStatus, statusHTML, type StatusHandle } from "./progressStatus.ts";
-import { routeQualityNotice, PRINT_ACTION_LABEL } from "../core/userText/routeQuality.ts";
+import { runConversion, type AppliedQuality, type RunView } from "./runConversion.ts";
+import { startConversionStatus, statusHTML } from "./progressStatus.ts";
+import { PRINT_ACTION_LABEL } from "../core/userText/routeQuality.ts";
 import { createPrintButton } from "./printPage.ts";
 import { isBrowserHtmlPdfExport, showHtmlPdfExport } from "./htmlPdfExport.ts";
 import { dismissToast } from "../components/Toast/Toast.tsx";
@@ -58,43 +57,6 @@ let isConverting = false;
 export const getIsConverting = () => isConverting;
 
 let _convertingTitle = "Converting...";
-
-/**
- * True when every hop in the path runs in a worker. If any hop has
- * requiresMainThread=true (e.g. pdftoimg) it can't be interrupted inside
- * doConvert, so mid-file cancel has to wait for the current file to finish.
- */
-function pathSupportsHardCancel(path: ConvertPathNode[]): boolean {
-    return path.every(node => !node.handler?.requiresMainThread);
-}
-
-function formatConversionPath(path: ConvertPathNode[]): string {
-    return path.map(n => n.format.format).join(" → ");
-}
-
-// Tracks the last runtime error from a handler (distinct from "no path exists")
-let _lastConversionError: UserErrorInfo | null = null;
-/**
- * The quality the last route actually ran at, with "Automatic" already
- * resolved to the tier it chose.
- *
- * The Converter defaults to Original quality, so any other value is a setting
- * the user went and changed - and until now the only confirmation that it had
- * been honoured was the file size, on a conversion where the format change
- * moves that anyway. Naming the level is the honest version: it reports the
- * setting, not a saving it cannot attribute.
- */
-let _lastAppliedQuality: QualityPreset | null = null;
-
-/**
- * Whether the engine that produced the output reads `--quality` at all.
- *
- * Distinct from `_lastAppliedQuality` being null, which is also what you get
- * when the user simply asked for Original quality. Only this tells the modal
- * the difference between "you asked for nothing" and "you asked for something
- * this format cannot do".
- */
-let _lastQualityApplicable = true;
 
 /** Called once after a conversion completes, then cleared. Used to defer work that is unsafe to run mid-conversion. */
 let onConversionEnd: (() => void) | null = null;
@@ -124,212 +86,6 @@ async function downloadAllConvertedFiles() {
             downloadFile(file.bytes, file.name);
         }
     }
-}
-
-// --- Conversion logic helpers ---
-
-/**
- * True when the main thread can leave this handler unloaded: the worker runs
- * it and loads its own copy, and the format cache already answers what it
- * supports. See FormatHandler.initInWorker.
- */
-function loadsInWorker(handler: FormatHandler): boolean {
-    return !!handler.initInWorker
-        && !handler.requiresMainThread
-        && !!window.supportedFormatCache.get(handler.name);
-}
-
-async function preInitPath(path: ConvertPathNode[], onProgress?: (outputFormat: FileFormat) => void) {
-    for (let i = 0; i < path.length - 1; i++) {
-        if (isCancelled) return;
-        const handler = path[i + 1].handler;
-        if (loadsInWorker(handler)) {
-            warmHandler(handler.name);
-            continue;
-        }
-        if (!handler.ready) {
-            const downloadStart = performance.now();
-            onProgress?.(path[i + 1].format);
-            try {
-                await handler.init();
-                if (handler.supportedFormats) {
-                    window.supportedFormatCache.set(handler.name, handler.supportedFormats);
-                }
-                await ensureMinDuration(downloadStart, 1200);
-            } catch (e) {
-                // Swallow - attemptConvertPath retries init and handles failures
-            }
-        }
-    }
-}
-
-/**
- * Warming-up phase: finds the best conversion path and pre-initialises all handlers.
- * Returns the path, or null if no conversion route exists.
- */
-async function findConversionPath(
-    from: ConvertPathNode,
-    to: ConvertPathNode,
-    preserveDeadEnds = false,
-): Promise<ConvertPathNode[] | null> {
-    if (!preserveDeadEnds) window.traversionGraph.clearDeadEndPaths();
-
-    const warmingMsg = statusHTML({
-        main: "Warming up the engines...",
-        subtitle: `finding the best ${modeCopy().routeLabel}`,
-    });
-    const showWarming = () => showConversionInProgress(warmingMsg, _convertingTitle, "idle");
-    showWarming();
-
-    const searchListener = (state: string, _path: ConvertPathNode[]) => {
-        if (state === "searching") showWarming();
-    };
-
-    window.traversionGraph.addPathEventListener(searchListener);
-
-    try {
-        const searchStartTime = performance.now();
-        await waitForPaint();
-
-        for await (const path of window.traversionGraph.searchPath(from, to, true)) {
-            if (isCancelled) return null;
-            if (path.at(-1)?.handler === to.handler) {
-                path[path.length - 1] = to;
-            }
-
-            await ensureMinDuration(searchStartTime, 1200);
-            await preInitPath(path, (outputFormat) => {
-                const cat = Array.isArray(outputFormat.category) ? outputFormat.category[0] : outputFormat.category;
-                const label = (cat && CATEGORY_LABELS[cat]) ? CATEGORY_LABELS[cat].toLowerCase() : "file";
-                showConversionInProgress(
-                    statusHTML({
-                        // Same wording as the Compress surface, and for the
-                        // same reason: this fires before `init()`, and the
-                        // engines differ on whether they download there.
-                        main: `Getting the ${label} ${modeCopy().toolLabel} ready...`,
-                        subtitle: "first run only, this can take a moment",
-                    }),
-                    _convertingTitle,
-                    "idle",
-                );
-            });
-            if (isCancelled) return null;
-
-            return path;
-        }
-        return null;
-    } finally {
-        window.traversionGraph.removePathEventListener(searchListener);
-    }
-}
-
-async function attemptConvertPath(files: FileData[], path: ConvertPathNode[], onProgress?: (p: ProgressEvent) => void) {
-    _lastConversionError = null;
-    ensureCancelButton();
-
-    // "Automatic" reads the sources and picks a tier once for the whole route,
-    // so an already-low-quality input isn't compressed a second time.
-    const requestedQuality: QualityPreset = convertQuality.value === "auto"
-        ? await resolveAutoQuality(
-            files.map(f => ({ bytes: f.bytes, mime: path[0]?.format.mime ?? "" })),
-        )
-        : convertQuality.value;
-    // Kept for the success modal, which is the only place the user finds out
-    // this happened. Automatic resolves to a real tier here and nowhere else,
-    // so recording the resolved answer is the only way to name it afterwards.
-    //
-    // Only claim it where it can be true. This used to be set from the setting
-    // alone, so converting to a container format announced "Compressed at
-    // Smallest file" while `jszip` - which never reads `--quality` - handed
-    // back a file 126 bytes *larger* than the input. The last hop is the one
-    // that produces the artifact the user keeps, so it is the only hop whose
-    // opinion counts; a lossless target opts out wherever it appears.
-    // `path.length >= 2` is load-bearing, not a null-check. A single-node path
-    // is zero hops: the loop below runs no steps and the input is handed back
-    // untouched, but `path[path.length - 1]` would then be the *source* node -
-    // so a PNG under ImageMagick would report a compression that, once again,
-    // never ran.
-    const finalHop = path.length >= 2 ? path[path.length - 1] : undefined;
-    _lastQualityApplicable = !!finalHop?.handler?.usesQuality && !finalHop.format.lossless;
-    _lastAppliedQuality = _lastQualityApplicable ? requestedQuality : null;
-
-    for (let i = 0; i < path.length - 1; i++) {
-        if (isCancelled) return null;
-        const handler = path[i + 1].handler;
-        try {
-            let supportedFormats = window.supportedFormatCache.get(handler.name);
-            if (!handler.ready && !loadsInWorker(handler)) {
-                await handler.init();
-                if (!handler.ready) throw `Handler "${handler.name}" not ready after init.`;
-                if (handler.supportedFormats) {
-                    window.supportedFormatCache.set(handler.name, handler.supportedFormats);
-                    supportedFormats = handler.supportedFormats;
-                }
-            }
-            if (!supportedFormats) throw `Handler "${handler.name}" doesn't support any formats.`;
-            const inputFormat = supportedFormats.find(c =>
-                c.from
-                && c.mime === path[i].format.mime
-                && c.format === path[i].format.format,
-            );
-            if (!inputFormat) throw `Handler "${handler.name}" doesn't support input format "${path[i].format.format}" (${path[i].format.mime}).`;
-
-            // Only forward progress on the last hop (the one that actually produces the
-            // user-visible output). Intermediate hops would double-fill the bar.
-            const isLastHop = i === path.length - 2;
-            const hopProgress = isLastHop ? onProgress : undefined;
-
-            // One shared rule across every surface, so the browser, MCP, REST
-            // and CLI all reduce quality once rather than at each hop.
-            const hopArgs = hopQualityArgs({
-                target: path[i + 1].format,
-                isLastHop,
-                requested: requestedQuality,
-            });
-
-            let outputFiles: FileData[];
-            if (handler.requiresMainThread) {
-                // Same rule as the worker: ten minutes without a word from the
-                // engine, not ten minutes in total. The timer used to outlive
-                // every conversion, too.
-                let timer: ReturnType<typeof setTimeout> | undefined;
-                let rejectTimeout: (e: Error) => void = () => {};
-                const arm = () => {
-                    clearTimeout(timer);
-                    timer = setTimeout(() => rejectTimeout(new Error(
-                        `Conversion timed out after ${WORKER_TIMEOUT_MS / 60000} minutes without progress.`)), WORKER_TIMEOUT_MS);
-                };
-                const timeoutPromise = new Promise<never>((_, reject) => { rejectTimeout = reject; });
-                arm();
-                try {
-                    outputFiles = await Promise.race([
-                        handler.doConvert(files, inputFormat, path[i + 1].format, hopArgs, (p) => { arm(); hopProgress?.(p); }),
-                        timeoutPromise,
-                    ]);
-                } finally {
-                    clearTimeout(timer);
-                }
-            } else {
-                outputFiles = await runInWorker(handler.name, files, inputFormat, path[i + 1].format, hopArgs, hopProgress);
-            }
-
-            await waitForPaint();
-            files = outputFiles;
-            if (files.some(c => !c.bytes.length)) throw "Output is empty.";
-        } catch (e) {
-            if (isCancelled) return null;
-            console.error(handler.name, `${path[i].format.format} \u2192 ${path[i + 1].format.format}`, e);
-
-            _lastConversionError = toUserErrorInfo(e);
-            const deadEndPath = path.slice(0, i + 2);
-            window.traversionGraph.addDeadEndPath(deadEndPath);
-
-            return null;
-        }
-    }
-
-    if (isCancelled) return null;
-    return { files, path };
 }
 
 function showConversionNotFoundPopup(fromFormat: string, toFormat: string) {
@@ -494,6 +250,53 @@ export function conversionResultText(opts: {
     return text;
 }
 
+// --- Progress screens ---
+
+/** The dialog a run reports into. `startedAt` is wall-clock, for the elapsed counter. */
+function conversionView(startedAt: number): RunView {
+    const warming = () => showConversionInProgress(
+        statusHTML({ main: "Warming up the engines...", subtitle: `finding the best ${modeCopy().routeLabel}` }),
+        _convertingTitle,
+        "idle",
+    );
+    return {
+        searching: warming,
+        preparing: (output) => {
+            const cat = Array.isArray(output.category) ? output.category[0] : output.category;
+            const label = (cat && CATEGORY_LABELS[cat]) ? CATEGORY_LABELS[cat].toLowerCase() : "file";
+            showConversionInProgress(
+                statusHTML({
+                    // Same wording as the Compress surface: this fires before
+                    // `init()`, and engines differ on whether they download there.
+                    main: `Getting the ${label} ${modeCopy().toolLabel} ready...`,
+                    subtitle: "first run only, this can take a moment",
+                }),
+                _convertingTitle,
+                "idle",
+            );
+        },
+        fileStarted: ({ number, total, path }) => {
+            setCurrentFileProgress(number, total);
+            // One handle per file, one clock for the batch.
+            const status = startConversionStatus({
+                main: `Converting file ${number} of ${total}...`,
+                subtitle: path.map(n => n.format.format).join(" → "),
+                title: _convertingTitle,
+                startedAt,
+            });
+            // The whole event: `ratio` is the only progress some engines report.
+            return { progress: (p) => status.update(p), done: () => status.cancel() };
+        },
+        hopStarted: ensureCancelButton,
+        routeChosen: setCanHardCancel,
+        // No cancel during the warm-up of a retry search either.
+        retrying: () => setCancelEnabled(false),
+    };
+}
+
+const usesSafariBrokenPdfHandler = (path: ConvertPathNode[]) =>
+    isSafari() && path.some(n => n.handler?.name === "pdftoimg" || n.handler?.name === "pdftotxt");
+
 // --- Main convert action ---
 
 export function initConvertButton() {
@@ -512,8 +315,9 @@ export function initConvertButton() {
         }
         isConverting = true;
 
-        const allOutputFiles: FileData[] = [];
+        let allOutputFiles: FileData[] = [];
         let degradedRoute = false;
+        let appliedQuality: AppliedQuality = { applied: null, applicable: true };
 
         try {
             const inputFiles = currentFiles.value;
@@ -553,8 +357,6 @@ export function initConvertButton() {
              */
             const conversionClockStart = Date.now();
             resetCancellation();
-            _lastAppliedQuality = null;
-            _lastQualityApplicable = true;
 
             const inputOption = allOptionsRef.value[selectedFromIndex.value];
             const outputOption = allOptionsRef.value[selectedToIndex.value];
@@ -622,16 +424,9 @@ export function initConvertButton() {
             // Enforce minimum startup/warming-up phase duration (includes file reading time)
             await ensureMinDuration(startupStartTime, 1200);
 
-            // The whole event, not just `p.detail`. This used to drop `p.ratio`
-            // on the floor, which is why no surface had ever shown a percentage
-            // despite FFmpeg and Ghostscript both reporting one all along.
-            // `update` fans out to the in-progress notice and (when cancel is
-            // active) the cancel popup sub-line.
-            const makeProgressSink = (status: StatusHandle) => (p: ProgressEvent) => status.update(p);
-
             // Same-format picks convert nothing, so they pass straight
             // through. Recompressing in place lives on the Compress surface.
-            for (const f of sameFormatRaw) allOutputFiles.push(f);
+            allOutputFiles = [...sameFormatRaw];
 
             if (isCancelled) return;
 
@@ -654,134 +449,61 @@ export function initConvertButton() {
 
             ensureCancelButton();
 
-            const isSafariBrowser = isSafari();
-            const pathUsesPdfHandler = (path: ConvertPathNode[]) =>
-                path.some(n => n.handler?.name === "pdftoimg" || n.handler?.name === "pdftotxt");
-            const showSafariPdfPopup = () => showAlertPopup(
-                "PDF conversion on Safari",
-                "PDF conversion has limited support on Safari due to browser restrictions. For best results, use Chrome or Firefox.",
-            );
-
-            // Path-finding and the conversion loop only run when there are
-            // cross-format files left. A pure same-format batch has already
-            // been handled above.
             const conversionLoopStartTime = performance.now();
-            if (inputFileData.length > 0) {
-                // The engine was asked for and is ready: go to it directly rather
-                // than trusting route costs (see officeRoute.ts).
-                let conversionPath = (requireOfficeRoute ? directOfficePath(inputOption, allOptionsRef.value) : null)
-                    ?? await findConversionPath(inputOption, outputOption);
-                if (!conversionPath) {
-                    if (isCancelled) return;
-                    showConversionNotFoundPopup(inputFormat.format.toUpperCase(), outputFormat.format.toUpperCase());
-                    return;
-                }
-                if (requireOfficeRoute && !conversionPath.some(n => n.handler?.name === "libreoffice")) {
-                    showAlertPopup("High-quality PDF unavailable", "The Office engine isn't on the selected conversion route. The file was not converted, so no slide layouts were lost.");
-                    return;
-                }
-                if (isSafariBrowser && pathUsesPdfHandler(conversionPath)) {
-                    showSafariPdfPopup();
-                    return;
-                }
-                setCanHardCancel(pathSupportsHardCancel(conversionPath));
+            const run = await runConversion({
+                files: inputFileData,
+                batchSize: fileCount,
+                from: inputOption,
+                to: outputOption,
+                quality: convertQuality.value,
+                // The engine was asked for and is ready: go to it directly
+                // rather than trusting route costs (see officeRoute.ts).
+                path: requireOfficeRoute ? directOfficePath(inputOption, allOptionsRef.value) : null,
+                requiredHandler: requireOfficeRoute ? "libreoffice" : undefined,
+                rejects: usesSafariBrokenPdfHandler,
+            }, {
+                graph: window.traversionGraph,
+                formats: window.supportedFormatCache,
+                view: conversionView(conversionClockStart),
+                isCancelled: () => isCancelled,
+                minDuration: ensureMinDuration,
+                paint: waitForPaint,
+            });
+            allOutputFiles = run.files;
+            appliedQuality = run.quality;
 
-            for (let i = 0; i < inputFileData.length; i++) {
-                if (isCancelled) break;
-                const fileNum = i + 1 + (fileCount - inputFileData.length);
-                setCurrentFileProgress(fileNum, fileCount);
-                const main = `Converting file ${fileNum} of ${fileCount}...`;
-
-                // One clock for the whole loop, not one per file. A handle per
-                // file is still right - the retry path below replaces it, and
-                // `findConversionPath` paints the modal itself between files,
-                // so a single long-lived handle would fight it - but the
-                // *clock* belongs to the batch. See `startedAt` in
-                // progressStatus.ts.
-                const status = startConversionStatus({
-                    main,
-                    subtitle: formatConversionPath(conversionPath),
-                    title: _convertingTitle,
-                    startedAt: conversionClockStart,
-                });
-
-                let result = await attemptConvertPath(
-                    [inputFileData[i]],
-                    conversionPath,
-                    makeProgressSink(status),
-                );
-
-                status.cancel();
-
-                if (!result) {
-                    if (isCancelled) break;
-                    if (requireOfficeRoute) {
-                        removeCancelButton();
-                        if (_lastConversionError) showConversionFailedPopup(inputFormat.format.toUpperCase(), outputFormat.format.toUpperCase(), _lastConversionError);
+            const fromLabel = inputFormat.format.toUpperCase();
+            const toLabel = outputFormat.format.toUpperCase();
+            const { outcome } = run;
+            if (outcome.kind !== "converted") {
+                if (outcome.kind === "cancelled") return;
+                removeCancelButton();
+                switch (outcome.kind) {
+                    case "notFound":
+                        showConversionNotFoundPopup(fromLabel, toLabel);
+                        break;
+                    case "failed":
+                        showConversionFailedPopup(fromLabel, toLabel, outcome.error);
+                        break;
+                    case "requiredRouteMissing":
+                        showAlertPopup("High-quality PDF unavailable", "The Office engine isn't on the selected conversion route. The file was not converted, so no slide layouts were lost.");
+                        break;
+                    case "requiredRouteFailed":
+                        if (outcome.error) showConversionFailedPopup(fromLabel, toLabel, outcome.error);
                         else showAlertPopup("Office conversion failed", "The Office engine could not finish. No limited-quality PDF was substituted.");
-                        return;
-                    }
-                    const failedError = _lastConversionError;
-                    setCancelEnabled(false); // Restore "no cancel during warm-up" invariant before retry search
-                    // Path failed (dead end) - find the next best path and retry once.
-                    // Preserve dead ends so the same broken path isn't rediscovered.
-                    conversionPath = await findConversionPath(inputOption, outputOption, true);
-                    if (!conversionPath) {
-                        if (isCancelled) break;
-                        removeCancelButton();
-                        if (failedError !== null) {
-                            showConversionFailedPopup(inputFormat.format.toUpperCase(), outputFormat.format.toUpperCase(), failedError);
-                        } else {
-                            showConversionNotFoundPopup(inputFormat.format.toUpperCase(), outputFormat.format.toUpperCase());
-                        }
-                        return;
-                    }
-                    if (isSafariBrowser && pathUsesPdfHandler(conversionPath)) {
-                        showSafariPdfPopup();
-                        return;
-                    }
-                    setCanHardCancel(pathSupportsHardCancel(conversionPath));
-                    const retryStatus = startConversionStatus({
-                        main,
-                        subtitle: formatConversionPath(conversionPath),
-                        title: _convertingTitle,
-                        startedAt: conversionClockStart,
-                    });
-
-                    result = await attemptConvertPath(
-                        [inputFileData[i]],
-                        conversionPath,
-                        makeProgressSink(retryStatus),
-                    );
-
-                    retryStatus.cancel();
-
-                    if (!result) {
-                        if (isCancelled) break;
-                        removeCancelButton();
-                        const retryError = _lastConversionError ?? failedError;
-                        if (retryError !== null) {
-                            showConversionFailedPopup(inputFormat.format.toUpperCase(), outputFormat.format.toUpperCase(), retryError);
-                        } else {
-                            showConversionNotFoundPopup(inputFormat.format.toUpperCase(), outputFormat.format.toUpperCase());
-                        }
-                        return;
-                    }
+                        break;
+                    case "rejected":
+                        showAlertPopup(
+                            "PDF conversion on Safari",
+                            "PDF conversion has limited support on Safari due to browser restrictions. For best results, use Chrome or Firefox.",
+                        );
+                        break;
                 }
-
-                const routeNotice = routeQualityNotice(
-                    result.path.map(n => n.format.format),
-                    result.files.some(f => f.drawnAsImage),
-                    result.files.some(f => f.printableHtml),
-                );
-                if (routeNotice) {
-                    degradedRoute = true;
-                    for (const f of result.files) f.notices = [...(f.notices ?? []), routeNotice];
-                }
-                allOutputFiles.push(...result.files);
-                if (isCancelled) break;
+                // Nothing partial is offered after a failure.
+                allOutputFiles = [];
+                return;
             }
-            } // close `if (inputFileData.length > 0)` guard
+            degradedRoute = outcome.degraded;
 
             // Enforce minimum duration for the conversion loop
             await ensureMinDuration(conversionLoopStartTime, 1200);
@@ -823,9 +545,9 @@ export function initConvertButton() {
                 firstInputName: inputFiles[0].name,
                 format: outputFormat.format.toUpperCase(),
                 verb: modeCopy().verb,
-                applied: _lastAppliedQuality,
+                applied: appliedQuality.applied,
                 requested: convertQuality.value,
-                qualityApplies: _lastQualityApplicable,
+                qualityApplies: appliedQuality.applicable,
             });
 
             const h2 = document.createElement("h2");
