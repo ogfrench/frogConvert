@@ -193,6 +193,12 @@ jobs:
       - name: Conversion matrix E2E
         run: bun run test:matrix
 
+      # What a user can do in the app (drag, undo, watermark, stop, restore,
+      # keyboard), judged on the output. It holds the React port to the
+      # behavior of the UI it replaces.
+      - name: UI parity E2E
+        run: bun run test:parity
+
   # Runs the conversions rather than trusting the route graph. The graph
   # answers "is there a path", which has been true for pairs that then threw on
   # the real bytes: a handler that rejects the file, a format token that
