@@ -20,15 +20,9 @@
     "parse5": "8.1.1",
     "plist": "5.0.1",
     "protobufjs": "8.8.0",
-    "workbox-build": {
-      "glob": "14.0.6"
-    },
-    "app-builder-lib": {
-      "minimatch": "11.0.10"
-    },
-    "@electron/universal": {
-      "minimatch": "11.0.10"
-    },
+    "workbox-build": { "glob": "14.0.6" },
+    "app-builder-lib": { "minimatch": "11.0.10" },
+    "@electron/universal": { "minimatch": "11.0.10" },
     "electron-builder-squirrel-windows": "26.18.0"
   },
   "main": "src/electron.cjs",
