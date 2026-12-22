@@ -3,14 +3,14 @@ import { useRef, type ReactNode } from "react";
 import { shortenFileName } from "../utils/index.ts";
 import { guardRepeat } from "./guardRepeat.ts";
 
-export function PopupButton({ className, onClick, children }: {
-    className: string; onClick: () => void | Promise<unknown>; children: ReactNode;
+export function PopupButton({ id, className, onClick, children }: {
+    id?: string; className: string; onClick: () => void | Promise<unknown>; children: ReactNode;
 }) {
     const action = useRef(onClick);
     action.current = onClick;
     const run = useRef<() => Promise<void>>(undefined);
     run.current ??= guardRepeat(() => action.current());
-    return <button className={className} onClick={() => { void run.current!(); }}>{children}</button>;
+    return <button id={id} className={className} onClick={() => { void run.current!(); }}>{children}</button>;
 }
 
 const Footer = ({ children }: { children: ReactNode }) => <div className="popup-actions-footer">{children}</div>;

@@ -20,7 +20,10 @@ import {
 } from "./cancellation.ts";
 import { statusHTML } from "./progressStatus.ts";
 
-vi.mock("../components/Popup/Popup.ts", () => ({
+vi.mock("../components/Popup/Popup.ts", async () => {
+    const { isValidElement } = await import("react");
+    const { paint } = await import("../components/lib/paint.ts");
+    return {
     showPopup: vi.fn((content: string | Node | Node[]) => {
         if (typeof content === "string") {
             ui.popupBox.innerHTML = content;
@@ -46,9 +49,10 @@ vi.mock("../components/Popup/Popup.ts", () => ({
         btn.addEventListener("click", onClick);
         return btn;
     }),
-    replacePopup: vi.fn((content: Node[], persistent = false, onEscape?: () => void) => {
+    replacePopup: vi.fn((content: Node[] | import("react").ReactElement) => {
         ui.popupBox.innerHTML = "";
-        content.forEach(node => ui.popupBox.appendChild(node));
+        if (isValidElement(content)) paint(ui.popupBox.appendChild(document.createElement("div")), content);
+        else content.forEach(node => ui.popupBox.appendChild(node));
         ui.popupBox.classList.add("open");
         ui.popupBackground.classList.add("open");
     }),
@@ -70,7 +74,8 @@ vi.mock("../components/Popup/Popup.ts", () => ({
         ui.popupBox.classList.add("open");
         ui.popupBackground.classList.add("open");
     }),
-}));
+    };
+});
 
 describe("cancellation DOM bindings", () => {
     beforeEach(() => {

@@ -1,4 +1,6 @@
 import "./conversion.css";
+import { createElement } from "react";
+import { PartialDownloadDialog } from "./ConvertDialogs.tsx";
 import { ui } from "../components/store/store.ts";
 import { showPopup, hidePopup, createPopupButton, replacePopup } from "../components/Popup/Popup.ts";
 import { ModalManager } from "../components/utils/ModalManager.ts";
@@ -575,26 +577,14 @@ function _updatePopupToEnginesReady() {
 
 export function showPartialDownloadPopup(count: number, onDownload: () => void) {
     const { cancelledTitle, verb } = modeCopy();
-    const h2 = document.createElement("h2");
-    h2.textContent = cancelledTitle;
-
-    const p = document.createElement("p");
-    p.textContent = `${count} file${count > 1 ? "s" : ""} ${count > 1 ? "were" : "was"} successfully ${verb} before stopping.`;
-
-    const actions = document.createElement("div");
-    actions.className = "popup-actions-footer";
-
-    const downloadBtn = createPopupButton(`Download ${count} file${count > 1 ? "s" : ""}`, "btn-primary", () => {
-        onDownload();
-        hidePopup();
-    });
-    downloadBtn.id = "partial-download-btn";
-
-    const doneBtn = createPopupButton("Done", "btn-secondary", () => hidePopup());
-    doneBtn.id = "partial-done-btn";
-
-    actions.appendChild(downloadBtn);
-    actions.appendChild(doneBtn);
-
-    replacePopup([h2, p, actions]);
+    replacePopup(createElement(PartialDownloadDialog, {
+        title: cancelledTitle,
+        message: `${count} file${count > 1 ? "s" : ""} ${count > 1 ? "were" : "was"} successfully ${verb} before stopping.`,
+        count,
+        onDownload: () => {
+            onDownload();
+            hidePopup();
+        },
+        onDone: () => hidePopup(),
+    }));
 }

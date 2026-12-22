@@ -17,7 +17,6 @@ import { escapeHTML } from "../components/utils/index.ts";
 import {
     hidePopup,
     showAlertPopup,
-    createPopupButton,
     replacePopup,
 } from "../components/Popup/Popup.ts";
 import {
@@ -35,7 +34,8 @@ import {
     setCancelEnabled,
     modeCopy,
 } from "./cancellation.ts";
-import { createDancingFrog } from "../components/Frogsworth/DancingFrog.ts";
+import { createElement } from "react";
+import { ConvertResultDialog, type NoticeCard } from "./ConvertDialogs.tsx";
 import { clearConvertSession } from "../components/persistence/convertPersist.ts";
 import { shortenFileName, ensureMinDuration, formatBytes } from "../components/utils/index.ts";
 import { toUserErrorInfo, SUPPORT_CONTACT_TEXT, GENERIC_CONVERSION_ERROR_TEXT, CONVERSION_NOT_AVAILABLE_TEXT, isOffline, OFFLINE_MESSAGE, type UserErrorInfo } from "../core/userText/userErrors.ts";
@@ -550,12 +550,6 @@ export function initConvertButton() {
                 qualityApplies: appliedQuality.applicable,
             });
 
-            const h2 = document.createElement("h2");
-            h2.textContent = successTitle;
-            const frogDiv = createDancingFrog();
-            const p = document.createElement("p");
-            p.innerHTML = resultText;
-
             // Structured notices take priority; `warnings` strings already
             // covered by a notice body are skipped. Two passes so the order
             // that files emit notices vs warnings doesn't leak through.
@@ -579,77 +573,39 @@ export function initConvertButton() {
                 }
             }
 
-            const buildNoticeCard = (title: string | null, body: string, files: string[], action?: Notice["action"]) => {
-                const card = document.createElement("div");
-                card.className = "convert-notice";
-                const bodyWrap = document.createElement("div");
-                bodyWrap.className = "convert-notice-body";
-                if (title) {
-                    const t = document.createElement("span");
-                    t.className = "convert-notice-title";
-                    t.textContent = title;
-                    bodyWrap.appendChild(t);
-                }
-                const p = document.createElement("p");
-                p.className = "convert-notice-text";
-                p.textContent = body;
-                if (allOutputFiles.length > 1) {
-                    const scope = files.length === allOutputFiles.length
-                        ? ` (all ${files.length} files)`
-                        : files.length > 1
-                            ? ` (${files.length} files)`
-                            : ` (${shortenFileName(files[0], 32)})`;
-                    const span = document.createElement("span");
-                    span.className = "muted-text";
-                    span.textContent = scope;
-                    p.appendChild(span);
-                }
-                bodyWrap.appendChild(p);
-                card.appendChild(bodyWrap);
-                if (action) {
-                    const a = document.createElement("a");
-                    a.className = "convert-notice-link";
-                    a.textContent = action.label;
-                    a.href = action.href;
-                    a.target = "_blank";
-                    a.rel = "noopener";
-                    card.appendChild(a);
-                }
-                return card;
+            const scopeOf = (files: string[]) => {
+                if (allOutputFiles.length <= 1) return "";
+                if (files.length === allOutputFiles.length) return ` (all ${files.length} files)`;
+                return files.length > 1 ? ` (${files.length} files)` : ` (${shortenFileName(files[0], 32)})`;
             };
 
             // HTML drawn as a picture PDF: offer the browser's own PDF printer
             // for real text, on the card that says the text was lost. One
             // file only; a print dialog per file in a batch is not an offer.
             const printable = allOutputFiles.length === 1 ? allOutputFiles[0].printableHtml : undefined;
-            const noticeCards: HTMLElement[] = [];
-            for (const { notice, files } of noticeMap.values()) {
-                const card = buildNoticeCard(notice.title, notice.body, files, notice.action);
-                if (printable && notice.body.includes(PRINT_ACTION_LABEL)) {
-                    const title = allOutputFiles[0].name.replace(/\.pdf$/i, "");
-                    card.appendChild(createPrintButton(printable, title, PRINT_ACTION_LABEL));
-                }
-                noticeCards.push(card);
-            }
-            for (const [body, files] of legacyWarnings) {
-                noticeCards.push(buildNoticeCard(null, body, files));
-            }
+            const notices: NoticeCard[] = [...noticeMap.values()].map(({ notice, files }) => ({
+                title: notice.title,
+                body: notice.body,
+                scope: scopeOf(files),
+                action: notice.action,
+                print: printable && notice.body.includes(PRINT_ACTION_LABEL)
+                    ? () => createPrintButton(printable, allOutputFiles[0].name.replace(/\.pdf$/i, ""), PRINT_ACTION_LABEL)
+                    : undefined,
+            }));
+            for (const [body, files] of legacyWarnings) notices.push({ title: null, body, scope: scopeOf(files) });
 
-            const actions = document.createElement("div");
-            actions.className = "popup-actions-footer";
-            // Names the result rather than the gesture. "Download again" was
-            // both wrong - nothing had been downloaded yet - and vaguer than
-            // the Compress card sitting one surface away, which has always
-            // said how many files and in what shape.
-            const dlLabel = allOutputFiles.length > 1
-                ? `Download ${allOutputFiles.length} files (.zip)`
-                : "Download";
-            actions.appendChild(createPopupButton(dlLabel, "btn-primary", () => downloadAllConvertedFiles()));
-            actions.appendChild(createPopupButton("Done", "btn-secondary", () => hidePopup()));
-            const popupChildren: HTMLElement[] = [h2, frogDiv, p];
-            if (noticeCards.length > 0) popupChildren.push(...noticeCards);
-            popupChildren.push(actions);
-            replacePopup(popupChildren);
+            replacePopup(createElement(ConvertResultDialog, {
+                title: successTitle,
+                messageHtml: resultText,
+                notices,
+                // Names the result rather than the gesture: nothing has been
+                // downloaded yet.
+                downloadLabel: allOutputFiles.length > 1
+                    ? `Download ${allOutputFiles.length} files (.zip)`
+                    : "Download",
+                onDownload: () => downloadAllConvertedFiles(),
+                onDone: () => hidePopup(),
+            }));
             // Privacy: the conversion succeeded and the user is downloading
             // their output. Drop the persisted session (manifest + raw input
             // bytes in IndexedDB) so reopening the tab doesn't ghost-restore
