@@ -15,6 +15,14 @@
       document.documentElement.classList.add("dark");
     }
 
+    // A first visit fetches the format list only after all the scripts have run.
+    // Asking now saves that wait. With a stored list the app never fetches it.
+    if (!localStorage.getItem("supportedFormatCache")) {
+      var l = document.createElement("link");
+      l.rel = "preload"; l.as = "fetch"; l.crossOrigin = "anonymous"; l.href = "cache.json";
+      document.head.appendChild(l);
+    }
+
     // FOUC prevention: keep body content hidden until CSS is applied. Splash overlay
     // (#cold-start-splash) is exempt via a CSS rule so it remains visible during this window.
     document.documentElement.classList.add("app-loading");
