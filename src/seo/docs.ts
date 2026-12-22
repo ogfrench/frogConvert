@@ -13,8 +13,8 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { marked } from "marked";
-import { shell, esc } from "./templates.ts";
-import type { Page } from "./pages.ts";
+import { shell, esc } from "./templates.tsx";
+import type { Page } from "./pages.tsx";
 import { createMermaidRenderer } from "./mermaid-svg.ts";
 
 export interface DocMeta {

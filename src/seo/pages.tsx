@@ -9,7 +9,9 @@
 
 import { FORMAT_CONTENT, PAIR_CONTENT, FORMAT_ALIASES } from "./content.ts";
 import { FormatGraph } from "./graph.ts";
-import { shell, faq, esc, type Crumb } from "./templates.ts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { shell, faqLd } from "./templates.tsx";
+import { PairBody, HubBody, FormatsIndexBody } from "./PageBodies.tsx";
 import { ABSOLUTE_MAX_FILES, MAX_SINGLE_FILE_SIZE, MAX_TOTAL_FILE_SIZE } from "../constants/ui.ts";
 
 export interface Page {
@@ -162,8 +164,6 @@ function pairPage(
       a: content.caveat,
     });
   }
-  const f = faq(questions);
-
   const howTo = {
     "@context": "https://schema.org",
     "@type": "HowTo",
@@ -178,35 +178,11 @@ function pairPage(
     ],
   };
 
-  const body = `
-<h1>Convert ${esc(fromTitle)} to ${esc(toTitle)}</h1>
-<p class="lede">${esc(content.summary)}</p>
-<a class="cta" href="/convert?from=${esc(from)}&amp;to=${esc(to)}">Convert ${esc(fromTitle)} to ${esc(toTitle)} &rarr;</a>
-
-<div class="card">
-  <dl class="facts">
-    <dt>Runs on</dt><dd>${esc(engine)}</dd>
-    <dt>Steps</dt><dd>${hops === 1 ? "Direct, a single conversion" : `${hops} steps, chained automatically`}</dd>
-    <dt>Input</dt><dd><code>.${esc(from)}</code>${fromInfo ? ` &middot; ${esc(fromInfo.mimes[0] ?? "")}` : ""}</dd>
-    <dt>Output</dt><dd><code>.${esc(to)}</code>${toInfo ? ` &middot; ${esc(toInfo.mimes[0] ?? "")}` : ""}</dd>
-    <dt>Uploads</dt><dd>None. The file never leaves your device.</dd>
-  </dl>
-</div>
-
-${content.caveat ? `<h2>What to expect</h2>\n<p>${esc(content.caveat)}</p>` : ""}
-
-<h2>Why convert ${esc(fromTitle)} without uploading</h2>
-<p>Most online converters take your file, send it to their servers, convert it there and hand back a download link. That means your document sits on someone else's disk, subject to their retention policy and their breaches. It also means you cannot use them offline, and cannot use them at all for anything confidential.</p>
-<p>frogConvert does the conversion in the page itself, with ${esc(named ? named.label : "the conversion engines")}${named && !named.wasm ? "" : " compiled to WebAssembly"}. There is no upload step because there is no server. You can disconnect from the network and it still works.</p>
-
-<h2>About the formats</h2>
-<h3>${esc(fromTitle)}</h3>
-<p>${esc(FORMAT_CONTENT[from]?.blurb ?? "")} <a href="/formats/${esc(from)}/">More about ${esc(fromTitle)} files</a>.</p>
-<h3>${esc(toTitle)}</h3>
-<p>${esc(FORMAT_CONTENT[to]?.blurb ?? "")} <a href="/formats/${esc(to)}/">More about ${esc(toTitle)} files</a>.</p>
-
-${f.html}
-`.trim();
+  const body = renderToStaticMarkup(
+    <PairBody from={from} to={to} fromTitle={fromTitle} toTitle={toTitle} summary={content.summary} caveat={content.caveat}
+      engine={engine} namedEngine={named} hops={hops} fromMime={fromInfo && (fromInfo.mimes[0] ?? "")} toMime={toInfo && (toInfo.mimes[0] ?? "")}
+      fromBlurb={FORMAT_CONTENT[from]?.blurb ?? ""} toBlurb={FORMAT_CONTENT[to]?.blurb ?? ""} questions={questions} />,
+  );
 
   return {
     path,
@@ -216,7 +192,7 @@ ${f.html}
       description,
       path,
       crumbs: [{ name: "frogConvert", path: "/" }, { name: "Convert", path: "/convert" }, { name: `${fromTitle} to ${toTitle}`, path }],
-      jsonLd: [howTo, f.ld],
+      jsonLd: [howTo, faqLd(questions)],
       body,
     }),
   };
@@ -246,13 +222,6 @@ function hubPage(
   const readers = named3(info?.readableBy);
   const writers = named3(info?.writableBy);
 
-  const list = (items: Array<{ from: string; to: string }>) =>
-    items.length
-      ? `<ul class="grid">${items
-          .map(p => `<li><a href="/convert/${p.from}-to-${p.to}/">${esc(title(p.from))} to ${esc(title(p.to))}</a></li>`)
-          .join("")}</ul>`
-      : "";
-
   const questions = [
     {
       q: `Can I open a ${name} file without installing anything?`,
@@ -269,8 +238,6 @@ function hubPage(
       a: `No. ${name} can be read and converted from, but not written. Convert to another format instead.`,
     });
   }
-  const f = faq(questions);
-
   const itemList = {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -283,29 +250,11 @@ function hubPage(
     })),
   };
 
-  const body = `
-<h1>${esc(name)} files</h1>
-<p class="lede">${esc(c.blurb)}</p>
-
-<div class="card">
-  <dl class="facts">
-    <dt>Extension</dt><dd><code>.${esc(info?.extensions[0] ?? token)}</code></dd>
-    <dt>MIME type</dt><dd><code>${esc(info?.mimes[0] ?? "unknown")}</code></dd>
-    <dt>Category</dt><dd>${esc(info?.categories[0] ?? "file")}</dd>
-    <dt>Can convert from</dt><dd>${readable ? `Yes${readers.length ? `, via ${esc(readers.join(", "))}` : ""}` : "No"}</dd>
-    <dt>Can convert to</dt><dd>${writable ? `Yes${writers.length ? `, via ${esc(writers.join(", "))}` : ""}` : "No, this format is read-only"}</dd>
-  </dl>
-</div>
-
-${outbound.length ? `<h2>Convert ${esc(name)} to another format</h2>\n${list(outbound)}` : ""}
-${inbound.length ? `<h2>Convert another format to ${esc(name)}</h2>\n${list(inbound)}` : ""}
-
-<h2>Converting ${esc(name)} files privately</h2>
-<p>frogConvert runs the conversion engines in your browser as WebAssembly, so a ${esc(name)} file is read, converted and saved without ever being sent anywhere. That matters most for the files people are least willing to upload: contracts, medical records, unreleased work, anything under an NDA.</p>
-<p>It also means the converter works offline. Once the page has loaded, you can turn off the network and keep converting.</p>
-
-${f.html}
-`.trim();
+  const body = renderToStaticMarkup(
+    <HubBody name={name} blurb={c.blurb} extension={info?.extensions[0] ?? token} mime={info?.mimes[0] ?? "unknown"}
+      category={info?.categories[0] ?? "file"} readable={readable} writable={writable} readers={readers} writers={writers}
+      outbound={outbound} inbound={inbound} title={title} questions={questions} />,
+  );
 
   return {
     path,
@@ -315,7 +264,7 @@ ${f.html}
       description: `${c.blurb.split(". ")[0]}. Convert ${name} files in your browser, with no upload.`,
       path,
       crumbs: [{ name: "frogConvert", path: "/" }, { name: "Formats", path: "/formats/" }, { name: name, path }],
-      jsonLd: [itemList, f.ld],
+      jsonLd: [itemList, faqLd(questions)],
       body,
     }),
   };
@@ -331,25 +280,11 @@ export function formatsIndexPage(graph: FormatGraph): Page {
     const cat = graph.format(t)?.categories[0] ?? "other";
     byCategory.set(cat, [...(byCategory.get(cat) ?? []), t]);
   }
+  const path = "/formats/";
   const sections = [...byCategory.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([cat, list]) => `<h2>${esc(cat[0].toUpperCase() + cat.slice(1))}</h2>\n<ul class="grid">${list
-      .map(t => `<li><a href="/formats/${t}/">${esc(title(t))}</a></li>`).join("")}</ul>`)
-    .join("\n");
-
-  const path = "/formats/";
-  const body = `
-<h1>Supported file formats</h1>
-<p class="lede">frogConvert reads and writes hundreds of formats, all converted in your browser with no upload. These are the ones people ask for most; the converter itself handles many more.</p>
-<p><a class="cta" href="/convert">Open the converter &rarr;</a></p>
-
-<h2>How to read this list</h2>
-<p>Each format has its own page listing what it can be converted to, what it can be converted from, and which engine does the work. The engines are FFmpeg for audio and video, ImageMagick for images, Ghostscript for PostScript and PDF, and Pandoc for documents and markup, all compiled to WebAssembly and running in the page rather than on a server.</p>
-<p>A pair does not need a direct converter to work. The router treats the formats as a graph and finds the shortest chain between them, so a conversion with no single tool behind it still runs, one step at a time, without asking you to stage the intermediate files yourself.</p>
-<p>Some formats can be read but not written, because no engine here produces them. HEIC is the common example: an iPhone photo converts to JPEG or PNG, and nothing converts back to HEIC. Where that is true the format page says so rather than offering a conversion that would fail.</p>
-
-${sections}
-`.trim();
+    .map(([category, list]) => ({ category, formats: list.map(token => ({ token, title: title(token) })) }));
+  const body = renderToStaticMarkup(<FormatsIndexBody sections={sections} />);
 
   return {
     path,

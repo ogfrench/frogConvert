@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { FormatGraph, type FormatCache } from "./graph.ts";
-import { buildLandingPages, formatsIndexPage, canonicalToken } from "./pages.ts";
+import { buildLandingPages, formatsIndexPage, canonicalToken } from "./pages.tsx";
 import { FORMAT_CONTENT, PAIR_CONTENT, FORMAT_ALIASES } from "./content.ts";
 import { buildSitemap } from "./sitemap.ts";
 import { parseFrontmatter, stripFrontmatter, docSlug, discoverDocs } from "./docs.ts";
