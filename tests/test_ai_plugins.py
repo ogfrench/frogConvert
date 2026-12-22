@@ -2,6 +2,7 @@ import hashlib
 import json
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from zipfile import ZipFile
@@ -37,6 +38,48 @@ class PluginPackagingTest(unittest.TestCase):
         self.assertIn("SHA256SUMS-AI-PLUGINS.txt", workflow)
         self.assertIn("frogconvert-claude-workspace-v$version.zip", workflow)
         self.assertIn("files: installers/*", workflow)
+
+    def test_desktop_installers_are_verified_before_plugin_archives(self):
+        workflow = (ROOT / ".github/workflows/electron.yml").read_text(encoding="utf-8")
+        installer_upload = workflow.split("name: Upload Artifacts", 1)[1].split("build-ai-plugins:", 1)[0]
+        self.assertIn("if-no-files-found: error", installer_upload)
+        self.assertLess(workflow.index("name: One installer per platform"),
+                        workflow.index("name: Download exact-commit native plugin archives"))
+        self.assertIn("path: desktop-builds", workflow)
+        self.assertIn("merge-multiple: false", workflow)
+        block = workflow.split("      - name: One installer per platform\n", 1)[1]
+        script = textwrap.dedent(block.split("        run: |\n", 1)[1].split("\n      - name:", 1)[0])
+        if not shutil.which("bash"):
+            self.skipTest("Bash is required to exercise the installer acceptance step")
+        platform_files = {
+            "linux": "frogConvert-3.5.14.AppImage",
+            "win": "frogConvert Setup 3.5.14.exe",
+            "mac": "frogConvert-3.5.14-arm64-mac.zip",
+        }
+        for scenario in ("complete", "missing-mac", "empty-mac"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as root:
+                root = Path(root)
+                for platform, filename in platform_files.items():
+                    directory = root / "desktop-builds" / f"convert-desktop-{platform}"
+                    directory.mkdir(parents=True)
+                    if platform == "mac" and scenario == "missing-mac":
+                        continue
+                    data = b"" if platform == "mac" and scenario == "empty-mac" else b"installer"
+                    (directory / filename).write_bytes(data)
+                plugin_dir = root / "plugin-builds"
+                plugin_dir.mkdir()
+                (plugin_dir / "frogconvert-claude-macos-arm64-v3.5.14.zip").write_bytes(b"plugin")
+                result = subprocess.run(["bash", "-e", "-c", script], cwd=root,
+                                        capture_output=True, text=True)
+                if scenario == "complete":
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(
+                        {file.name for file in (root / "installers").iterdir()},
+                        set(platform_files.values()),
+                    )
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("installer for mac", result.stdout)
 
     def test_expensive_native_preview_is_manual_only(self):
         workflow = (ROOT / ".github/workflows/ai-plugins.yml").read_text(encoding="utf-8")
