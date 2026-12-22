@@ -101,7 +101,7 @@
   display: none;
   gap: var(--space-2);
 }
-body.ws-keyboard-mode .ws-sidebar-move-row {
+.ws-keyboard-mode .ws-sidebar-move-row {
   display: flex;
 }
 .ws-move-btn {

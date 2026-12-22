@@ -1,15 +1,17 @@
 import { useStore } from "../lib/useStore.ts";
-import { Icons } from "../icons.ts";
+import { AlertTriangleIcon, CircleAlertIcon, InfoIcon, XIcon } from "../icons.tsx";
+import { Button } from "../ui/button.tsx";
 import { toastStore, dismissToast, attachToast, type ToastVariant } from "./toastStore.ts";
 
-const ICONS: Record<ToastVariant, () => string> = {
-    info: Icons.info,
-    warn: Icons.alertTriangle,
-    error: Icons.circleAlert,
+const ICONS: Record<ToastVariant, typeof XIcon> = {
+    info: InfoIcon,
+    warn: AlertTriangleIcon,
+    error: CircleAlertIcon,
 };
 
 export function ToastView() {
     const { message, variant, open } = useStore(toastStore);
+    const Icon = ICONS[variant];
     const urgent = variant === "error";
 
     return (
@@ -21,15 +23,10 @@ export function ToastView() {
             aria-live={urgent ? "assertive" : "polite"}
             onClick={dismissToast}
         >
-            <span className="toast-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[variant]() }} />
+            <span className="toast-icon" aria-hidden="true"><Icon /></span>
             <span className="toast-text">{message}</span>
-            <button
-                type="button"
-                className="toast-dismiss"
-                aria-label="Dismiss"
-                onClick={(e) => { e.stopPropagation(); dismissToast(); }}
-                dangerouslySetInnerHTML={{ __html: Icons.x() }}
-            />
+            <Button variant="plain" className="toast-dismiss" aria-label="Dismiss"
+                onClick={(e) => { e.stopPropagation(); dismissToast(); }}><XIcon /></Button>
         </div>
     );
 }

@@ -1,6 +1,6 @@
 /** The PDF editor's export and result dialogs. */
 import { useState, type ReactNode } from "react";
-import { Icons } from "../icons.ts";
+import { XIcon } from "../icons.tsx";
 import { createStore } from "../lib/createStore.ts";
 import { useStore } from "../lib/useStore.ts";
 import { PopupButton, PopupFooter } from "../Popup/PopupViews.tsx";
@@ -59,8 +59,7 @@ export function ReadyText({ ready, stopped, note }: { ready: Ready; stopped?: bo
 function Choices({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
     return (
         <div className="popup-choices">
-            <Button variant="close" size="lg" className="modal-close-btn" aria-label="Close"
-                dangerouslySetInnerHTML={{ __html: Icons.x() }} onClick={onClose} />
+            <Button variant="close" size="lg" className="modal-close-btn" aria-label="Close" onClick={onClose}><XIcon /></Button>
             <DialogTitle asChild><p className="ws-sidebar-count">{title}</p></DialogTitle>
             {children}
         </div>

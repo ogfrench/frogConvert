@@ -1,25 +1,24 @@
 /**
  * The PDF editor's sidebars. Each panel renders into the desktop sidebar card
  * and into the phone tray; what it shows comes from `pdfSession`, what it does
- * comes in as actions. Inputs are uncontrolled: the workspace writes into them,
- * so a repaint never takes the caret or a half-typed value away.
+ * comes in as actions.
  */
-import type { FormEvent, MouseEvent } from "react";
+import { useId, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { clsx } from "clsx";
 import type { SourceFile } from "../../tools/types.ts";
 import { hexToRgb } from "../../tools/pdfWatermark.ts";
 import { formatBytes, announce } from "../utils/index.ts";
-import { Icons } from "../icons.ts";
+import { ArrowDownIcon, ArrowUpIcon, XIcon } from "../icons.tsx";
+import { Button } from "../ui/button.tsx";
+import { Input } from "../ui/input.tsx";
 import {
-    session, selectedOrgIndices, setToRangeString, wmSelectedToRangeString, WM_DEFAULTS,
+    session, selectedOrgIndices, setToRangeString, wmSelectedToRangeString, WM_DEFAULTS, type WmSettings,
 } from "./pdfSession.ts";
+import { wmTextHasInvalidChars } from "./watermarkPreview.ts";
 
 const plural = (n: number, word: string) => `${n} ${word}${n !== 1 ? "s" : ""}`;
 const fileLetter = (i: number) => String.fromCharCode(65 + (i % 26));
 const fileMeta = (f: SourceFile) => `${plural(f.pageCount, "page")} · ${formatBytes(f.size)}`;
-/** Trusted, static icon markup, so the icon sits directly inside its button. */
-const html = (markup: string) => ({ __html: markup });
-const disabled = (off: boolean) => (off ? { "aria-disabled": true } : {});
-const off = (isOff: boolean) => (isOff ? " disabled" : "");
 
 export const extractBtnText = (count: number): string =>
     count === 0 ? "Select pages to extract" : `Extract ${plural(count, "page")}`;
@@ -30,15 +29,30 @@ export interface FileActions {
     clear: () => void;
 }
 
+/** What someone is typing into a page range field, until the selection changes some other way. */
+export interface RangeDraft {
+    field: string;
+    text: string;
+    invalid: boolean;
+}
+
 // --- Shared pieces ---------------------------------------------------------
+
+/** Looks and reads as off, but stays focusable so it can be found and explained. */
+export function ActionButton({ off, className, ...props }: { off?: boolean } & ComponentProps<typeof Button>) {
+    return <Button className={clsx(className, off && "disabled")} aria-disabled={off || undefined} {...props} />;
+}
+
+const SmallButton = ({ className, ...props }: ComponentProps<typeof Button>) =>
+    <Button variant="plain" className={clsx("ws-btn ws-btn-small", className)} {...props} />;
 
 /**
  * Removing a row takes its button with it, so say what happened and put focus
  * somewhere deliberate instead of letting it fall to <body>.
  */
 function removeRow(button: HTMLElement, file: SourceFile, remove: () => void) {
-    const panel = button.closest<HTMLElement>(".ws-tray-scroll, .ws-sidebar-card, .ws-wm-panel-card");
-    const idx = panel ? [...panel.querySelectorAll(".ws-file-list-remove")].indexOf(button) : -1;
+    const list = button.closest<HTMLElement>(".ws-sidebar-files")!;
+    const idx = [...list.querySelectorAll(".ws-file-list-remove")].indexOf(button);
     const hadFocus = document.activeElement === button;
     remove();
     const left = session.files.length;
@@ -46,50 +60,37 @@ function removeRow(button: HTMLElement, file: SourceFile, remove: () => void) {
         ? `Removed ${file.name}. ${left} ${left === 1 ? "file" : "files"} remaining.`
         : `Removed ${file.name}. No files left.`);
     if (!hadFocus) return;
-    if (panel?.isConnected) {
-        // The panel outlived the row: the neighbouring ×, or the button row
-        // if that was the last file.
-        const remaining = panel.querySelectorAll<HTMLElement>(".ws-file-list-remove");
-        if (remaining.length) remaining[Math.min(idx, remaining.length - 1)].focus();
-        else panel.querySelector<HTMLElement>(".ws-sidebar-btn-row button")?.focus();
-        return;
-    }
-    // The panel was rebuilt. A reopened tray has already claimed focus.
-    const tray = document.querySelector(".ws-tray.ws-tray-open");
-    if (tray?.contains(document.activeElement)) return;
-    document.querySelector<HTMLElement>(".ws-dropzone")?.focus();
+    const remaining = list.isConnected ? list.querySelectorAll<HTMLElement>(".ws-file-list-remove") : [];
+    // With the last file gone, the editor is back to its drop zone.
+    if (remaining.length) remaining[Math.min(idx, remaining.length - 1)].focus();
+    else document.querySelector<HTMLElement>(".ws-dropzone")?.focus();
 }
 
-function FileList({ rows, onRemove }: {
-    rows: { file: SourceFile; letter?: string; meta?: string }[];
-    onRemove: (file: SourceFile) => void;
-}) {
+/** Letters tell the files apart on the cards, so one file on its own has none. */
+function FileList({ files, onRemove }: { files: SourceFile[]; onRemove: (file: SourceFile) => void }) {
+    const multi = files.length > 1;
     return (
         <div className="ws-sidebar-files">
-            {rows.map(({ file, letter, meta }) => (
+            {files.map((file, i) => (
                 <div key={file.id} className="ws-sidebar-file">
-                    <span className="ws-sidebar-filename" title={file.name}>{letter ? `${letter}: ` : ""}{file.name}</span>
-                    {meta !== undefined && <span className="ws-sidebar-meta">{meta}</span>}
-                    <button className="icon-btn ws-hover-reveal ws-file-list-remove" aria-label={`Remove ${file.name}`}
-                        dangerouslySetInnerHTML={html(Icons.x())}
-                        onClick={(e: MouseEvent<HTMLButtonElement>) => {
-                            e.stopPropagation();
-                            removeRow(e.currentTarget, file, () => onRemove(file));
-                        }} />
+                    <span className="ws-sidebar-filename" title={file.name}>{multi ? `${fileLetter(i)}: ` : ""}{file.name}</span>
+                    {multi && <span className="ws-sidebar-meta">{fileMeta(file)}</span>}
+                    <Button variant="icon" className="ws-hover-reveal ws-file-list-remove" aria-label={`Remove ${file.name}`}
+                        onClick={(e: MouseEvent<HTMLButtonElement>) => removeRow(e.currentTarget, file, () => onRemove(file))}><XIcon /></Button>
                 </div>
             ))}
         </div>
     );
 }
 
-function CountRow({ children, files }: { children: React.ReactNode; files: FileActions }) {
+function CountRow({ children, files }: { children: ReactNode; files: FileActions }) {
     return (
         <div className="ws-sidebar-count-row">
             <p className="ws-sidebar-count">{children}</p>
             {/* Both labels name their object for anyone hearing them out of context. */}
             <div className="ws-count-btn-group">
-                <button className="ws-btn ws-btn-small" aria-label="Replace all files" onClick={files.replaceAll}>Replace all</button>
-                <button className="ws-btn ws-btn-small" aria-label="Clear all files" onClick={files.clear}>Clear</button>
+                <SmallButton aria-label="Replace all files" onClick={files.replaceAll}>Replace all</SmallButton>
+                <SmallButton aria-label="Clear all files" onClick={files.clear}>Clear</SmallButton>
             </div>
         </div>
     );
@@ -98,8 +99,8 @@ function CountRow({ children, files }: { children: React.ReactNode; files: FileA
 function AddFileRow({ onAdd, onRestore }: { onAdd: () => void; onRestore?: () => void }) {
     return (
         <div className="ws-sidebar-btn-row">
-            <button className="ws-btn ws-btn-small" onClick={onAdd}>+ Add</button>
-            {onRestore && <button className="ws-btn ws-btn-small" onClick={onRestore}>Restore</button>}
+            <SmallButton onClick={onAdd}>+ Add</SmallButton>
+            {onRestore && <SmallButton onClick={onRestore}>Restore</SmallButton>}
         </div>
     );
 }
@@ -110,9 +111,32 @@ const SectionLabel = ({ children }: { children: string }) => <p className="ws-si
 function SelectButtons({ onAll, onNone }: { onAll: () => void; onNone: () => void }) {
     return (
         <div className="ws-sidebar-btn-row">
-            <button className="ws-btn ws-btn-small" onClick={onAll}>Select all</button>
-            <button className="ws-btn ws-btn-small" onClick={onNone}>Deselect all</button>
+            <SmallButton onClick={onAll}>Select all</SmallButton>
+            <SmallButton onClick={onNone}>Deselect all</SmallButton>
         </div>
+    );
+}
+
+export interface RangeActions {
+    typeRange: (field: string, text: string) => void;
+    selectAll: () => void;
+    deselectAll: () => void;
+}
+
+/** Shows the selection as page numbers, except to whoever is typing in it. */
+function PageRange({ id, tray, range, value, className, placeholder, actions }: {
+    id?: string; tray: boolean; range: RangeDraft | null; value: string; className: string; placeholder: string; actions: RangeActions;
+}) {
+    const field = tray ? "tray" : "sidebar";
+    const draft = range?.field === field ? range : null;
+    return (
+        <>
+            <SectionLabel>Pages</SectionLabel>
+            <Input className={clsx("ws-range-input", className, draft?.invalid && "ws-input-error")} name="page-range" id={id}
+                autoComplete="off" placeholder={placeholder} aria-label="Page range" aria-invalid={draft?.invalid || undefined}
+                value={draft?.text ?? value} onInput={e => actions.typeRange(field, e.currentTarget.value)} />
+            <SelectButtons onAll={actions.selectAll} onNone={actions.deselectAll} />
+        </>
     );
 }
 
@@ -127,23 +151,19 @@ export interface MergeActions extends FileActions {
 export function MergePanel({ actions }: { actions: MergeActions }) {
     const { files, selectedFiles } = session;
     const total = files.reduce((s, f) => s + f.pageCount, 0);
-    const multi = files.length > 1;
     const tooFew = files.length < 2;
     return (
         <>
             <CountRow files={actions}>{plural(files.length, "file")} · {plural(total, "page")}</CountRow>
-            <FileList onRemove={actions.remove}
-                rows={files.map((file, i) => ({ file, letter: multi ? fileLetter(i) : undefined, meta: multi ? fileMeta(file) : undefined }))} />
+            <FileList files={files} onRemove={actions.remove} />
             <AddFileRow onAdd={actions.add} />
             <div className="ws-sidebar-bottom">
                 {selectedFiles.size > 0 && (
-                    <button className="ws-btn ws-action-btn ws-action-full" onClick={actions.removeSelected}>
+                    <Button variant="plain" className="ws-btn ws-action-btn ws-action-full" onClick={actions.removeSelected}>
                         Remove {plural(selectedFiles.size, "file")}
-                    </button>
+                    </Button>
                 )}
-                <button className={`btn-primary ws-action-btn ws-action-full${off(tooFew)}`} {...disabled(tooFew)} onClick={actions.merge}>
-                    Merge PDF
-                </button>
+                <ActionButton off={tooFew} className="ws-action-btn ws-action-full" onClick={actions.merge}>Merge PDF</ActionButton>
             </div>
         </>
     );
@@ -151,12 +171,9 @@ export function MergePanel({ actions }: { actions: MergeActions }) {
 
 // --- Organize --------------------------------------------------------------
 
-export interface OrganizeActions extends FileActions {
+export interface OrganizeActions extends FileActions, RangeActions {
     remove: (file: SourceFile) => void;
     restore: () => void;
-    rangeInput: (input: HTMLInputElement) => void;
-    selectAll: () => void;
-    deselectAll: () => void;
     move: (dir: "up" | "down", tray: boolean) => void;
     extract: () => void;
     save: () => void;
@@ -176,28 +193,23 @@ function isPagesModified(): boolean {
 
 function MoveButtons({ tray, onMove }: { tray: boolean; onMove: (dir: "up" | "down") => void }) {
     const selected = selectedOrgIndices();
-    const atTop = selected[0] === 0;
-    const atBottom = selected[selected.length - 1] === session.pages.length - 1;
-    const size = tray ? "" : " ws-btn-small";
+    const button = clsx("ws-btn ws-move-btn", !tray && "ws-btn-small");
     return (
         <div className={tray ? "ws-sidebar-btn-row" : "ws-sidebar-move-row"}>
-            <button className={`ws-btn${size} ws-move-btn${off(atTop)}`} data-dir="up" {...disabled(atTop)}
-                aria-label={tray ? "Move selected pages up" : undefined}
-                onClick={() => onMove("up")} dangerouslySetInnerHTML={html(`${Icons.arrowUp()} Move up`)} />
-            <button className={`ws-btn${size} ws-move-btn${off(atBottom)}`} data-dir="down" {...disabled(atBottom)}
-                aria-label={tray ? "Move selected pages down" : undefined}
-                onClick={() => onMove("down")} dangerouslySetInnerHTML={html(`Move down ${Icons.arrowDown()}`)} />
+            <ActionButton variant="plain" className={button} off={selected[0] === 0}
+                aria-label={tray ? "Move selected pages up" : undefined} onClick={() => onMove("up")}><ArrowUpIcon /> Move up</ActionButton>
+            <ActionButton variant="plain" className={button} off={selected[selected.length - 1] === session.pages.length - 1}
+                aria-label={tray ? "Move selected pages down" : undefined} onClick={() => onMove("down")}>Move down <ArrowDownIcon /></ActionButton>
         </div>
     );
 }
 
-export function OrganizePanel({ actions, tray = false }: { actions: OrganizeActions; tray?: boolean }) {
+export function OrganizePanel({ actions, range, tray = false }: { actions: OrganizeActions; range: RangeDraft | null; tray?: boolean }) {
     const { files, pages, selected } = session;
     const modified = isPagesModified();
     const diff = pages.length - files.reduce((s, f) => s + f.pageCount, 0);
     const shownIds = [...new Set(pages.filter(p => p.type !== "blank").map(p => p.sourceFileId))];
     const shown = shownIds.flatMap(id => files.find(f => f.id === id) ?? []);
-    const multi = shown.length > 1;
     const nothing = selected.size === 0;
 
     return (
@@ -206,18 +218,13 @@ export function OrganizePanel({ actions, tray = false }: { actions: OrganizeActi
                 {plural(files.length, "file")} · {plural(pages.length, "page")}
                 {modified && <><sup>*</sup>{diff !== 0 && ` (${diff > 0 ? "+" : ""}${diff})`}</>}
             </CountRow>
-            <FileList onRemove={actions.remove}
-                rows={shown.map((file, i) => ({ file, letter: multi ? fileLetter(i) : undefined, meta: multi ? fileMeta(file) : undefined }))} />
+            <FileList files={shown} onRemove={actions.remove} />
             {/* Restore rides with + Add; a third button in the count row wraps every label. */}
             <AddFileRow onAdd={actions.add} onRestore={modified ? actions.restore : undefined} />
             <Divider />
-            <SectionLabel>Pages</SectionLabel>
-            <input type="text" className="ws-range-input ws-org-range-input" name="page-range"
-                id={tray ? "ws-range-input-tray" : "ws-range-input-sidebar"} autoComplete="off"
-                placeholder={tray ? "e.g. 1-5, 8" : "e.g. 1-5, 8, 12-20"} aria-label="Page range"
-                defaultValue={setToRangeString(new Set(selectedOrgIndices()), pages.length)}
-                onInput={(e: FormEvent<HTMLInputElement>) => actions.rangeInput(e.currentTarget)} />
-            <SelectButtons onAll={actions.selectAll} onNone={actions.deselectAll} />
+            <PageRange id={tray ? "ws-range-input-tray" : "ws-range-input-sidebar"} tray={tray} range={range} className="ws-org-range-input"
+                placeholder={tray ? "e.g. 1-5, 8" : "e.g. 1-5, 8, 12-20"}
+                value={setToRangeString(new Set(selectedOrgIndices()), pages.length)} actions={actions} />
             {tray ? (
                 /* Touch fallback for drag reorder, which needs a long press. */
                 !nothing && (
@@ -230,11 +237,11 @@ export function OrganizePanel({ actions, tray = false }: { actions: OrganizeActi
             ) : (
                 <div className="ws-sidebar-bottom">
                     {!nothing && <MoveButtons tray={false} onMove={dir => actions.move(dir, false)} />}
-                    <button className={`ws-btn ws-action-btn ws-action-full${off(nothing)}`} {...disabled(nothing)} onClick={actions.extract}>
+                    <ActionButton variant="plain" off={nothing} className="ws-btn ws-action-btn ws-action-full" onClick={actions.extract}>
                         {extractBtnText(selected.size)}
-                    </button>
+                    </ActionButton>
                     <div className="ws-sidebar-export-row">
-                        <button className="btn-primary ws-action-btn ws-action-full" onClick={actions.save}>Export PDF</button>
+                        <Button className="ws-action-btn ws-action-full" onClick={actions.save}>Export PDF</Button>
                     </div>
                 </div>
             )}
@@ -247,15 +254,12 @@ export function OrganizePanel({ actions, tray = false }: { actions: OrganizeActi
 const WM_STYLE_KEYS = ["fontSize", "colorHex", "opacity", "rotation", "repeat"] as const;
 
 /** Text is left out on purpose: it is the user's own words, not a style. */
-export const wmStyleIsDefault = () => WM_STYLE_KEYS.every(k => session.wmSettings[k] === WM_DEFAULTS[k]);
+const wmStyleIsDefault = () => WM_STYLE_KEYS.every(k => session.wmSettings[k] === WM_DEFAULTS[k]);
 
-export interface WatermarkActions extends FileActions {
+export interface WatermarkActions extends FileActions, RangeActions {
     remove: (file: SourceFile) => void;
-    rangeInput: (input: HTMLInputElement) => void;
-    selectAll: () => void;
-    deselectAll: () => void;
-    textInput: (input: HTMLInputElement) => void;
-    styleChanged: () => void;
+    setText: (text: string) => void;
+    setStyle: (change: Partial<WmSettings>) => void;
     resetStyle: () => void;
     download: () => void;
 }
@@ -269,174 +273,148 @@ function normalizeHex(raw: string): string | null {
     return s.toLowerCase();
 }
 
-const markInvalid = (input: HTMLInputElement, invalid: boolean) => {
-    input.classList.toggle("ws-input-error", invalid);
-    if (invalid) input.setAttribute("aria-invalid", "true");
-    else input.removeAttribute("aria-invalid");
-};
-
-/** Slider plus editable number, two-way bound. `name` is what wmSyncStyleInputs finds. */
-function Slider({ label, name, min, max, value, unit, labelId, onChange }: {
-    label: string; name: string; min: number; max: number; value: number; unit: string; labelId: string;
-    onChange: (v: number) => void;
+/** Slider plus editable number, two-way bound. */
+function Slider({ label, name, min, max, value, unit, onChange }: {
+    label: string; name: string; min: number; max: number; value: number; unit: string; onChange: (v: number) => void;
 }) {
+    const labelId = useId();
+    /** What is in the number field while it is being typed, which may be out of range. */
+    const [typed, setTyped] = useState<string | null>(null);
     const clamp = (v: number) => Math.max(min, Math.min(max, v));
-    const sibling = (input: HTMLInputElement, selector: string) => input.parentElement!.querySelector<HTMLInputElement>(selector)!;
     return (
         <div className="ws-wm-slider-row" data-wm={name}>
             <span className="ws-wm-row-label" id={labelId}>{label}</span>
-            <input type="range" min={min} max={max} step={1} defaultValue={value} className="ws-wm-slider" aria-labelledby={labelId}
-                onInput={e => {
-                    const v = Number(e.currentTarget.value);
-                    sibling(e.currentTarget, ".ws-wm-num-input").value = String(v);
-                    onChange(v);
-                }} />
+            <input type="range" min={min} max={max} step={1} value={value} className="ws-wm-slider" aria-labelledby={labelId}
+                onInput={e => onChange(Number(e.currentTarget.value))} />
             {/* aria-label, not labelledby: it distinguishes this from the slider beside it. */}
-            <input type="number" min={min} max={max} step={1} defaultValue={value} className="ws-range-input ws-wm-num-input"
+            <Input type="number" min={min} max={max} step={1} value={typed ?? value} className="ws-range-input ws-wm-num-input"
                 aria-label={`${label} value`}
                 onInput={e => {
-                    const raw = Number(e.currentTarget.value);
-                    if (!Number.isFinite(raw)) return;
-                    sibling(e.currentTarget, ".ws-wm-slider").value = String(clamp(raw));
-                    onChange(clamp(raw));
+                    setTyped(e.currentTarget.value);
+                    onChange(clamp(Number(e.currentTarget.value)));
                 }}
-                onBlur={e => {
-                    const raw = Number(e.currentTarget.value);
-                    if (!Number.isFinite(raw)) { e.currentTarget.value = String(value); return; }
-                    e.currentTarget.value = String(clamp(raw));
-                    sibling(e.currentTarget, ".ws-wm-slider").value = String(clamp(raw));
-                    onChange(clamp(raw));
-                }} />
+                onBlur={() => setTyped(null)} />
             <span className="ws-wm-slider-unit">{unit}</span>
         </div>
     );
 }
 
-function ColorRow({ labelId, onChange }: { labelId: string; onChange: (hex: string) => void }) {
-    const swatchOf = (input: HTMLInputElement) => input.parentElement!.querySelector<HTMLInputElement>(".ws-wm-color-swatch")!;
+function ColorRow({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+    const labelId = useId();
+    const [typed, setTyped] = useState<string | null>(null);
+    const invalid = typed !== null && !normalizeHex(typed);
     return (
         <div className="ws-wm-color-row" role="group" aria-labelledby={labelId}>
             <span className="ws-wm-row-label" id={labelId}>Color</span>
-            <input type="text" className="ws-range-input ws-wm-color-hex" defaultValue={session.wmSettings.colorHex}
-                maxLength={7} autoComplete="off" spellCheck={false} aria-label="Color hex"
+            <Input className={clsx("ws-range-input ws-wm-color-hex", invalid && "ws-input-error")} value={typed ?? value}
+                maxLength={7} autoComplete="off" spellCheck={false} aria-label="Color hex" aria-invalid={invalid || undefined}
                 onInput={e => {
+                    setTyped(e.currentTarget.value);
                     const hex = normalizeHex(e.currentTarget.value);
-                    markInvalid(e.currentTarget, !hex);
-                    if (!hex) return;
-                    swatchOf(e.currentTarget).value = hex;
-                    onChange(hex);
+                    if (hex) onChange(hex);
                 }}
-                onBlur={e => {
-                    if (!normalizeHex(e.currentTarget.value)) e.currentTarget.value = swatchOf(e.currentTarget).value;
-                    markInvalid(e.currentTarget, false);
-                }} />
-            <input type="color" className="ws-wm-color-swatch" defaultValue={session.wmSettings.colorHex} aria-label="Color picker"
-                onInput={e => {
-                    const hex = e.currentTarget.parentElement!.querySelector<HTMLInputElement>(".ws-wm-color-hex")!;
-                    hex.value = e.currentTarget.value;
-                    markInvalid(hex, false);
-                    onChange(e.currentTarget.value);
-                }} />
+                onBlur={() => setTyped(null)} />
+            <input type="color" className="ws-wm-color-swatch" value={value} aria-label="Color picker"
+                onInput={e => onChange(e.currentTarget.value)} />
         </div>
     );
 }
 
-/** `<details>` drops its body the moment it closes, so play the collapse first. */
-function closeWithAnimation(e: MouseEvent<HTMLElement>) {
-    const details = e.currentTarget.parentElement as HTMLDetailsElement;
-    if (!details.open || details.classList.contains("ws-wm-closing")) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    e.preventDefault();
-    const body = details.querySelector<HTMLElement>(".ws-wm-style-body")!;
-    details.classList.add("ws-wm-closing");
-    body.style.animation = "ws-wm-style-collapse 0.18s ease-in forwards";
-    body.addEventListener("animationend", () => {
-        body.style.animation = "";
-        details.classList.remove("ws-wm-closing");
-        details.open = false;
-    }, { once: true });
-}
-
-export function WatermarkPanel({ actions, tray = false, seq }: { actions: WatermarkActions; tray?: boolean; seq: number }) {
-    const { files, wmSettings } = session;
-    if (files.length === 0) return null;
-    const multi = files.length > 1;
-    const total = files.reduce((s, f) => s + f.pageCount, 0);
-    const textErrId = `wm-text-err-${seq}`;
-    const statusId = `wm-status-${seq}`;
-    const set = <K extends keyof typeof wmSettings>(key: K, value: (typeof wmSettings)[K]) => {
-        session.wmSettings[key] = value;
-        actions.styleChanged();
-    };
-
-    const styleBody = (
-        <div className="ws-wm-style-body">
-            <Slider label="Size" name="size" min={8} max={256} value={wmSettings.fontSize} unit="pt"
-                labelId={`wm-lbl-size-${seq}`} onChange={v => set("fontSize", v)} />
-            <ColorRow labelId={`wm-lbl-color-${seq}`} onChange={hex => set("colorHex", hex)} />
-            <Slider label="Opacity" name="opacity" min={0} max={100} value={Math.round(wmSettings.opacity * 100)} unit="%"
-                labelId={`wm-lbl-opacity-${seq}`} onChange={v => set("opacity", Math.max(0, Math.min(1, v / 100)))} />
-            <Slider label="Rotation" name="rotation" min={-90} max={90} value={wmSettings.rotation} unit="°"
-                labelId={`wm-lbl-rotation-${seq}`} onChange={v => set("rotation", v)} />
+function StyleControls({ actions }: { actions: WatermarkActions }) {
+    const { fontSize, colorHex, opacity, rotation, repeat } = session.wmSettings;
+    const repeatBox = useRef<HTMLInputElement>(null);
+    return (
+        <>
+            <Slider label="Size" name="size" min={8} max={256} value={fontSize} unit="pt" onChange={v => actions.setStyle({ fontSize: v })} />
+            <ColorRow value={colorHex} onChange={hex => actions.setStyle({ colorHex: hex })} />
+            <Slider label="Opacity" name="opacity" min={0} max={100} value={Math.round(opacity * 100)} unit="%"
+                onChange={v => actions.setStyle({ opacity: v / 100 })} />
+            <Slider label="Rotation" name="rotation" min={-90} max={90} value={rotation} unit="°" onChange={v => actions.setStyle({ rotation: v })} />
             {/* The visible span is the checkbox's label; an aria-label would shadow it. */}
             <label className="ws-wm-repeat-row">
-                <input type="checkbox" className="ws-wm-repeat-checkbox" defaultChecked={wmSettings.repeat}
-                    onChange={e => {
-                        const checked = e.currentTarget.checked;
-                        document.querySelectorAll<HTMLInputElement>(".ws-wm-repeat-checkbox").forEach(c => { c.checked = checked; });
-                        set("repeat", checked);
-                    }} />
+                <input ref={repeatBox} type="checkbox" className="ws-wm-repeat-checkbox" checked={repeat}
+                    onChange={e => actions.setStyle({ repeat: e.currentTarget.checked })} />
                 <span>Repeat across page</span>
             </label>
             {/* Only shown off-default, so it also says that you are off-default. */}
             <div className="ws-sidebar-btn-row ws-wm-reset-row" hidden={wmStyleIsDefault()}>
-                <button className="ws-btn ws-btn-small" onClick={e => {
+                <SmallButton onClick={() => {
                     // The row is about to hide itself, which would strand focus.
-                    e.currentTarget.closest(".ws-wm-style-body")!.querySelector<HTMLInputElement>(".ws-wm-repeat-checkbox")!.focus();
+                    repeatBox.current!.focus();
                     actions.resetStyle();
-                }}>Reset style</button>
+                }}>Reset style</SmallButton>
             </div>
-        </div>
+        </>
     );
+}
 
+/** `<details>` drops its body the moment it closes, so the collapse plays first. */
+function Customize({ children }: { children: ReactNode }) {
+    const [state, setState] = useState<"closed" | "open" | "closing">("closed");
+    return (
+        <details className={clsx("ws-wm-style-details", state === "closing" && "ws-wm-closing")} open={state !== "closed"}
+            // Find in page can open it too.
+            onToggle={e => { if (e.currentTarget.open && state === "closed") setState("open"); }}>
+            <summary className="ws-wm-style-summary" onClick={e => {
+                e.preventDefault();
+                if (state === "closed") setState("open");
+                else if (state === "open") setState(matchMedia("(prefers-reduced-motion: reduce)").matches ? "closed" : "closing");
+            }}>Customize</summary>
+            <div className="ws-wm-style-body" style={state === "closing" ? { animation: "ws-wm-style-collapse 0.18s ease-in forwards" } : undefined}
+                onAnimationEnd={e => { if (state === "closing" && e.target === e.currentTarget) setState("closed"); }}>{children}</div>
+        </details>
+    );
+}
+
+const BAD_CHARACTERS = "Some characters can't be rendered. Try basic Latin text.";
+
+/** Whether the text holds characters the stamp's font cannot draw. */
+const textIsBad = () => !!session.wmSettings.text.trim() && wmTextHasInvalidChars();
+
+export function WatermarkText({ className, actions, ...props }: { className: string; actions: WatermarkActions } & ComponentProps<"input">) {
+    const bad = textIsBad();
+    return (
+        <Input className={clsx(className, bad && "ws-input-error")} value={session.wmSettings.text} maxLength={200}
+            placeholder="Watermark text" aria-label="Watermark text" aria-invalid={bad || undefined}
+            onInput={e => actions.setText(e.currentTarget.value)} {...props} />
+    );
+}
+
+/** `problem` is why the export is off, or empty. */
+export function WatermarkPanel({ actions, range, problem, tray = false }: {
+    actions: WatermarkActions; range: RangeDraft | null; problem: string; tray?: boolean;
+}) {
+    const { files } = session;
+    const errorId = useId();
+    const statusId = useId();
+    const total = files.reduce((s, f) => s + f.pageCount, 0);
     return (
         <>
             <CountRow files={actions}>
-                {multi ? `${plural(files.length, "file")} · ${plural(total, "page")}` : plural(total, "page")}
+                {files.length > 1 ? `${plural(files.length, "file")} · ${plural(total, "page")}` : plural(total, "page")}
             </CountRow>
-            <FileList onRemove={actions.remove}
-                rows={files.map((file, i) => ({ file, letter: multi ? fileLetter(i) : undefined, meta: multi ? fileMeta(file) : undefined }))} />
+            <FileList files={files} onRemove={actions.remove} />
             <AddFileRow onAdd={actions.add} />
             <Divider />
             {/* Scope before settings: files, then which pages, then what to stamp. */}
-            <SectionLabel>Pages</SectionLabel>
-            <input type="text" className="ws-range-input ws-wm-range-input" placeholder="e.g. 1-5, 8, 12-20"
-                defaultValue={wmSelectedToRangeString()} autoComplete="off" aria-label="Page range"
-                onInput={e => actions.rangeInput(e.currentTarget)} />
-            <SelectButtons onAll={actions.selectAll} onNone={actions.deselectAll} />
+            <PageRange tray={tray} range={range} className="ws-wm-range-input" placeholder="e.g. 1-5, 8, 12-20"
+                value={wmSelectedToRangeString()} actions={actions} />
             <Divider />
             <SectionLabel>Watermark</SectionLabel>
             {/* The phone's fixed toolbar already has the text field, so the tray skips it. */}
-            {!tray && (
+            {tray ? <div className="ws-wm-style-body"><StyleControls actions={actions} /></div> : (
                 <>
                     <div className="ws-wm-text-row">
-                        <input type="text" className="ws-range-input ws-wm-text-input" defaultValue={wmSettings.text} maxLength={200}
-                            placeholder="Watermark text" aria-label="Watermark text" aria-describedby={textErrId}
-                            onInput={e => actions.textInput(e.currentTarget)} />
+                        <WatermarkText className="ws-range-input ws-wm-text-input" actions={actions} aria-describedby={errorId} />
                     </div>
-                    <p className="ws-wm-text-error ws-wm-error-msg" id={textErrId} />
+                    <p className="ws-wm-text-error ws-wm-error-msg" id={errorId}>{textIsBad() && BAD_CHARACTERS}</p>
+                    <Customize><StyleControls actions={actions} /></Customize>
                 </>
             )}
-            {tray ? styleBody : (
-                <details className="ws-wm-style-details">
-                    <summary className="ws-wm-style-summary" onClick={closeWithAnimation}>Customize</summary>
-                    {styleBody}
-                </details>
-            )}
             <div className="ws-sidebar-bottom ws-wm-actions">
-                <button className="btn-primary ws-action-btn ws-action-full ws-wm-download-btn" aria-describedby={statusId}
-                    onClick={actions.download}>Export PDF</button>
-                <p className="ws-wm-status ws-wm-error-msg" id={statusId} aria-live="polite" />
+                <ActionButton off={!!problem} className="ws-action-btn ws-action-full ws-wm-download-btn" aria-describedby={statusId}
+                    onClick={actions.download}>Export PDF</ActionButton>
+                <p className="ws-wm-status ws-wm-error-msg" id={statusId} aria-live="polite">{problem}</p>
             </div>
         </>
     );

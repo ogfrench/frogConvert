@@ -23,8 +23,25 @@ class MockIntersectionObserver {
 
 const { __testing } = await import('./PdfWorkspace.ts');
 const { hidePopup } = await import('../Popup/Popup.tsx');
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { PdfSurface } from './PdfSurface.tsx';
 import { renderPageThumbnail } from '../../tools/pdfThumbnails.ts';
 import type { PageEntry, SourceFile } from '../../tools/types.ts';
+
+// The page around the editor, as index.html has it.
+const page = document.createElement('div');
+document.body.appendChild(page);
+flushSync(() => createRoot(page).render(createElement(PdfSurface)));
+
+/** What every export button on screen says: the sidebar's, the toolbar's and the tray's. */
+function exportLabels(): (string | null)[] {
+  __testing.setActiveTool('watermark');
+  __testing.show();
+  return [...document.querySelectorAll('.ws-wm-download-btn')].map(b => b.textContent);
+}
+const ALL_EXPORT = ['Export PDF', 'Export PDF', 'Export PDF'];
 
 const renderPageThumbnailMock = vi.mocked(renderPageThumbnail);
 
@@ -268,29 +285,29 @@ describe('Watermark selection model', () => {
     expect(__testing.wmSelectedToRangeString()).toBe('1, 3, 5');
   });
 
-  it('wmDownloadLabel reads "Export PDF" when text + pages will stamp, regardless of file count', () => {
+  it('the export button reads "Export PDF" when text + pages will stamp, regardless of file count', () => {
     __testing.setFiles([sf(1, 2)]);
     __testing.triggerWmFilesMutated();
     __testing.setWmSelected([0]);
     __testing.setWmSettings({ text: 'X' });
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
     __testing.setFiles([sf(1, 2), sf(2, 3), sf(3, 4)]);
     __testing.triggerWmFilesMutated();
     __testing.setWmSelected([0, 3]);
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
   });
 
-  it('wmDownloadLabel always returns "Export PDF" - passthrough cases trust the user', () => {
+  it('the export button always reads "Export PDF" - passthrough cases trust the user', () => {
     __testing.setFiles([sf(1, 5)]);
     __testing.triggerWmFilesMutated();
     // Text set, but no pages picked → passthrough.
     __testing.setWmSelected([]);
     __testing.setWmSettings({ text: 'X' });
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
     // Pages picked, but text empty → passthrough.
     __testing.setWmSelected([0]);
     __testing.setWmSettings({ text: '' });
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
   });
 
   it('wmDownloadDisabled allows passthrough when nothing is selected', () => {
@@ -300,7 +317,7 @@ describe('Watermark selection model', () => {
     __testing.setWmSettings({ text: 'X' });
     const r = __testing.wmDownloadDisabled();
     expect(r.disabled).toBe(false);
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
   });
 
   it('wmDownloadDisabled is enabled when at least one page is selected', () => {
@@ -487,7 +504,7 @@ describe('Watermark DOM interactions', () => {
 
     // Trust the user: empty text still exports (source PDF unchanged), with
     // no relabel, no inline hint. Matches every other passthrough in the app.
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
     expect(exportBtn.textContent).toBe('Export PDF');
     expect(exportBtn.getAttribute('aria-disabled')).toBeNull();
     expect(exportBtn.classList.contains('disabled')).toBe(false);
@@ -512,7 +529,7 @@ describe('Watermark DOM interactions', () => {
     quickInput.value = 'CONFIDENTIAL';
     quickInput.dispatchEvent(new Event('input', { bubbles: true }));
 
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
     const statusEl = root.querySelector<HTMLElement>('.ws-wm-panel-card .ws-wm-status')!;
     expect(statusEl.textContent).toBe('');
     const errorEl = root.querySelector<HTMLElement>('.ws-wm-panel-card .ws-wm-text-error')!;

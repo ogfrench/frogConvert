@@ -7,7 +7,7 @@ import { useTouchUi } from "../lib/useTouchUi.ts";
 import { Button } from "../ui/button.tsx";
 import { DialogTitle } from "../ui/dialog.tsx";
 import { shortenFileName } from "../utils/index.ts";
-import { RefreshCwIcon, XIcon } from "./rowIcons.tsx";
+import { RefreshCwIcon, XIcon } from "../icons.tsx";
 
 export const filesStore = createStore<{ files: File[]; error: string }>({ files: [], error: "" });
 
