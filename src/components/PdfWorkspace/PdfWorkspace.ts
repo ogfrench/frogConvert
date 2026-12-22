@@ -1,4 +1,6 @@
 import './PdfWorkspace.css';
+import { Dropzone, FileCards, PageCards, WatermarkCards, type DropzoneActions, type PageCardActions } from './PdfGrids.tsx';
+import { setThumb } from './setThumb.ts';
 import { createElement } from 'react';
 import { paint } from '../lib/paint.ts';
 import {
@@ -124,6 +126,13 @@ function applyMultiDragVisuals(
 function clearMultiDragVisuals(container: HTMLElement): void {
   container.querySelectorAll('.ws-multi-drag-hidden').forEach(el =>
     el.classList.remove('ws-multi-drag-hidden'));
+}
+
+/** Undo Sortable's DOM move: React owns the order and repaints it from state. */
+function revertDrag(evt: Sortable.SortableEvent): void {
+  if (evt.oldIndex == null) return;
+  evt.item.remove();
+  evt.from.insertBefore(evt.item, evt.from.children[evt.oldIndex] ?? null);
 }
 
 function setKeyboardMode(on: boolean): void {
@@ -756,12 +765,12 @@ function updateMergeContent() {
 
   sortableInstance?.destroy();
   sortableInstance = null;
-  mergeGridContainer.innerHTML = '';
-  for (const sf of session.files) mergeGridContainer.appendChild(createFileCard(sf));
-
-  const addCard = createDropzone('Drop more PDFs', true);
-  addCard.classList.add('ws-file-card');
-  mergeGridContainer.appendChild(addCard);
+  paint(mergeGridContainer, createElement(FileCards, {
+    toggle: toggleMergeFile,
+    remove: (file) => removeMergeFiles(new Set([file.id])),
+    dropzone: dropzoneActions,
+  }));
+  updateMergeSelectionVisuals();
 
   sortableInstance = new Sortable(mergeGridContainer, {
     animation: 200, delay: 150, delayOnTouchOnly: true,
@@ -810,19 +819,18 @@ function updateMergeContent() {
           }
         }
         kept.splice(insertAt, 0, ...moving);
+        revertDrag(evt);
         session.files = kept;
         onFilesReordered();
         updateMergeContent();
         return;
       }
 
+      revertDrag(evt);
       const [moved] = session.files.splice(evt.oldIndex, 1);
       session.files.splice(evt.newIndex, 0, moved);
       onFilesReordered();
-      // Sortable already moved the DOM, keep the cards in place, just refresh
-      // the sidebar (file-letter labels depend on order) and retune the delay
-      // so momentum applies to the next drag.
-      refreshMergeUi();
+      updateMergeContent();
     },
   });
 
@@ -850,6 +858,12 @@ function updateMergeSidebarContent(sidebar: HTMLElement) {
   paint(sidebar, createElement(MergePanel, { actions: mergeActions }));
 }
 
+function toggleMergeFile(file: SourceFile): void {
+  if (!session.selectedFiles.delete(file.id)) session.selectedFiles.add(file.id);
+  updateMergeContent();
+  markDirty('manifest');
+}
+
 function removeMergeFiles(ids: Set<number>): void {
   session.files = session.files.filter(f => !ids.has(f.id));
   onFilesMutated();
@@ -871,56 +885,6 @@ async function handleMerge() {
   });
 }
 
-function createFileCard(sf: SourceFile): HTMLElement {
-  const card = el('div', { className: 'ws-file-card' });
-  card.dataset.fileId = String(sf.id);
-  if (session.selectedFiles.has(sf.id)) card.classList.add('ws-file-selected');
-  card.setAttribute('role', 'button');
-  card.setAttribute('tabindex', '0');
-  card.setAttribute('aria-pressed', String(session.selectedFiles.has(sf.id)));
-  card.setAttribute('aria-label', sf.name);
-  card.addEventListener('contextmenu', (e) => e.preventDefault());
-  card.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('.ws-file-remove, .ws-file-list-remove')) return;
-    if (session.selectedFiles.has(sf.id)) session.selectedFiles.delete(sf.id);
-    else session.selectedFiles.add(sf.id);
-    updateMergeContent();
-    markDirty('manifest');
-  });
-
-  const checkBadge = el('span', { className: 'ws-file-check floating-card-surface', innerHTML: Icons.check('0.75rem'), ariaHidden: 'true' });
-  card.appendChild(checkBadge);
-
-  const thumbWrap = el('div', { className: 'ws-file-thumb-wrap' });
-  const thumb = el('div', { className: `ws-file-thumb${sf.firstPageThumb ? '' : ' ws-skeleton'}` });
-  if (sf.firstPageThumb) setThumb(thumb, sf.firstPageThumb);
-  thumbWrap.appendChild(thumb);
-
-  card.appendChild(thumbWrap);
-
-  if (session.files.length > 1) {
-    const idx = session.files.indexOf(sf);
-    const letter = String.fromCharCode(65 + (idx % 26));
-    card.appendChild(el('span', { className: 'ws-file-badge floating-card-surface', textContent: letter }));
-  }
-
-  const info = el('div', { className: 'ws-file-info' });
-  info.appendChild(el('span', { className: 'ws-file-name', textContent: sf.name, title: sf.name }));
-  info.appendChild(el('span', { className: 'ws-file-meta', textContent: `${sf.pageCount} page${sf.pageCount !== 1 ? 's' : ''} · ${formatBytes(sf.size)}` }));
-  card.appendChild(info);
-
-  const removeBtn = el('button', { className: 'icon-btn ws-hover-reveal ws-file-remove floating-card-surface', innerHTML: Icons.x(), ariaLabel: 'Remove' });
-  removeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    session.files = session.files.filter(f => f.id !== sf.id);
-    onFilesMutated();
-    updateMergeContent();
-    if (session.files.length) kickMergeThumbs();
-  });
-  card.appendChild(removeBtn);
-
-  return card;
-}
 
 const PAGE_THUMB_WIDTH = 320;
 
@@ -1325,42 +1289,10 @@ function renderWatermarkView() {
 
   // ---- Left: 2-col page grid (Organize-style, capped at 2 cols) ----
   const grid = el('div', { className: 'ws-wm-page-grid' });
-  session.wmFlatPages.forEach((_entry, idx) => {
-    const card = el('div', {
-      className: 'ws-page-card ws-wm-page-card',
-      dataset: { wmFlatIdx: String(idx) },
-      role: 'button',
-      ariaPressed: String(wmIsSelected(idx)),
-      ariaLabel: `Page ${wmBadgeText(idx)}`,
-    });
-    card.tabIndex = 0;
-    if (wmIsSelected(idx)) card.classList.add('ws-page-selected');
-    card.addEventListener('contextmenu', (e) => e.preventDefault());
-    card.addEventListener('click', (e) => {
-      wmToggleSelection(idx, (e as MouseEvent).shiftKey);
-    });
-    card.addEventListener('keydown', (e) => {
-      if (e.key !== ' ' && e.key !== 'Enter') return;
-      e.preventDefault();
-      wmToggleSelection(idx, e.shiftKey);
-    });
-    const watermarkedTag = el('span', { className: 'ws-wm-watermarked-tag floating-card-surface', textContent: 'Watermarked', ariaHidden: 'true' });
-    card.appendChild(watermarkedTag);
-    const thumbWrap = el('div', { className: 'ws-page-thumb-wrap' });
-    const thumb = el('div', { className: 'ws-page-thumb ws-skeleton' });
-    thumbWrap.appendChild(thumb);
-    card.appendChild(thumbWrap);
-    card.appendChild(el('span', { className: 'ws-page-badge floating-card-surface', textContent: wmBadgeText(idx), ariaHidden: 'true' }));
-    grid.appendChild(card);
-  });
-
-  // Trailing "Drop more PDFs" dropzone card, same affordance as Merge / Organize.
-  const addCard = createDropzone('Drop more PDFs', true);
-  addCard.classList.add('ws-page-card', 'ws-wm-page-card');
-  grid.appendChild(addCard);
-
+  paint(grid, createElement(WatermarkCards, { toggle: wmToggleSelection, dropzone: dropzoneActions }));
   leftCard.appendChild(grid);
   wmGridEl = grid;
+  wmUpdateSelectionVisuals();
 
   // ---- Right: settings panel ----
   buildWatermarkPanel(rightCard);
@@ -1767,30 +1699,7 @@ function renderOrganizeView() {
   const grid = el('div', { className: 'ws-page-cards' });
   gridEl = grid;
 
-  session.pages.forEach((page, idx) => {
-    const slot = el('div', { className: 'ws-page-slot' });
-    slot.appendChild(createInsertBtn(idx));
-    const card = createPageCard(page, idx);
-    card.setAttribute('role', 'checkbox');
-
-    card.setAttribute('aria-label', page.type === 'blank' ? 'Blank page' : `Page ${page.sourcePageNum}`);
-    card.tabIndex = 0;
-    slot.appendChild(card);
-    grid.appendChild(slot);
-  });
-  updateSelectionVisuals();
-
-  // Trailing insert button
-  const trailing = el('button', { className: 'ws-page-insert-trailing', innerHTML: Icons.plus(), ariaLabel: 'Insert blank page at end' });
-  trailing.dataset.insertAt = 'end';
-  grid.appendChild(trailing);
-
-  // Add more PDFs card. .ws-dropzone (from createDropzone) carries the
-  // dashed-filled drop-target visual; .ws-page-card carries the grid-cell
-  // shape. The two compose without an extra add-class.
-  const addCard = createDropzone('Drop more PDFs', true);
-  addCard.classList.add('ws-page-card');
-  grid.appendChild(addCard);
+  paintPageCards();
 
   leftCard.appendChild(grid);
 
@@ -1826,7 +1735,7 @@ function renderOrganizeView() {
   // Event delegation: page selection
   grid.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
-    if (target.closest('.ws-page-delete, .ws-page-rotate, .ws-page-insert, .ws-page-insert-trailing, .ws-dropzone, [data-insert-at]')) return;
+    if (target.closest('.ws-page-delete, .ws-page-rotate, .ws-page-plus, .ws-page-insert, .ws-page-insert-trailing, .ws-dropzone, [data-insert-at]')) return;
     const card = target.closest('.ws-page-card') as HTMLElement | null;
     if (!card) return;
     const idx = Number(card.dataset.pageIdx);
@@ -1837,6 +1746,8 @@ function renderOrganizeView() {
 
   grid.addEventListener('keydown', (e) => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
+    // A button on the card (delete, rotate) keeps its own Enter and Space.
+    if ((e.target as HTMLElement).closest('button')) return;
     const card = (e.target as HTMLElement).closest('.ws-page-card') as HTMLElement | null;
     if (!card) return;
     e.preventDefault();
@@ -1879,11 +1790,12 @@ function renderOrganizeView() {
         applyMultiDragVisuals(grid, '.ws-page-slot', slotPageId, dragPageId, session.selected);
       }
 
-      grid.querySelectorAll('.ws-page-insert').forEach(b => b.remove());
+      grid.querySelectorAll<HTMLElement>('.ws-page-insert').forEach(b => { b.style.display = 'none'; });
     },
     onEnd: (evt) => {
       stopAutoScroll();
       clearMultiDragVisuals(grid);
+      grid.querySelectorAll<HTMLElement>('.ws-page-insert').forEach(b => { b.style.display = ''; });
 
       const multi = pendingMultiDrag;
       pendingMultiDrag = null;
@@ -1902,6 +1814,7 @@ function renderOrganizeView() {
           }
         });
 
+        revertDrag(evt);
         if (newOrder.length === session.pages.length) {
           pushHistory();
           session.pages.length = 0;
@@ -1918,6 +1831,7 @@ function renderOrganizeView() {
           const i = Number(card.dataset.pageIdx);
           if (!isNaN(i) && session.pages[i]) reordered.push(session.pages[i]);
         });
+        revertDrag(evt);
         if (reordered.length === session.pages.length) {
           pushHistory();
           session.pages.length = 0;
@@ -2015,63 +1929,19 @@ function resetPages() {
   renderActiveTool();
 }
 
-// ---------------------------------------------------------------------------
-// Dropzone
-// ---------------------------------------------------------------------------
 
-function createDropzone(text: string, multi: boolean): HTMLElement {
-  const zone = el('div', { className: 'ws-dropzone', role: 'button', ariaLabel: text });
-  zone.tabIndex = 0;
-  const hint = isTouchUi() ? "or tap to browse" : "or click to browse";
-  zone.innerHTML = `<p class="upload-text">${text}</p><p class="upload-hint">${hint}</p>`;
 
-  let dragRejecting: boolean | null = null;
-  zone.addEventListener('click', () => openPicker(multi));
-  zone.addEventListener('keydown', (e) => {
-    if (e.key !== ' ' && e.key !== 'Enter') return;
-    e.preventDefault();
-    openPicker(multi);
-  });
-  zone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    const items = Array.from(e.dataTransfer?.items ?? []);
-    const rejecting = items.length > 0 && items.every(item => item.type && item.type !== 'application/pdf');
-    if (rejecting === dragRejecting) return;
-    dragRejecting = rejecting;
-    zone.classList.toggle('drag-reject', rejecting);
-    zone.classList.toggle('drag-over', !rejecting);
-  });
-  zone.addEventListener('dragleave', () => {
-    dragRejecting = null;
-    zone.classList.remove('drag-over');
-    zone.classList.remove('drag-reject');
-  });
-  zone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dragRejecting = null;
-    zone.classList.remove('drag-over');
-    zone.classList.remove('drag-reject');
-    const dropped = Array.from(e.dataTransfer?.files ?? []).filter(
-      f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
-    );
-    if (!dropped.length) { showToast("That's not a PDF. Drop a .pdf to edit it here.", 'warn', 8000); return; }
-    handleFiles(multi ? dropped : [dropped[0]]);
-  });
 
-  return zone;
-}
-
-function createDropzoneCard(text: string, multi: boolean): HTMLElement {
-  const card = el('div', { className: 'card-base ws-dropzone-card' });
-  card.appendChild(createDropzone(text, multi));
-  return card;
-}
-
+const dropzoneActions: DropzoneActions = {
+  onPick: (multi) => openPicker(multi),
+  onFiles: (files) => { void handleFiles(files); },
+};
 
 function renderEmptyState(text = 'Drop your PDFs here', multi = true) {
   toolContent.classList.add('ws-empty-layout');
-  const card = createDropzoneCard(text, multi);
+  const card = el('div', { className: 'card-base ws-dropzone-card' });
   if (shouldEnter(`${session.activeTool}-empty`)) card.classList.add('ws-content-enter');
+  paint(card, createElement(Dropzone, { text, multi, ...dropzoneActions }));
   toolContent.appendChild(card);
 }
 
@@ -2549,9 +2419,25 @@ async function doExtract(indices: number[], groupAsOne: boolean) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Delete + Blank page insert
-// ---------------------------------------------------------------------------
+function paintPageCards(): void {
+  if (!gridEl) return;
+  paint(gridEl, createElement(PageCards, { actions: pageCardActions, dropzone: dropzoneActions }));
+  updateSelectionVisuals();
+}
+
+const pageCardActions: PageCardActions = {
+  insertBeside: (side) => {
+    const sorted = selectedOrgIndices();
+    if (sorted.length) insertBlankPage(side === 'before' ? sorted[0] : sorted[sorted.length - 1] + 1);
+  },
+  remove: (idx) => deletePage(idx),
+  rotate: (page) => {
+    pushHistory();
+    page.rotation = ((page.rotation + 90) % 360) as 0 | 90 | 180 | 270;
+    paintPageCards();
+    updateSidebar();
+  },
+};
 
 function deletePage(idx: number) {
   pushHistory();
@@ -2650,11 +2536,6 @@ function insertBlankPage(clickedIdx: number) {
   });
 }
 
-function createInsertBtn(atIdx: number): HTMLElement {
-  const btn = el('button', { className: 'ws-page-insert', innerHTML: Icons.plus(), ariaLabel: 'Insert blank page' });
-  btn.dataset.insertAt = String(atIdx);
-  return btn;
-}
 
 // ---------------------------------------------------------------------------
 // Mobile toolbar + tray
@@ -2831,83 +2712,7 @@ function buildMobileTrayContent(tray: HTMLElement) {
   paint(tray, createElement(OrganizePanel, { actions: organizeActions, tray: true }));
 }
 
-// ---------------------------------------------------------------------------
-// Page card
-// ---------------------------------------------------------------------------
 
-function getPageBadgeText(page: PageEntry): string {
-  if (page.type === 'blank') return 'Blank';
-  if (session.files.length <= 1) return String(page.sourcePageNum);
-  const fileIdx = session.files.findIndex(f => f.id === page.sourceFileId);
-  const letter = String.fromCharCode(65 + (fileIdx % 26));
-  return `${letter}${page.sourcePageNum}`;
-}
-
-function createPageCard(page: PageEntry, idx: number): HTMLElement {
-  const card = el('div', {
-    className: 'ws-page-card',
-    dataset: { pageIdx: String(idx) },
-  });
-  card.setAttribute('role', 'button');
-  card.setAttribute('tabindex', '0');
-  card.setAttribute('aria-pressed', isOrgSelected(idx) ? 'true' : 'false');
-  card.setAttribute('aria-label', page.type === 'blank' ? `Blank page ${idx + 1}` : `Page ${idx + 1} of ${session.pages.length}`);
-  card.addEventListener('contextmenu', (e) => e.preventDefault());
-
-  const isBlank = page.type === 'blank';
-  const thumb = el('div', { className: `ws-page-thumb${page.thumbnail || isBlank ? '' : ' ws-skeleton'}` });
-  const imgSrc = isBlank ? mockBlankPageThumb() : page.thumbnail;
-  if (imgSrc) {
-    setThumb(thumb, imgSrc, {
-      alt: isBlank ? 'Blank page' : `Page ${page.sourcePageNum}`,
-      rotation: page.rotation,
-    });
-  }
-  card.appendChild(thumb);
-
-  const checkBadge = el('span', { className: 'ws-page-check floating-card-surface', innerHTML: Icons.check('0.75rem'), ariaHidden: 'true' });
-  card.appendChild(checkBadge);
-
-  const badgeText = getPageBadgeText(page);
-  const badge = el('span', { className: 'ws-page-badge floating-card-surface', innerHTML: page.rotation ? `${badgeText} ${Icons.rotateCw()}` : badgeText });
-  card.appendChild(badge);
-
-  const plusBefore = el('button', { className: 'ws-page-plus ws-page-plus-before', innerHTML: Icons.plus(), ariaLabel: 'Insert blank page before selection' });
-  plusBefore.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const sorted = selectedOrgIndices();
-    if (sorted.length) insertBlankPage(sorted[0]);
-  });
-  card.appendChild(plusBefore);
-
-  const plusAfter = el('button', { className: 'ws-page-plus ws-page-plus-after', innerHTML: Icons.plus(), ariaLabel: 'Insert blank page after selection' });
-  plusAfter.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const sorted = selectedOrgIndices();
-    if (sorted.length) insertBlankPage(sorted[sorted.length - 1] + 1);
-  });
-  card.appendChild(plusAfter);
-
-  const delBtn = el('button', { className: 'icon-btn ws-hover-reveal ws-page-delete floating-card-surface', innerHTML: Icons.x(), ariaLabel: 'Delete' });
-  delBtn.addEventListener('click', (e) => { e.stopPropagation(); deletePage(idx); });
-  card.appendChild(delBtn);
-
-  let visualAngle = page.rotation || 0;
-  const rotBtn = el('button', { className: 'icon-btn ws-hover-reveal ws-page-rotate floating-card-surface', innerHTML: Icons.rotateCw(), ariaLabel: 'Rotate' });
-  rotBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    pushHistory();
-    page.rotation = ((page.rotation + 90) % 360) as 0 | 90 | 180 | 270;
-    visualAngle += 90;
-    const img = card.querySelector('.ws-page-thumb img') as HTMLImageElement | null;
-    if (img) img.style.transform = `rotate(${visualAngle}deg)`;
-    badge.innerHTML = page.rotation ? `${getPageBadgeText(page)} ${Icons.rotateCw()}` : getPageBadgeText(page);
-    updateSidebar();
-  });
-  card.appendChild(rotBtn);
-
-  return card;
-}
 
 // ---------------------------------------------------------------------------
 // Thumbnail rendering
@@ -3303,17 +3108,3 @@ function el(tag: string, props: Record<string, any> = {}): HTMLElement {
   return elem;
 }
 
-function setThumb(
-  host: Element,
-  src: string,
-  opts?: { alt?: string; rotation?: number }
-): void {
-  host.classList.remove('ws-skeleton');
-  host.replaceChildren();
-  const img = document.createElement('img');
-  img.src = src;
-  img.alt = opts?.alt ?? '';
-  img.draggable = false;
-  if (opts?.rotation) img.style.transform = `rotate(${opts.rotation}deg)`;
-  host.appendChild(img);
-}
