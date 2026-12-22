@@ -441,8 +441,9 @@
 #app-mode-menu,
 #format-mode-menu,
 #quality-menu {
-  /* Radix positions the menu; its wrapper takes this z-index. */
-  position: relative;
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
   z-index: var(--z-floating);
   display: flex;
   flex-direction: column;
@@ -459,6 +460,10 @@
 #app-mode-menu { min-width: 12rem; }
 #quality-menu,
 #format-mode-menu { min-width: 17.5rem; }
+
+#app-mode-menu[hidden],
+#format-mode-menu[hidden],
+#quality-menu[hidden] { display: none; }
 
 .app-mode-item,
 .quality-item {

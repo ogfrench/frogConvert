@@ -38,12 +38,6 @@ type Outcome = {
     pwned: unknown;
 };
 
-/** Rows exist only while the menu is open. */
-async function chooseFormats(page: import("puppeteer").Page, mode: "core" | "all") {
-    await page.click("#mode-toggle");
-    await page.click(`#format-mode-menu [data-value="${mode}"]`);
-}
-
 describe.skipIf(!requested || !distBuilt())("Converter matrix (opt-in: FROG_E2E_MATRIX=1)", () => {
     let server: DistServer;
     let browser: Browser;
@@ -72,7 +66,7 @@ describe.skipIf(!requested || !distBuilt())("Converter matrix (opt-in: FROG_E2E_
         });
         await page.goto(`${server.base}/`, { waitUntil: "networkidle0" });
         // "All" shows data targets (CSV, JSON) that the default Core list hides.
-        await chooseFormats(page, "all");
+        await page.evaluate(() => (document.querySelector('#format-mode-menu [data-value="all"]') as HTMLElement | null)?.click());
         await waitForRegistry(page);
         if (opts.noMime) {
             // A File with no type, as some drag-and-drop paths deliver one: the
@@ -128,7 +122,9 @@ describe.skipIf(!requested || !distBuilt())("Converter matrix (opt-in: FROG_E2E_
         try {
             await page.goto(`${server.base}/`, { waitUntil: "networkidle0" });
             await waitForRegistry(page);
-            await chooseFormats(page, "core");
+            await page.evaluate(() => {
+                (document.querySelector('#format-mode-menu [data-value="core"]') as HTMLElement).click();
+            });
             const listed = () => page.$$eval(".format-option", els => els.map(el => el.textContent ?? ""));
             const coreList = await listed();
             expect(coreList.some(t => t.startsWith("XLSX"))).toBe(false);
@@ -314,7 +310,7 @@ describe.skipIf(!requested || !distBuilt())("Converter matrix (opt-in: FROG_E2E_
         });
         try {
             await page.goto(`${server.base}/`, { waitUntil: "networkidle0" });
-            await chooseFormats(page, "all");
+            await page.evaluate(() => (document.querySelector('#format-mode-menu [data-value="all"]') as HTMLElement | null)?.click());
             await waitForRegistry(page);
             const input = await page.$("#file-input");
             await (input as unknown as { uploadFile(p: string): Promise<void> }).uploadFile(path.join(RES, fixture));
