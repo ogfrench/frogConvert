@@ -1,4 +1,4 @@
-import type { Notice } from "../core/FormatHandler/FormatHandler.ts";
+import type { Notice } from "../FormatHandler/FormatHandler.ts";
 
 /** Formats whose value is layout and editable text, not just pixels. */
 const DOCUMENT_FORMATS = new Set([

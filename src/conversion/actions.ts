@@ -37,22 +37,12 @@ import {
 } from "./cancellation.ts";
 import { createDancingFrog } from "../components/Frogsworth/DancingFrog.ts";
 import { clearConvertSession } from "../components/persistence/convertPersist.ts";
-import {
-    shortenFileName,
-    ensureMinDuration,
-    toUserErrorInfo,
-    SUPPORT_CONTACT_TEXT,
-    GENERIC_CONVERSION_ERROR_TEXT,
-    CONVERSION_NOT_AVAILABLE_TEXT,
-    formatBytes,
-    isOffline,
-    OFFLINE_MESSAGE,
-    type UserErrorInfo,
-} from "../components/utils/index.ts";
+import { shortenFileName, ensureMinDuration, formatBytes } from "../components/utils/index.ts";
+import { toUserErrorInfo, SUPPORT_CONTACT_TEXT, GENERIC_CONVERSION_ERROR_TEXT, CONVERSION_NOT_AVAILABLE_TEXT, isOffline, OFFLINE_MESSAGE, type UserErrorInfo } from "../core/userText/userErrors.ts";
 import { runInWorker, warmHandler, WORKER_TIMEOUT_MS } from "./workerClient.ts";
 import { hopQualityArgs, resolveAutoQuality } from "../core/compression/hopQuality.ts";
 import { startConversionStatus, statusHTML, type StatusHandle } from "./progressStatus.ts";
-import { routeQualityNotice, PRINT_ACTION_LABEL } from "./routeQuality.ts";
+import { routeQualityNotice, PRINT_ACTION_LABEL } from "../core/userText/routeQuality.ts";
 import { createPrintButton } from "./printPage.ts";
 import { isBrowserHtmlPdfExport, showHtmlPdfExport } from "./htmlPdfExport.ts";
 import { dismissToast } from "../components/Toast/Toast.ts";

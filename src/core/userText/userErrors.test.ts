@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { appendSupportContact, SUPPORT_CONTACT_EMAIL, toUserErrorInfo, toUserErrorText } from "./index.ts";
+import { appendSupportContact, SUPPORT_CONTACT_EMAIL, toUserErrorInfo, toUserErrorText } from "./userErrors.ts";
 
 describe("toUserErrorText", () => {
     it("maps unknown Error objects to generic copy without stack details", () => {

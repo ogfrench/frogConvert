@@ -1,6 +1,7 @@
 import "./CompressWorkspace.css";
 import { showToast } from "../Toast/Toast.ts";
-import { escapeHTML, formatBytes, shortenFileName, isOffline, OFFLINE_MESSAGE } from "../utils/index.ts";
+import { escapeHTML, formatBytes, shortenFileName } from "../utils/index.ts";
+import { isOffline, OFFLINE_MESSAGE } from "../../core/userText/userErrors.ts";
 import { isTouchUi } from "../../core/utils/touchUi.ts";
 import {
   ABSOLUTE_MAX_FILES,

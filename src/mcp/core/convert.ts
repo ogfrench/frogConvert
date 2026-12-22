@@ -2,8 +2,8 @@ import { hopQualityArgs } from "../../core/compression/hopQuality.ts";
 import type { FormatHandler, FileData, QualityPreset } from "../../core/FormatHandler/FormatHandler.ts";
 import type { TraversionGraph } from "../../core/TraversionGraph/TraversionGraph.ts";
 import { resolveEffectiveQuality } from "../../core/compression/resolveEffectiveQuality.ts";
-import { routeQualityNotice } from "../../conversion/routeQuality.ts";
-import { appendSupportContact, isSpreadsheetRefusal, toUserErrorInfo } from "../../components/utils/index.ts";
+import { routeQualityNotice } from "../../core/userText/routeQuality.ts";
+import { appendSupportContact, isSpreadsheetRefusal, toUserErrorInfo } from "../../core/userText/userErrors.ts";
 import { findFirstPath, libreofficeHint } from "./utils.ts";
 import { convertViaBrowser } from "./browserBridge.ts";
 
