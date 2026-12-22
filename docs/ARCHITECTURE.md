@@ -354,20 +354,19 @@ Unit tests are **colocated** under `src/**/*.test.ts` (next to the code they cov
 
 ---
 
-## State Management (Without React)
+## UI and state
 
-frogConvert doesn't use React or Vue. It's plain TypeScript + DOM manipulation.
+The UI is React 19 on plain TypeScript engines. There is no single root: each surface renders its own views into containers that `index.html` provides, so non-React code (imperative canvases, the live progress dialog) can sit beside them. See [CONTRIBUTING.md § UI and state management](CONTRIBUTING.md#2-ui-and-state-management-principles).
 
-Shared state lives in `store.ts` as simple objects:
+Shared state lives in `store.ts`. Values the React views need to follow are observable boxes; the rest are plain objects:
 
 ```typescript
 // Example from store.ts
-export const currentFiles: { value: File[] } = { value: [] };
+export const currentFiles: { value: File[] } = { value: [] };  // plain: code repaints after writing
+export const formatMode = box<FormatMode>(savedMode);         // box: views subscribe
 ```
 
-Components read and write `.value` directly. It's simple on purpose - fast to load, easy to trace.
-
----
+React subscribes to boxes through `useStore`; other code reads and writes `.value`.
 
 ## The Conversion Flow in Code
 

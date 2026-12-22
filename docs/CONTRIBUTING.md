@@ -29,11 +29,11 @@ For a contribution, say what you would like to change before you start, so it fi
 
 ## 1. Directory structure
 
-The codebase is a vanilla TypeScript Vite project. Full responsibilities are in [ARCHITECTURE.md § Code Structure at a Glance](ARCHITECTURE.md#code-structure-at-a-glance). Day-to-day, these are the directories you will touch most:
+The codebase is a TypeScript Vite project with a React UI. Full responsibilities are in [ARCHITECTURE.md § Code Structure at a Glance](ARCHITECTURE.md#code-structure-at-a-glance). Day-to-day, these are the directories you will touch most:
 
 - [src/handlers/](../src/handlers/) - one file per conversion tool (FFmpeg, ImageMagick, Pandoc, etc.). New format support lives here.
 - [src/core/](../src/core/) - `FormatHandler` interface, base classes, `CommonFormats` registry, `TraversionGraph`, quality planners, and [src/core/compression/](../src/core/compression/) (the UI-free compression engine).
-- [src/components/](../src/components/) - UI (vanilla TS + DOM), including `store/store.ts` for state, `PdfWorkspace/` for the PDF editor and `CompressWorkspace/` for the Compress surface.
+- [src/components/](../src/components/) - UI (React and TypeScript), including `store/store.ts` for state, `PdfWorkspace/` for the PDF editor and `CompressWorkspace/` for the Compress surface.
 - [src/tools/](../src/tools/) - PDF editor primitives (`pdfMerge.ts`, `pdfOrganize.ts`, `pdfExtract.ts`, `pdfWatermark.ts`, `pdfThumbnails.ts`).
 - [src/mcp/](../src/mcp/) and [src/api/](../src/api/) - MCP server and REST API. Must stay in sync per [../AGENTS.md](../AGENTS.md).
 - [src/workers/](../src/workers/) - `conversion.worker.ts` and `route-search.worker.ts`. Most heavy work runs here, not on the main thread.
@@ -48,23 +48,32 @@ The codebase is a vanilla TypeScript Vite project. Full responsibilities are in 
 
 ## 2. UI and state management principles
 
-frogConvert deliberately **does not use React or Vue**. Vanilla TS plus direct DOM for performance and small bundle size.
+The UI is React 19. Engines, handlers, tools and workers are plain TypeScript and never import React.
 
-### State reactivity
-State lives in `src/components/store/store.ts` as "Value Wrapper" objects:
+### How React is mounted
+There is no single application root. Each surface keeps its container in `index.html` and renders into it with `paint(container, <View/>)` from [src/components/lib/paint.ts](../src/components/lib/paint.ts), which renders synchronously so the calling code can read the DOM right after. Three rules follow from that:
+
+- A container given to `paint` belongs to React. Do not write into it from elsewhere.
+- Elements that other code fills (thumbnails, the dancing frog, the print button) are rendered childless and filled through a `ref`.
+- SortableJS moves DOM nodes itself, so a drop handler puts the node back first and then updates state.
+
+The footer and top bar are also rendered to static HTML at build time ([src/components/prerender.tsx](../src/components/prerender.tsx)), so first paint does not wait for JavaScript. The generated landing pages are React rendered to static HTML and ship no script.
+
+### State
+Shared values live in `src/components/store/store.ts`. Those a React view must follow are observable boxes, read with [useStore](../src/components/useStore.ts); the rest are plain `{ value }` objects whose writer repaints. Both are read and written through `.value`:
 
 ```typescript
 export const currentFiles: { value: File[] } = { value: [] };
 ```
 
-UI components subscribe to or update `.value` manually.
+The PDF editor keeps its files, pages, selection, history and watermark settings in [pdfSession.ts](../src/components/PdfWorkspace/pdfSession.ts).
 
 ### UI references
 Avoid `document.querySelector` inside components. Use the centralized `ui` object in `store.ts` which caches all primary DOM references.
 
 ### Popups and modals
-- **`Popup.ts`** exposes `showPopup(content, persistent?)`, `hidePopup()`, `showAlertPopup(title, html)`, `createPopupButton(text, class, onClick)`, and specialised helpers (`showSizeWarningPopup`, `showFileTypeMismatchPopup`). Open/close is delegated to `ModalManager`.
-- **`utils/ModalManager.ts`** owns modal lifecycle: stacks open modals, toggles the `open` class, sets `aria-hidden`, handles keyboard escape (non-persistent modals), traps focus, and calls `updateScrollLock()`. Managed modals are `#format-modal`, `#files-modal`, `#popup`.
+- **`Popup.ts`** exposes `showPopup(content, persistent?)` (content is a React element, DOM nodes or a trusted HTML string), `hidePopup()`, `showAlertPopup(title, html)`, `createPopupButton(text, class, onClick)`, and specialised helpers (`showSizeWarningPopup`, `showFileTypeMismatchPopup`). Open/close is delegated to `ModalManager`.
+- **`utils/ModalManager.ts`** owns modal lifecycle: stacks open modals, toggles the `open` class, sets `aria-hidden`, handles keyboard escape (non-persistent modals), keeps Tab inside the top modal, and calls `updateScrollLock()`. Managed modals are `#format-modal`, `#files-modal`, `#popup`.
 - **Visibility contract.** Modals are shown/hidden via the `open` CSS class, never `style.display`. A modal is open iff it has `classList.contains("open")`.
 - **Spinners.** Active conversions use the gooey spinner (`loader-gooey`); short blocking operations like cancellation use `loader-spinner`.
 - **Stopping and partial downloads.** `isCancelled` and related state machine live in `src/conversion/cancellation.ts`. If a batch is stopped, `showPartialDownloadPopup()` offers a download of finished files. User-facing copy says **stop / stopping / stopped** everywhere - the button, the interstitial, the finished state and the per-file row labels. The internal identifiers still say `cancel` (`isCancelled`, `cancelButton`, `reason: "cancelled"`); only the strings changed. Don't reintroduce "Cancel" in visible copy - it reads as *dismiss this dialog*, which is the opposite of abandoning work in flight.

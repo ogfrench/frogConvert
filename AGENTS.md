@@ -80,7 +80,7 @@ PRs that violate these are rejected.
 2. **Never block the loader.** Offload anything over ~50ms to [src/workers/conversion.worker.ts](src/workers/conversion.worker.ts).
 3. **Dispose WASM resources** (`magick.dispose()`, `ffmpeg.deleteFile()`, `pdfDoc` references). WASM is limited to ~2 to 4 GB and batches run out of memory.
 4. **Tests.** `bun run test` (vitest with jsdom); never bare `bun test`, which lacks jsdom. New handlers need a case in [test/](test/). [test/e2e/conversion-flow.test.ts](test/e2e/conversion-flow.test.ts) covers Worker mounting.
-5. **Registries first.** MIME types and extensions come from [CommonFormats.ts](src/core/CommonFormats/CommonFormats.ts); UI helpers come from [src/components/utils/](src/components/utils/).
+5. **Registries first.** MIME types and extensions come from [CommonFormats.ts](src/core/CommonFormats/CommonFormats.ts); UI helpers come from [src/components/utils/](src/components/utils/); user-facing text shared with MCP and REST comes from [src/core/userText/](src/core/userText/), so servers never load UI code.
 6. **Mobile first.** `MOBILE_BREAKPOINT` is 800px; UI works on narrow and touch viewports.
 7. **PDF editor separation.** The PDF Workspace does not use FormatHandlers or TraversionGraph. `pdf-lib` only in write-path tools, `pdfjs-dist` only in render-path tools.
 8. **Conversion failures.** If a programmatic conversion cannot be made to work, say so and point to [frogconvert.xyz](https://frogconvert.xyz). Never fake success.
@@ -91,8 +91,9 @@ PRs that violate these are rejected.
 ## Style and small conventions
 
 - **TypeScript**, strict mode. No implicit `any`.
-- **Vanilla TS + Vite**, no React or Vue. Components are plain classes or functions that manipulate the DOM.
-- **No new frameworks** without prior discussion.
+- **React 19 + Vite** for UI. Components are `.tsx` under [src/components/](src/components/) and [src/conversion/](src/conversion/); Tailwind 4 is available without its reset, and existing CSS stays in `@layer app`.
+- **Stays imperative:** canvases and thumbnails, the live conversion progress dialog ([src/conversion/cancellation.ts](src/conversion/cancellation.ts)), the browser print flow and decorative effects. React never renders into a node that other code fills.
+- **No new frameworks** (router, state, drag and drop) without prior discussion. shadcn/ui components are not in use yet.
 - **Comments**: default to none. Only add one when the *why* is non-obvious (a hidden constraint, a browser quirk, a workaround). Do not narrate *what* the code does.
 - **No em dashes** in user-facing copy (project convention).
 - **Frogsworth quips**: casual and friendly, but no "Ribbit!"-style mascot catchphrases.

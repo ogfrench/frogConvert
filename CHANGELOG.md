@@ -10,6 +10,14 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed
+- The interface is now built with React: top bar, footer, file and format lists, Compress, the PDF editor, dialogs, the docs sidebar and the generated landing pages. Engines and conversion behavior are unchanged. It looks the same, and the app page downloads about 70 KB (gzipped) more JavaScript.
+
+### Fixed
+- Tab now stays inside an open dialog instead of moving to the page behind it.
+- The PDF page range field keeps focus while you type, and a range typed in the mobile tray is saved with the session.
+- Pressing Enter or Space on a page's rotate or delete button no longer also selects the page.
+
 ## [3.5.14] - 2026-12-21
 
 ### Security

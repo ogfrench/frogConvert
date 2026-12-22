@@ -48,4 +48,14 @@ The PDF-merge pilot above remains valid as a navigation aid. The other executabl
 4. `ci.yml` validates source, `office-engine.yml` checks a selective costly browser path, while `docker.yml` and `electron.yml` publish products on their own events. Preserve image and release publishing; do not assume a PR green check is deployment or distribution proof.
 5. Reconcile exact SHA, Bun version, file fixtures, result hashes, test artifacts and **passed / failed / blocked / not_run** in the PR. For generated installers, check the real host separately.
 
+## Browser UI (React)
+
+| User outcome | Canonical implementation | Focused proof |
+| --- | --- | --- |
+| Convert: pick files, choose a format, run, stop, download | `src/conversion/actions.ts` (flow), `runConversion.ts` (UI-free loop), `ConvertDialogs.tsx`, `cancellation.ts` (live dialog, imperative) | `src/conversion/*.test.ts`, `test/e2e/ui-parity.test.ts`, `test/e2e/conversion-matrix.test.ts` |
+| Compress files | `src/components/CompressWorkspace/` | its DOM tests, `ui-parity.test.ts` |
+| Edit PDFs | `src/components/PdfWorkspace/` (`pdfSession.ts` state, `PdfPanels.tsx`, `PdfGrids.tsx`, `PdfWorkspace.ts` orchestration) | `PdfWorkspace*.test.ts`, `ui-parity.test.ts` |
+| Shared dialogs, focus and Escape | `src/components/Popup/`, `src/components/utils/ModalManager.ts` | `Popup.dom.test.ts`, `ui-parity.test.ts` |
+| Generated pages and docs app | `src/seo/`, `src/docs/` | `src/seo/pages.test.ts`, `src/docs/*.test.ts` |
+
 **This review:** source/test/workflow inspected; no test, real conversion, packaged-host or release execution occurred.

@@ -12,6 +12,8 @@ frogConvert has three top-level modes: Converter, PDF Editor, Compress. This is 
 
 A mode is a **module singleton**, not a component instance: state lives at module scope, `init<Name>Workspace()` binds DOM, `cleanup()` drops DOM references but keeps state (mode switches must not lose work), `resetAll()` is the destructive cousin. `PdfWorkspace` and `CompressWorkspace` are the references. The module is **lazy**: `main.ts` imports it on first entry, so a visitor who never opens it never downloads it. Only the already-resolved module handle is used for `cleanup()` on exit.
 
+Its views are React components rendered with `paint()` into the mode's container (see [CONTRIBUTING.md § UI and state management](CONTRIBUTING.md#2-ui-and-state-management-principles)); `CompressWorkspace` is the smallest example.
+
 ## The checklist
 
 ### Core wiring
