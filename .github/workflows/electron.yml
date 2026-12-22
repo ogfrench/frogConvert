@@ -201,6 +201,7 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Regression and native MCP packaging
         run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then export FROG_GATE_BASH="$(cygpath -aw "$BASH")"; fi
           python -m unittest discover -s tests -p test_ai_plugins.py
           bun run "${{ matrix.compile }}"
           python scripts/smoke-ai-mcp.py "${{ matrix.binary }}"

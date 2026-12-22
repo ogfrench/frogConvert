@@ -9,6 +9,7 @@ on:
       - 'tests/test_ai_plugins.py'
       - 'package.json'
       - '.github/workflows/ai-plugins.yml'
+      - '.github/workflows/electron.yml'
       - 'docs/AI_PLUGINS.md'
   workflow_dispatch:
 
@@ -21,13 +22,50 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    outputs:
+      windows_preflight: ${{ steps.windows_preflight.outputs.needed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      - name: Select Windows packaging regression
+        id: windows_preflight
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if ! changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA"); then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          elif printf '%s\n' "$changed" | grep -Eq '^(\.github/workflows/(electron|ai-plugins)\.yml|tests/test_ai_plugins\.py|scripts/(build-ai-plugins|smoke-ai-mcp)\.py)$'; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
       - name: Test plugin manifests, scripts, archives and checksums
         run: python3 -m unittest discover -s tests -p test_ai_plugins.py
+
+  validate-windows:
+    needs: validate
+    if: github.event_name == 'pull_request' && needs.validate.outputs.windows_preflight == 'true'
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Test release packaging under Git Bash
+        run: |
+          export FROG_GATE_BASH="$(cygpath -aw "$BASH")"
+          python -m unittest discover -s tests -p test_ai_plugins.py
 
   native-linux-probe:
     if: github.event_name == 'workflow_dispatch'
@@ -93,7 +131,9 @@ jobs:
           python-version: '3.12'
       - name: Test plugin packaging with native Windows text encoding
         if: matrix.target == 'windows-x64'
-        run: python -m unittest discover -s tests -p test_ai_plugins.py
+        run: |
+          export FROG_GATE_BASH="$(cygpath -aw "$BASH")"
+          python -m unittest discover -s tests -p test_ai_plugins.py
       - name: Install pinned Bun
         run: |
           npm install -g bun@1.5.0
