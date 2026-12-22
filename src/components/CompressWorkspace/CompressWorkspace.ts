@@ -1,8 +1,7 @@
 import "./CompressWorkspace.css";
 import { showToast } from "../Toast/Toast.tsx";
-import { escapeHTML, formatBytes, shortenFileName } from "../utils/index.ts";
+import { formatBytes, shortenFileName } from "../utils/index.ts";
 import { isOffline, OFFLINE_MESSAGE } from "../../core/userText/userErrors.ts";
-import { isTouchUi } from "../../core/utils/touchUi.ts";
 import {
   ABSOLUTE_MAX_FILES,
   MAX_SINGLE_FILE_SIZE,
@@ -13,10 +12,8 @@ import { ui, allOptionsRef, compressLevel, setCompressLevel, COMPRESS_LEVEL_CHOI
 import { findMatchingFormat } from "../../core/FormatHandler/detectFormat.ts";
 import {
   compressBatch,
-  totalSaved,
   type CompressInput,
   type CompressOutcome,
-  type SkipReason,
 } from "../../core/compression/compressBatch.ts";
 import { runInWorker, warmHandler } from "../../conversion/workerClient.ts";
 import { resolveSameFormatHandler } from "../../core/compression/resolveCompressor.ts";
@@ -37,6 +34,8 @@ import { preloadGhostscript } from "../../tools/ghostscriptPreload.ts";
 import { downloadFile, downloadAsZip, timestampForFilename } from "../../conversion/download.ts";
 import { celebrateOnPopup } from "../../effects/Confetti/Confetti.ts";
 import { createDancingFrog } from "../Frogsworth/DancingFrog.ts";
+import { paintCompressCard } from "./CompressCard.tsx";
+import { resultsNode } from "./CompressResults.tsx";
 import {
   markCompressDirty,
   flushCompressOnHide,
@@ -262,22 +261,7 @@ function warmEnginesFor(added: readonly File[]) {
   } catch { /* the Compress click loads it as before */ }
 }
 
-function removeFile(id: number) {
-  files = files.filter(e => e.id !== id);
-  markCompressDirty("files");
-  render();
-}
-
 // --- Running a batch ---
-
-/** Typed against SkipReason so a new reason can't be added without copy. */
-const REASON_COPY: Record<SkipReason, string> = {
-  "already-minimal": "already compressed",
-  "no-gain": "no gain",
-  "unsupported": "can't compress this",
-  "failed": "failed",
-  "cancelled": "stopped",
-};
 
 export async function runCompression() {
   if (phase === "running" || !files.length) return;
@@ -579,68 +563,6 @@ function backToFiles() {
 // --- Rendering ---
 
 /**
- * The whole idle view, deliberately mirroring the convert card: same
- * `.convert-field` wrappers, the same `.upload-zone` drop target with its
- * file-info row and action buttons, and `.format-selector` for the level.
- * Reusing those classes means this surface inherits the Converter's look and
- * every future tweak to it, instead of drifting into a lookalike.
- */
-function uploadFieldMarkup(): string {
-  const hint = isTouchUi() ? "or tap to browse" : "or click to browse";
-  const total = files.reduce((sum, e) => sum + e.file.size, 0);
-  const hasFiles = files.length > 0;
-  const label = hasFiles
-    ? `${files.length} file${files.length === 1 ? "" : "s"} ready · ${formatBytes(total)}`
-    : "";
-  const displayName = files.length === 1
-    ? shortenFileName(files[0].file.name, 32)
-    : `${files.length} files selected`;
-
-  return `
-    <div class="convert-field">
-      <span class="field-label">${escapeHTML(label)}</span>
-      <div class="upload-zone ${hasFiles ? "has-file" : ""}" role="button" tabindex="0"
-        aria-label="Drop files to compress">
-        <p class="upload-text" ${hasFiles ? 'style="display:none"' : ""}>Drop your files</p>
-        <p class="upload-hint" ${hasFiles ? 'style="display:none"' : ""}>${hint}</p>
-        <div class="upload-file-info ${hasFiles ? "visible" : ""}" aria-live="polite" aria-atomic="true">
-          <span class="upload-file-name truncate">${escapeHTML(displayName)}</span>
-          <div class="upload-file-actions">
-            <button class="upload-action-btn icon-btn floating-card-surface cw-manage" type="button"
-              title="Manage files" aria-label="Manage files">&#9776;</button>
-            <button class="upload-action-btn icon-btn floating-card-surface cw-replace" type="button"
-              title="Replace all files" aria-label="Replace all files">&#8635;</button>
-            <button class="upload-action-btn icon-btn floating-card-surface cw-clear" type="button"
-              title="Clear all files" aria-label="Clear all files">&times;</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function levelFieldMarkup(): string {
-  const active = COMPRESS_LEVELS.find(l => l.value === compressLevel.value);
-
-  // A trigger only. The choices live in a modal rather than an absolutely
-  // positioned dropdown, which is what the Converter does for its format
-  // picker and what this used to get wrong: the open menu overlaid the
-  // Compress button, so a tap aimed at the button landed on the menu instead.
-  // A modal is centred, scroll-locked and dismissable, so it cannot cover the
-  // control that opened it or run off the bottom of a short screen.
-  return `
-    <div class="convert-field cw-level-field">
-      <span class="convert-to-label">Compression level</span>
-      <button class="format-selector has-value cw-level-selector" type="button"
-        aria-haspopup="dialog" aria-expanded="false">
-        <span class="selector-text truncate">${escapeHTML(active?.label ?? "Automatic")}</span>
-        <span class="selector-chevron" aria-hidden="true">&#9662;</span>
-      </button>
-    </div>
-  `;
-}
-
-/**
  * The compression-level chooser, as a modal.
  *
  * Built from nodes rather than an HTML string so the labels and blurbs never
@@ -691,132 +613,6 @@ function openLevelPopup(): void {
   wrap.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
-function resultsMarkup(): string {
-  const saved = totalSaved(results);
-  const originalTotal = results.reduce((sum, r) => sum + r.originalSize, 0);
-  const pct = originalTotal ? Math.round((saved / originalTotal) * 100) : 0;
-  const shrunkCount = results.filter(r => r.shrunk).length;
-
-  // "Already as small as they get" is only true when we actually tried. If
-  // every file was a format we cannot compress, saying that is a lie about
-  // the files - the honest answer is that we could not help.
-  const noneSupported = results.length > 0 && results.every(r => r.reason === "unsupported");
-  // Stopping early leaves files untouched by request, not by failure. Saying
-  // "nothing left to shave off" about files we never opened is just untrue.
-  const stoppedCount = results.filter(r => r.reason === "cancelled").length;
-
-  // A real saving that rounds to 0% ("saved 60 KB of 400 MB") reads as a bug.
-  const pctText = pct > 0 ? `${pct}% smaller` : "under 1% smaller";
-
-  // Singular and plural are different sentences here, and a batch of one is
-  // the common case. "These were already as small as they usefully get" over a
-  // single row reads as though the app cannot count.
-  const many = results.length !== 1;
-
-  const headline = saved > 0
-    ? `Saved ${formatBytes(saved)} <span class="cw-pct">(${pctText})</span>`
-    : stoppedCount > 0
-      // Not "Stopped" again. The modal's own title already says that, and this
-      // line sits directly beneath it - the two together read as a stutter,
-      // with the sentence under them opening on the word a third time. The
-      // title carries the *what*; this line owes the reader the outcome.
-      ? `Nothing got smaller`
-      : noneSupported
-        ? `Nothing to compress here`
-        // Says what happened, in a sentence rather than a verdict. The old
-        // "No smaller at this level" read as a fragment of a spec sheet, and
-        // still had to avoid claiming the file cannot be compressed at all -
-        // the note underneath goes on to suggest another level.
-        : many ? `These didn't get any smaller` : `This one didn't get any smaller`;
-  const sub = saved > 0
-    ? stoppedCount > 0
-      ? `${shrunkCount} file${shrunkCount === 1 ? "" : "s"} got smaller before you stopped. The rest are untouched.`
-      : `${shrunkCount} of ${results.length} file${results.length === 1 ? "" : "s"} got smaller.`
-    : stoppedCount > 0
-      // The title said "Stopped" and the headline said what that cost. All
-      // this line still owes is the reassurance.
-      ? many ? `Your files are untouched.` : `Your file is untouched.`
-      : noneSupported
-        ? many
-          ? `These formats can't be compressed. Images, audio, video and PDFs can.`
-          : `That format can't be compressed. Images, audio, video and PDFs can.`
-        : many
-          // Names the count, because the list below is capped and the rows
-          // can no longer be counted by eye.
-          ? `All ${results.length} are untouched, and still yours to keep.`
-          : `Your original is untouched, and still yours to keep.`;
-
-  // A results list is a summary, not a manifest.
-  //
-  // 300 files is a legal batch, and every one of them used to become a row -
-  // a scroll container holding thousands of pixels of near-identical lines,
-  // with the headline and the buttons pushed to either end of it. The rows
-  // that carry information are the ones that *did* something, so those come
-  // first and the rest are counted rather than listed.
-  //
-  // The cap is per-run, not persisted: pressing "Try another level" rebuilds
-  // this from the new results.
-  const ROW_CAP = 8;
-  const ordered = [...results].sort((a, b) => Number(b.shrunk) - Number(a.shrunk));
-  const shown = ordered.slice(0, ROW_CAP);
-  const hidden = ordered.length - shown.length;
-
-  const rows = shown.map(r => {
-    const detail = r.shrunk
-      ? `<span class="cw-res-from">${formatBytes(r.originalSize)}</span>
-         <span class="cw-res-arrow" aria-hidden="true">→</span>
-         <span class="cw-res-to">${formatBytes(r.bytes.byteLength)}</span>
-         <span class="cw-res-pct">−${Math.round((1 - r.bytes.byteLength / r.originalSize) * 100)}%</span>`
-      : `<span class="cw-res-from">${formatBytes(r.originalSize)}</span>
-         <span class="cw-res-note">${escapeHTML(REASON_COPY[r.reason ?? "no-gain"] ?? "unchanged")}</span>`;
-    return `
-      <li class="cw-res-row ${r.shrunk ? "shrunk" : "kept"}">
-        <span class="cw-row-name" title="${escapeHTML(r.name)}">${escapeHTML(shortenFileName(r.name, 36))}</span>
-        <span class="cw-res-detail">${detail}</span>
-      </li>
-    `;
-  }).join("") + (hidden > 0
-    // Not a row: it names no file and must not read as one. It closes the
-    // list rather than hiding a scrollbar's worth of content behind a
-    // gesture nobody is told about.
-    ? `<li class="cw-res-more">and ${hidden} more file${hidden === 1 ? "" : "s"}</li>`
-    : "");
-
-  // A PDF that came back no smaller has two quite different explanations and
-  // we cannot tell them apart from here, so the note names both rather than
-  // asserting the one that happens to be wrong. Measured: a 71-page,
-  // image-heavy research brief *grew* 42% at "Smallest file" because its
-  // JPEG2000 images get decoded and re-encoded, then shrank 18% at
-  // "High quality" - the opposite of what the old copy would have told that
-  // user, which was that their document must be mostly text.
-  const stubbornPdf = results.some(r =>
-    !r.shrunk && r.reason === "no-gain" && /\.pdf$/i.test(r.name));
-  const pdfNote = stubbornPdf
-    ? `<p class="cw-results-note">That PDF didn't get smaller. Either it's mostly text, which is fonts and vector shapes rather than images, or its images are already stored in a format this level would have had to make bigger. Trying a different level is worth a go: on some documents <b>High quality</b> saves more than <b>Smallest file</b>.</p>`
-    : "";
-
-  // A degraded route ran because the real engine was unreachable. This is a
-  // saving the user did not ask for the cost of, so it is stated plainly
-  // rather than folded into the cheerful savings headline. De-duplicated: one
-  // warning per distinct cause, not one per file.
-  const warnings = [...new Set(results.map(r => r.warning).filter(Boolean) as string[])];
-  const warningNotes = warnings
-    .map(w => `<p class="cw-results-warning">${escapeHTML(w)}</p>`)
-    .join("");
-
-  return `
-    <div class="cw-results-card">
-      <div class="cw-results-head" role="status" aria-live="polite" aria-atomic="true">
-        <p class="cw-results-headline">${headline}</p>
-        <p class="cw-results-sub">${escapeHTML(sub)}</p>
-        ${warningNotes}
-        ${pdfNote}
-      </div>
-      <ul class="cw-results-list">${rows}</ul>
-    </div>
-  `;
-}
-
 /**
  * Show the finished batch, in the modal the Converter and the PDF Editor both
  * use for exactly this moment.
@@ -834,8 +630,7 @@ function showResultsModal() {
     ? "Stopped"
     : results.length > 1 ? "Files compressed! \u{1F389}" : "File compressed! \u{1F389}";
 
-  const body = document.createElement("div");
-  body.innerHTML = resultsMarkup();
+  const body = resultsNode(results);
 
   const actions = document.createElement("div");
   actions.className = "popup-actions-footer";
@@ -862,22 +657,27 @@ function showResultsModal() {
 // sending them anywhere" - which reads as padding rather than reassurance.
 // One line, in the same place the Converter and PDF Editor put theirs.
 
-function actionMarkup(): string {
-  return `
-    <button class="cw-compress btn-primary" type="button">
-      Compress ${files.length} file${files.length === 1 ? "" : "s"}
-    </button>
-  `;
-}
-
 function render() {
   if (!rootEl) return;
   // Neither "running" nor "done" has a view of its own: both are modals over
   // the card, so the batch is exactly where it was when either closes.
-  rootEl.innerHTML = files.length
-    ? `${uploadFieldMarkup()}${levelFieldMarkup()}${actionMarkup()}`
-    : uploadFieldMarkup();
-  wireRendered();
+  paintCompressCard(rootEl, {
+    files: files.map(e => e.file),
+    levelLabel: COMPRESS_LEVELS.find(l => l.value === compressLevel.value)?.label ?? "Automatic",
+    onPick: () => openPicker(),
+    onDrop: handleFiles,
+    onManage: () => openFilesModal(filesModalSource),
+    // Replaces, like the Converter's identical-looking button. Adding has its
+    // own labelled home in the Files modal's "Drop more files" zone.
+    onReplace: () => openPicker("", true),
+    onClear: () => {
+      files = [];
+      markCompressDirty("files");
+      render();
+    },
+    onChooseLevel: openLevelPopup,
+    onCompress: () => { void runCompression(); },
+  });
 }
 
 /** Everything this surface takes, and the picker filter for each. Empty accept
@@ -901,77 +701,6 @@ function openPicker(accept = "", replace = false) {
   fileInput.multiple = true;
   fileInput.accept = accept || ALL_ACCEPT;
   fileInput.click();
-}
-
-function wireRendered() {
-  if (!rootEl) return;
-
-  const zone = rootEl.querySelector<HTMLElement>(".upload-zone");
-  if (zone) {
-    zone.addEventListener("click", (e) => {
-      // The action buttons sit inside the zone; don't let them open the picker.
-      if ((e.target as HTMLElement).closest(".upload-file-actions")) return;
-      openPicker();
-    });
-    zone.addEventListener("keydown", (e) => {
-      if (e.key !== " " && e.key !== "Enter") return;
-      e.preventDefault();
-      openPicker();
-    });
-    zone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      zone.classList.add("drag-over");
-    });
-    zone.addEventListener("dragleave", () => zone.classList.remove("drag-over"));
-    zone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      zone.classList.remove("drag-over");
-      handleFiles(Array.from(e.dataTransfer?.files ?? []));
-    });
-  }
-
-  rootEl.querySelector<HTMLElement>(".cw-manage")?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    openFilesModal(filesModalSource);
-  });
-  rootEl.querySelector<HTMLElement>(".cw-replace")?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    // Replaces, like the Converter's identical-looking button. This used to
-    // append, so the same glyph on the two surfaces did opposite things:
-    // three files in, pick one, and the Converter left you with one while
-    // Compress left you with four. Adding has its own large, labelled home in
-    // the Files modal's "Drop more files" zone, so the icon does not need to
-    // duplicate it.
-    openPicker("", true);
-  });
-  rootEl.querySelector<HTMLElement>(".cw-clear")?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    files = [];
-    markCompressDirty("files");
-    render();
-  });
-
-  for (const btn of rootEl.querySelectorAll<HTMLElement>("[data-remove]")) {
-    btn.addEventListener("click", () => removeFile(Number(btn.dataset.remove)));
-  }
-
-  // Level selector: opens the modal. Escape, backdrop dismissal, focus restore
-  // and scroll lock all come from ModalManager via showPopup, which is why
-  // there is no document-level keydown listener or click-away handler here any
-  // more - three bespoke behaviours replaced by the one the rest of the app
-  // already uses.
-  rootEl.querySelector<HTMLElement>(".cw-level-selector")
-    ?.addEventListener("click", () => openLevelPopup());
-
-  rootEl.querySelector<HTMLElement>(".cw-compress")?.addEventListener("click", () => { void runCompression(); });
-  // Nothing to wire for the finished batch: results moved into the shared
-  // modal (showResultsModal), which builds its own Download and Done through
-  // createPopupButton and brings its own celebration. The card no longer
-  // renders .cw-download, .cw-back or .cw-results-frog, so the handlers that
-  // used to sit here bound to nothing.
-  //
-  // Stop lives on the progress modal too (ensureCancelButton), which also
-  // binds Escape to it.
 }
 
 // --- Lifecycle (mirrors PdfWorkspace) ---
