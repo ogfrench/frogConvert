@@ -55,4 +55,24 @@ describe("Popup DOM components", () => {
         btn.click();
         expect(ui.popupBox.classList.contains("open")).toBe(false);
     });
+
+    it("keeps Tab and Shift+Tab inside an open popup", () => {
+        const outside = document.createElement("button");
+        document.body.prepend(outside);
+        const first = createPopupButton("One", "a", () => {});
+        const last = createPopupButton("Two", "b", () => {});
+        showPopup([first, last]);
+        const tab = (shiftKey = false) => {
+            const e = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
+            document.activeElement!.dispatchEvent(e);
+            return e.defaultPrevented;
+        };
+
+        last.focus();
+        expect(tab()).toBe(true);
+        expect(document.activeElement).toBe(first);
+        expect(tab(true)).toBe(true);
+        expect(document.activeElement).toBe(last);
+        hidePopup();
+    });
 });

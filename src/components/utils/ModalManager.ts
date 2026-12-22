@@ -1,5 +1,7 @@
 import { updateScrollLock } from "../store/store.ts";
 
+const FOCUSABLE = 'button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+
 export class ModalManager {
     private static activeModals: {
         modal: HTMLElement;
@@ -47,7 +49,7 @@ export class ModalManager {
         updateScrollLock();
 
         // Accessibility: Focus first focusable element or modal itself
-        const focusable = modal.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])') as HTMLElement;
+        const focusable = modal.querySelector<HTMLElement>(FOCUSABLE);
         if (focusable) focusable.focus();
         else modal.focus();
     }
@@ -147,6 +149,21 @@ export class ModalManager {
         this.open(modal, bg, onClose, persistent, onEscape);
     }
 
+    /** Keep Tab inside the top dialog; the page behind it is not reachable until it closes. */
+    static trapTab(e: KeyboardEvent) {
+        const top = this.activeModals[this.activeModals.length - 1];
+        if (!top || !top.modal.classList.contains("open")) return;
+        const stops = [...top.modal.querySelectorAll<HTMLElement>(FOCUSABLE)]
+            // checkVisibility is missing in older engines and jsdom; then count every stop.
+            .filter(el => !(el as HTMLButtonElement).disabled && (el.checkVisibility?.({ visibilityProperty: true }) ?? true));
+        const at = stops.indexOf(document.activeElement as HTMLElement);
+        const leaving = at === -1 || (e.shiftKey ? at === 0 : at === stops.length - 1);
+        if (!leaving) return;
+        e.preventDefault();
+        if (stops.length) stops[e.shiftKey ? stops.length - 1 : 0].focus();
+        else top.modal.focus();
+    }
+
     static isOpen(modal: HTMLElement) {
         return modal.classList.contains("open");
     }
@@ -157,5 +174,6 @@ if (typeof document !== "undefined") {
         if (e.key === "Escape") {
             ModalManager.closeTop();
         }
+        if (e.key === "Tab") ModalManager.trapTab(e);
     });
 }

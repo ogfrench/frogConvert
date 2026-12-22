@@ -1,8 +1,12 @@
 import "./Popup.css";
+import { createElement, isValidElement, type ReactElement } from "react";
 import { ui, allOptionsRef, isFileSupported } from "../store/store.ts";
-import { formatBytes, shortenFileName } from "../utils/index.ts";
+import { formatBytes } from "../utils/index.ts";
 
 import { ModalManager } from "../utils/ModalManager.ts";
+import { paint } from "../lib/paint.ts";
+import { guardRepeat } from "./guardRepeat.ts";
+import { AlertView, ChoiceView, TypeFilterView, UploadSummaryView, UnsupportedView, type TypeChoice } from "./PopupViews.tsx";
 
 // --- Popup ---
 
@@ -29,25 +33,31 @@ function popupContent(): HTMLDivElement {
   return scroll;
 }
 
+/** React content gets a scroll element of its own, so nothing else writes into its root. */
+function paintContent(content: ReactElement): void {
+  const scroll = document.createElement("div");
+  scroll.className = "popup-scroll";
+  ui.popupBox.replaceChildren(scroll);
+  paint(scroll, content);
+}
+
+function fillContent(content: string | Node | Node[] | ReactElement): void {
+  if (isValidElement(content)) return paintContent(content);
+  const scroll = popupContent();
+  if (typeof content === "string") {
+    scroll.innerHTML = content;
+    return;
+  }
+  scroll.innerHTML = "";
+  for (const node of Array.isArray(content) ? content : [content as Node]) scroll.appendChild(node);
+}
+
 /**
  * SECURITY: When content is a string it is injected via innerHTML.
  * Only pass hardcoded HTML strings, never pass user-supplied content.
- * Prefer the Node | Node[] overload to avoid innerHTML entirely.
  */
-export function showPopup(content: string | Node | Node[], persistent = false, onEscape?: () => void) {
-  morphPopup(() => {
-    const scroll = popupContent();
-    if (typeof content === "string") {
-      scroll.innerHTML = content;
-    } else {
-      scroll.innerHTML = "";
-      if (Array.isArray(content)) {
-        content.forEach(node => scroll.appendChild(node));
-      } else {
-        scroll.appendChild(content);
-      }
-    }
-  });
+export function showPopup(content: string | Node | Node[] | ReactElement, persistent = false, onEscape?: () => void) {
+  morphPopup(() => fillContent(content));
   ModalManager.open(ui.popupBox, ui.popupBackground, hidePopup, persistent, onEscape);
 }
 
@@ -55,12 +65,8 @@ export function hidePopup() {
   ModalManager.close(ui.popupBox, ui.popupBackground);
 }
 
-export function replacePopup(content: Node[], persistent = false, onEscape?: () => void) {
-  morphPopup(() => {
-    const scroll = popupContent();
-    scroll.innerHTML = "";
-    content.forEach(node => scroll.appendChild(node));
-  });
+export function replacePopup(content: Node[] | ReactElement, persistent = false, onEscape?: () => void) {
+  morphPopup(() => fillContent(content));
   ModalManager.replaceTop(ui.popupBox, ui.popupBackground, hidePopup, persistent, onEscape);
 }
 
@@ -116,25 +122,10 @@ export function createPopupButton(
   const btn = document.createElement("button");
   btn.className = className;
   btn.textContent = text;
-  // A double-click ran the action twice: two copies of a download, a batch
-  // zipped twice at once. Ignored while the action runs and for a moment
-  // after; a deliberate second press a second later still works.
-  let running = false;
-  let doneAt = -Infinity;
-  btn.addEventListener("click", async () => {
-    if (running || performance.now() - doneAt < REPEAT_CLICK_MS) return;
-    running = true;
-    try {
-      await onClick();
-    } finally {
-      running = false;
-      doneAt = performance.now();
-    }
-  });
+  const run = guardRepeat(onClick);
+  btn.addEventListener("click", () => { void run(); });
   return btn;
 }
-
-const REPEAT_CLICK_MS = 700;
 
 /**
  * Show a simple alert popup with a title, message, and dismiss button.
@@ -146,17 +137,7 @@ export function showAlertPopup(
   messageHTML: string,
   buttonText: string = "Got it",
 ): void {
-  const h2 = document.createElement("h2");
-  h2.textContent = title;
-
-  const p = document.createElement("p");
-  p.innerHTML = messageHTML;
-
-  const actions = document.createElement("div");
-  actions.className = "popup-actions-footer";
-  actions.appendChild(createPopupButton(buttonText, "btn-primary", () => hidePopup()));
-
-  replacePopup([h2, p, actions]);
+  replacePopup(createElement(AlertView, { title, messageHtml: messageHTML, buttonText, onDone: hidePopup }));
 }
 
 /**
@@ -169,21 +150,14 @@ export function showConfirmPopup(
   primary: { label: string; onClick?: () => void | Promise<void> },
   secondary: { label: string; onClick?: () => void | Promise<void> },
 ): void {
-  const h2 = document.createElement("h2");
-  h2.textContent = title;
-  const p = document.createElement("p");
-  p.textContent = body;
-  const actions = document.createElement("div");
-  actions.className = "popup-actions-footer";
-  actions.appendChild(createPopupButton(primary.label, "btn-primary", async () => {
+  const closeThen = (run?: () => void | Promise<void>) => async () => {
     hidePopup();
-    if (primary.onClick) await primary.onClick();
-  }));
-  actions.appendChild(createPopupButton(secondary.label, "btn-secondary", async () => {
-    hidePopup();
-    if (secondary.onClick) await secondary.onClick();
-  }));
-  replacePopup([h2, p, actions]);
+    await run?.();
+  };
+  replacePopup(createElement(ChoiceView, { title, body, actions: [
+    { label: primary.label, primary: true, onClick: closeThen(primary.onClick) },
+    { label: secondary.label, onClick: closeThen(secondary.onClick) },
+  ] }));
 }
 
 export function showSizeWarningPopup(
@@ -197,21 +171,10 @@ export function showSizeWarningPopup(
     ? `These files are ${sizeStr} total. Browsers can struggle with large files and may slow down or crash.`
     : `This file is ${sizeStr}. Browsers can struggle with large files and may slow down or crash.`;
 
-  const h2 = document.createElement("h2");
-  h2.textContent = title;
-  const p = document.createElement("p");
-  p.textContent = body;
-
-  const actions = document.createElement("div");
-  actions.className = "popup-actions-footer";
-
-  actions.appendChild(createPopupButton("Go back", "btn-secondary", () => hidePopup()));
-  actions.appendChild(createPopupButton("Convert anyway", "btn-primary", () => {
-    hidePopup();
-    onProceed();
-  }));
-
-  showPopup([h2, p, actions]);
+  showPopup(createElement(ChoiceView, { title, body, actions: [
+    { label: "Go back", onClick: hidePopup },
+    { label: "Convert anyway", primary: true, onClick: () => { hidePopup(); onProceed(); } },
+  ] }));
 }
 
 export function showFileTypeMismatchPopup(files: File[], onProceed: (filtered: File[]) => void) {
@@ -223,62 +186,25 @@ export function showFileTypeMismatchPopup(files: File[], onProceed: (filtered: F
   }
 
   const opts = allOptionsRef.value;
-  type Entry = { type: string; files: File[]; ext: string; supported: boolean; hint?: { app: string; modern: string } };
-  const entries: Entry[] = [...typeGroups.entries()].map(([type, groupFiles]) => {
-    const ext = groupFiles[0].name.split(".").pop()?.toUpperCase() || "Unknown";
-    const supported = opts.length === 0 || isFileSupported(groupFiles[0], opts);
+  const choices: TypeChoice[] = [...typeGroups.entries()].map(([type, group]) => {
+    const ext = group[0].name.split(".").pop()?.toUpperCase() || "Unknown";
     const hint = LEGACY_OFFICE_HINT[ext.toLowerCase()];
-    return { type, files: groupFiles, ext, supported, hint };
+    return {
+      type, ext, count: group.length,
+      supported: opts.length === 0 || isFileSupported(group[0], opts),
+      tag: hint ? `Save as .${hint.modern}` : "Not supported",
+    };
   });
-  entries.sort((a, b) => Number(b.supported) - Number(a.supported));
+  choices.sort((a, b) => Number(b.supported) - Number(a.supported));
 
-  const h2 = document.createElement("h2");
-  h2.textContent = "Multiple file types detected";
-  const p = document.createElement("p");
-  p.textContent = "Select which files to keep:";
-
-  const actions = document.createElement("div");
-  actions.className = "popup-actions popup-actions-stacked type-filter-scroll";
-
-  for (const entry of entries) {
-    const count = entry.files.length;
-    const btn = document.createElement("button");
-    btn.className = "type-filter-row";
-
-    const spanText = document.createElement("span");
-    spanText.textContent = entry.supported
-      ? `Keep only ${entry.ext} (${count} file${count > 1 ? "s" : ""})`
-      : `${entry.ext} not available (${count} file${count > 1 ? "s" : ""})`;
-    btn.appendChild(spanText);
-
-    if (entry.supported) {
-      const spanArrow = document.createElement("span");
-      spanArrow.className = "type-filter-arrow";
-      spanArrow.textContent = "›";
-      btn.appendChild(spanArrow);
-
-      btn.addEventListener("click", () => {
-        const filtered = files.filter(f => (f.type || "unknown") === entry.type);
-        hidePopup();
-        onProceed(filtered);
-      });
-    } else {
-      btn.classList.add("type-filter-row--unsupported");
-      btn.disabled = true;
-      const tag = document.createElement("span");
-      tag.className = "type-filter-tag";
-      tag.textContent = entry.hint ? `Save as .${entry.hint.modern}` : "Not supported";
-      btn.appendChild(tag);
-    }
-
-    actions.appendChild(btn);
-  }
-
-  const footer = document.createElement("div");
-  footer.className = "popup-actions-footer";
-  footer.appendChild(createPopupButton("Go back", "btn-secondary", () => hidePopup()));
-
-  showPopup([h2, p, actions, footer]);
+  showPopup(createElement(TypeFilterView, {
+    choices,
+    onKeep: (type) => {
+      hidePopup();
+      onProceed(files.filter(f => (f.type || "unknown") === type));
+    },
+    onBack: hidePopup,
+  }));
 }
 
 // --- Upload summary (read-only list of which files were added / skipped) ---
@@ -312,59 +238,24 @@ export function showUploadSummaryPopup(results: UploadResult[], limits?: UploadL
   }
   const skipped = results.length - added;
 
-  const h2 = document.createElement("h2");
-  h2.textContent = added === 0
+  const title = added === 0
     ? "Couldn't add all files"
     : skipped === 0
       ? `Added ${added} file${added !== 1 ? "s" : ""}`
       : `Added ${added} of ${results.length} files`;
 
-  const nodes: Node[] = [h2];
-
   const parts: string[] = [];
   if (reasons.has("file-limit") && limits?.files != null) parts.push(`${limits.files} files`);
   if (reasons.has("page-limit") && limits?.pages != null) parts.push(`${limits.pages} pages`);
   if (reasons.has("too-large")  && limits?.sizeBytes != null) parts.push(formatBytes(limits.sizeBytes));
-  if (parts.length) {
-    const sub = document.createElement("p");
-    sub.className = "upload-summary-sub";
-    sub.textContent = parts.length === 1
-      ? `Limit: ${parts[0]} total.`
-      : `Limits: ${parts.join(" · ")} total.`;
-    nodes.push(sub);
-  }
+  const limit = !parts.length ? null
+    : parts.length === 1 ? `Limit: ${parts[0]} total.` : `Limits: ${parts.join(" · ")} total.`;
 
-  const list = document.createElement("ul");
-  list.className = "upload-summary-list";
-
-  const frag = document.createDocumentFragment();
-  for (const r of results) {
-    const li = document.createElement("li");
-    li.className = `upload-summary-row upload-summary-row--${r.status}`;
-
-    const name = document.createElement("span");
-    name.className = "upload-summary-name truncate";
-    name.textContent = shortenFileName(r.name, 36);
-    name.title = r.name;
-    li.appendChild(name);
-
-    const tag = document.createElement("span");
-    tag.className = "upload-summary-tag";
-    tag.textContent = r.status === "added" ? "Added" : SKIP_LABEL[r.reason];
-    li.appendChild(tag);
-
-    frag.appendChild(li);
-  }
-  list.appendChild(frag);
-
-  nodes.push(list);
-
-  const actions = document.createElement("div");
-  actions.className = "popup-actions-footer";
-  actions.appendChild(createPopupButton("Got it", "btn-primary", () => hidePopup()));
-  nodes.push(actions);
-
-  showPopup(nodes);
+  showPopup(createElement(UploadSummaryView, {
+    title, limit,
+    rows: results.map(r => ({ name: r.name, status: r.status, tag: r.status === "added" ? "Added" : SKIP_LABEL[r.reason] })),
+    onDone: hidePopup,
+  }));
 }
 
 export const LEGACY_OFFICE_HINT: Record<string, { app: string; modern: string }> = {
@@ -378,32 +269,8 @@ export const LEGACY_OFFICE_HINT: Record<string, { app: string; modern: string }>
 };
 
 export function showUnsupportedFilePopup(files: File[]) {
-  const h2 = document.createElement("h2");
-  h2.textContent = files.length > 1 ? "Unsupported files" : "Unsupported file";
-
-  const p = document.createElement("p");
-  if (files.length > 1) {
-    p.innerHTML = `These formats aren't supported yet.<br><br>Stay tuned, they might be on the way!`;
-  } else {
-    const ext = files[0].name.split(".").pop()?.toUpperCase() || "this";
-    const extLower = ext.toLowerCase();
-    const bold = document.createElement("b");
-    bold.textContent = `.${ext}`;
-    p.appendChild(bold);
-    p.appendChild(document.createTextNode(" isn't supported yet."));
-    p.appendChild(document.createElement("br"));
-    p.appendChild(document.createElement("br"));
-    const hint = LEGACY_OFFICE_HINT[extLower];
-    if (hint) {
-      p.appendChild(document.createTextNode(`Open it in ${hint.app} and save as .${hint.modern} to convert it here.`));
-    } else {
-      p.appendChild(document.createTextNode("Stay tuned, this format might be on the way!"));
-    }
-  }
-
-  const actions = document.createElement("div");
-  actions.className = "popup-actions-footer";
-  actions.appendChild(createPopupButton("Got it", "btn-primary", () => hidePopup()));
-
-  showPopup([h2, p, actions]);
+  const ext = files[0].name.split(".").pop()?.toUpperCase() || "this";
+  showPopup(createElement(UnsupportedView, {
+    many: files.length > 1, ext, hint: LEGACY_OFFICE_HINT[ext.toLowerCase()], onDone: hidePopup,
+  }));
 }

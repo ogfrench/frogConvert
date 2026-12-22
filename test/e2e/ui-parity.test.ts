@@ -320,10 +320,7 @@ describe.skipIf(!requested || !distBuilt())("UI parity (opt-in: FROG_E2E_PARITY=
         await page.close();
     }, 120_000);
 
-    // Known defect in the imperative UI: ModalManager documents a focus trap
-    // but has none, so Tab leaves the dialog for the page behind it. Goes red
-    // once fixed; make it a plain `it` then.
-    it.fails("dialogs: Tab stays inside the open format picker", async () => {
+    it("dialogs: Tab stays inside the open format picker", async () => {
         const { page } = await newTrackedPage(browser);
         try {
             await page.goto(`${server.base}/convert`, { waitUntil: "networkidle2" });
