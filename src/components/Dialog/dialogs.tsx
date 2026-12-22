@@ -10,6 +10,7 @@ import { createStore } from "../lib/createStore.ts";
 import { useStore } from "../lib/useStore.ts";
 import { setScrollLock } from "../lib/scrollLock.ts";
 import { Dialog, DialogContent, DialogOverlay, DialogPortal } from "../ui/dialog.tsx";
+import { ErrorBoundary } from "../lib/ErrorBoundary.tsx";
 
 export interface DialogOptions {
     view: ReactNode;
@@ -61,7 +62,7 @@ function DialogView({ dialog: d, open }: { dialog: OpenDialog; open: boolean }) 
                     onCloseAutoFocus={e => e.preventDefault()}
                     onEscapeKeyDown={e => { e.preventDefault(); dismissTopDialog("escape"); }}
                     onInteractOutside={e => e.preventDefault()}>
-                    {d.view}
+                    <ErrorBoundary>{d.view}</ErrorBoundary>
                 </DialogContent>
             </DialogPortal>
         </Dialog>

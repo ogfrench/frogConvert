@@ -20,6 +20,16 @@ describe("Popup DOM components", () => {
         expect(isOpen("popup-bg")).toBe(true);
     });
 
+    it("content that throws shows a reload notice and later popups still work", () => {
+        const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+        showPopup(createElement(() => { throw new Error("boom"); }));
+        expect(popup().textContent).toContain("Reload");
+        hidePopup();
+        showPopup(createElement("p", null, "Still here"));
+        expect(popup().textContent).toBe("Still here");
+        quiet.mockRestore();
+    });
+
     it("hidePopup hides the modal", () => {
         showPopup(createElement("p", null, "Test"));
         hidePopup();

@@ -19,7 +19,9 @@ initStaleShellRecovery();
 
 const NAV_DOCS = import.meta.env.VITE_NAV_DOCS as unknown as NavDoc[];
 
-flushSync(() => hydrateRoot(document.getElementById('docs-app')!, createElement(DocsApp, { onSelect: loadDoc })));
+flushSync(() => hydrateRoot(document.getElementById('docs-app')!, createElement(DocsApp, { onSelect: loadDoc }), {
+  onRecoverableError: e => console.warn('[docs] recovered while hydrating:', e),
+}));
 docsBuild.set({ docs: NAV_DOCS, info: buildInfo() });
 initTheme();
 followTheme(() => { void rerenderMermaid(); });

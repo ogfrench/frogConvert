@@ -29,14 +29,21 @@ export function openPicker(accept = "", replace = false) {
   input.click();
 }
 
-let receive: (files: File[], replace: boolean) => void = () => { };
+let receive: ((files: File[], replace: boolean) => void) | null = null;
+// The pills work before the workspace code has loaded; its pick waits for it.
+let early: [File[], boolean] | null = null;
 
-export const onCompressPick = (handler: typeof receive) => { receive = handler; };
+export const onCompressPick = (handler: NonNullable<typeof receive>) => {
+  receive = handler;
+  if (early) handler(...early);
+  early = null;
+};
 
 export function takePicked(input: HTMLInputElement) {
   const files = Array.from(input.files ?? []);
   const replace = replaceOnPick;
   replaceOnPick = false;
   input.value = "";
-  receive(files, replace);
+  if (receive) receive(files, replace);
+  else early = [files, replace];
 }
