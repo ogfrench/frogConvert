@@ -11,6 +11,7 @@ automatically, so do not paste one here.
 
 ## What's new in 3.5.14
 
+- **Security:** Bun 1.5.0 aligns CI, builds and native plugin compilation with the upstream security fixes. Update the installed native frogConvert plugins when this release is available.
 - **Smaller Organize output:** reordering, rotating or deleting pages no longer stores shared fonts and images once per page. A 30-page test file went from 2.08 MB to 77 KB.
 - **REST API:** `/compress` no longer fails on filenames outside Latin-1, and `/convert` no longer fails when extra output files have such names. A JSON body that is not an object now gets a 400.
 - Organizing a page that does not exist now names the page and the file.
