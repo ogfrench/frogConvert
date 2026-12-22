@@ -153,7 +153,7 @@ describe('Organize selection is by pageId, shown by position', () => {
     const root = __testing.setupForTest('organize', [sf(1, 70)]);
     const input = document.getElementById('ws-range-input-sidebar') as HTMLInputElement;
     input.value = '1-3';
-    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     const highlighted = [...root.querySelectorAll<HTMLElement>('.ws-page-card.ws-page-selected')]
       .map(c => Number(c.dataset.pageIdx));
     expect(highlighted).toEqual([0, 1, 2]);
@@ -757,7 +757,7 @@ describe('watermark Reset style', () => {
     __testing.setupForTest('watermark', [sf(1, 2)]);
     const opacity = document.querySelector<HTMLInputElement>('[data-wm="opacity"] .ws-wm-slider')!;
     opacity.value = '20';
-    opacity.dispatchEvent(new Event('input'));
+    opacity.dispatchEvent(new Event('input', { bubbles: true }));
 
     expect(resetRows().some(r => !r.hidden)).toBe(true);
   });

@@ -1,4 +1,10 @@
 import './PdfWorkspace.css';
+import { createElement } from 'react';
+import { paint } from '../lib/paint.ts';
+import {
+  MergePanel, OrganizePanel, WatermarkPanel, wmStyleIsDefault, extractBtnText,
+  type FileActions, type MergeActions, type OrganizeActions, type WatermarkActions,
+} from './PdfPanels.tsx';
 import Sortable from 'sortablejs';
 import { PDFDocument, StandardFonts, degrees } from 'pdf-lib';
 import { loadEditablePdf } from '../../tools/pdfSource.ts';
@@ -124,9 +130,6 @@ function setKeyboardMode(on: boolean): void {
   document.body.classList.toggle('ws-keyboard-mode', on);
 }
 
-function extractBtnText(cnt: number): string {
-  return cnt === 0 ? 'Select pages to extract' : `Extract ${cnt} page${cnt !== 1 ? 's' : ''}`;
-}
 
 // Dragging an unselected item resets the selection to just that item. Shared
 // invariant across the Organize and Merge Sortable `onStart` handlers, then
@@ -282,11 +285,8 @@ async function tryRestoreSession(): Promise<void> {
 }
 
 
-let saveBtn: HTMLElement | null = null;
-let extractBtn: HTMLElement | null = null;
 let mobileActionBtn: HTMLElement | null = null;
 let mobileExtractBtn: HTMLElement | null = null;
-let rangeInput: HTMLInputElement | null = null;
 let gridEl: HTMLElement | null = null;
 let mergeGridContainer: HTMLElement | null = null;
 let mergeSidebarCard: HTMLElement | null = null;
@@ -687,100 +687,19 @@ interface SidebarFileRowOpts {
   onRemove?: () => void;
 }
 
-function makeSidebarFileRow(sf: SourceFile, opts: SidebarFileRowOpts = {}): HTMLElement {
-  const row = el('div', { className: 'ws-sidebar-file' });
-  const prefix = opts.letter ? `${opts.letter}: ` : '';
-  row.appendChild(el('span', { className: 'ws-sidebar-filename', textContent: prefix + sf.name, title: sf.name }));
-  if (opts.meta !== undefined) {
-    row.appendChild(el('span', { className: 'ws-sidebar-meta', textContent: opts.meta }));
-  }
-  if (opts.onRemove) {
-    const delBtn = el('button', { className: 'icon-btn ws-hover-reveal ws-file-list-remove', innerHTML: Icons.x(), ariaLabel: `Remove ${sf.name}` });
-    delBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const panel = row.closest<HTMLElement>('.ws-tray-scroll, .ws-sidebar-card, .ws-wm-panel-card');
-      const idx = panel
-        ? [...panel.querySelectorAll('.ws-file-list-remove')].indexOf(delBtn)
-        : -1;
-      const hadFocus = document.activeElement === delBtn;
-      opts.onRemove!();
-      // Nothing on screen says a file went: the row is gone and the count
-      // beside it is rebuilt rather than edited, so there is no text change
-      // for a screen reader to notice. Announced here rather than at each of
-      // the four call sites, because they all remove a file the same way and
-      // only differ in what they repaint afterwards.
-      announce(session.files.length
-        ? `Removed ${sf.name}. ${session.files.length} ${session.files.length === 1 ? 'file' : 'files'} remaining.`
-        : `Removed ${sf.name}. No files left.`);
-      // This button is gone with its row, so focus has to be placed somewhere
-      // deliberate or it falls to <body> and the user is dumped at the top of
-      // the document.
-      if (!hadFocus) return;
-      if (panel?.isConnected) {
-        // Merge repaints its list in place, so the panel outlives the row:
-        // step to the neighbouring ×, or to the button row if that was the
-        // last file.
-        const remaining = panel.querySelectorAll<HTMLElement>('.ws-file-list-remove');
-        if (remaining.length) remaining[Math.min(idx, remaining.length - 1)].focus();
-        else panel.querySelector<HTMLElement>('.ws-sidebar-btn-row button')?.focus();
-        return;
-      }
-      // The panel was rebuilt. A reopened tray has already claimed focus.
-      const tray = document.querySelector('.ws-tray.ws-tray-open');
-      if (tray?.contains(document.activeElement)) return;
-      // Otherwise that was the last file and the whole view is now the empty
-      // dropzone, which is the only thing left worth focusing.
-      document.querySelector<HTMLElement>('.ws-dropzone')?.focus();
-    });
-    row.appendChild(delBtn);
-  }
-  return row;
-}
-
-/**
- * Replace all / Clear, for the count row at the top of a file block.
- *
- * Files were the only collection in the app without bulk actions - the
- * Converter and Compress have had them in the shared Files modal all along
- * (`index.html:588-590`), which is where this wording comes from. "Clear"
- * rather than "Remove all" is not only shorter: at the sidebar's real width
- * two long labels wrap onto two lines each, and one long plus one short does
- * not.
- *
- * `+ Add` moves out of this row and onto its own below the list, so the three
- * actions are not competing for the ~130px left over beside the count.
- */
-function makeFileBulkActions(): HTMLElement {
-  const group = el('div', { className: 'ws-count-btn-group' });
-
-  // Both labels are terse enough to be ambiguous read out of context - "Clear"
-  // on its own says nothing about what - so each names its object. The visible
-  // text is a prefix of the accessible name, which is what speech control
-  // needs to be able to act on what it can see (WCAG 2.5.3).
-  const replaceBtn = el('button', {
-    className: 'ws-btn ws-btn-small',
-    textContent: 'Replace all',
-    ariaLabel: 'Replace all files',
-  });
-  // No confirm: the picker opens first and the list is only swapped once files
-  // come back, so cancelling the picker costs nothing. Same contract as the
-  // Files modal's own Replace all.
-  replaceBtn.addEventListener('click', () => openPicker(true, true));
-  group.appendChild(replaceBtn);
-
-  const clearBtn = el('button', {
-    className: 'ws-btn ws-btn-small',
-    textContent: 'Clear',
-    ariaLabel: 'Clear all files',
-  });
-  clearBtn.addEventListener('click', () => {
+// Actions the sidebars share; the panels themselves are in PdfPanels.tsx.
+const fileActions: FileActions = {
+  add: () => openPicker(true),
+  // No confirm: the list is only swapped once files come back from the picker.
+  replaceAll: () => openPicker(true, true),
+  clear: () => {
     showConfirmPopup(
       'Clear all files?',
       'Page order, rotations and watermark settings go with them.',
       {
         label: 'Clear',
         onClick: () => {
-          // Said before the reset, while there is still a count to report.
+          // Counted before the reset, while there is still a number to report.
           const n = session.files.length;
           resetAll();
           announce(`Cleared ${n} ${n === 1 ? 'file' : 'files'}.`);
@@ -788,34 +707,13 @@ function makeFileBulkActions(): HTMLElement {
       },
       { label: 'Keep them' },
     );
-  });
-  group.appendChild(clearBtn);
+  },
+};
 
-  return group;
-}
 
-/**
- * `+ Add`, on its own row under a file list, optionally with Organize's
- * Restore beside it.
- */
-function makeAddFileRow(opts: { restore?: boolean } = {}): HTMLElement {
-  const row = el('div', { className: 'ws-sidebar-btn-row' });
-  row.appendChild(createAddFileButton());
-  if (opts.restore) {
-    const restoreBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Restore' });
-    restoreBtn.addEventListener('click', resetPages);
-    row.appendChild(restoreBtn);
-  }
-  return row;
-}
 
-function makeSectionLabel(text: string): HTMLElement {
-  return el('p', { className: 'ws-sidebar-section-label', textContent: text });
-}
 
-function makeSidebarDivider(): HTMLElement {
-  return el('hr', { className: 'ws-divider' });
-}
+
 
 // ---------------------------------------------------------------------------
 // MERGE VIEW: file-level cards
@@ -941,54 +839,19 @@ function updateMergeContent() {
   kickMergeThumbs();
 }
 
+const mergeActions: MergeActions = {
+  ...fileActions,
+  remove: (file) => removeMergeFiles(new Set([file.id])),
+  removeSelected: () => { if (session.selectedFiles.size) removeMergeFiles(session.selectedFiles); },
+  merge: () => { void handleMerge(); },
+};
+
 function updateMergeSidebarContent(sidebar: HTMLElement) {
-  sidebar.innerHTML = '';
-
-  const total = session.files.reduce((s, f) => s + f.pageCount, 0);
-  const countText = `${session.files.length} file${session.files.length !== 1 ? 's' : ''} · ${total} page${total !== 1 ? 's' : ''}`;
-  const countRow = el('div', { className: 'ws-sidebar-count-row' });
-  countRow.appendChild(el('p', { className: 'ws-sidebar-count', textContent: countText }));
-  countRow.appendChild(makeFileBulkActions());
-  sidebar.appendChild(countRow);
-
-  const fileList = el('div', { className: 'ws-sidebar-files' });
-  for (const sf of session.files) {
-    const isMulti = session.files.length > 1;
-    fileList.appendChild(makeSidebarFileRow(sf, {
-      letter: isMulti ? String.fromCharCode(65 + (session.files.indexOf(sf) % 26)) : undefined,
-      meta: isMulti ? `${sf.pageCount} page${sf.pageCount !== 1 ? 's' : ''} · ${formatBytes(sf.size)}` : undefined,
-      onRemove: () => {
-        session.files = session.files.filter(f => f.id !== sf.id);
-        onFilesMutated();
-        updateMergeContent();
-        if (session.files.length) kickMergeThumbs();
-      },
-    }));
-  }
-  sidebar.appendChild(fileList);
-  sidebar.appendChild(makeAddFileRow());
-
-  const bottom = el('div', { className: 'ws-sidebar-bottom' });
-
-  if (session.selectedFiles.size > 0) {
-    const removeBtn = el('button', {
-      className: 'ws-btn ws-action-btn ws-action-full',
-      textContent: `Remove ${session.selectedFiles.size} file${session.selectedFiles.size !== 1 ? 's' : ''}`,
-    });
-    removeBtn.addEventListener('click', handleRemoveSelectedFiles);
-    bottom.appendChild(removeBtn);
-  }
-
-  const mergeBtn = el('button', { className: 'btn-primary ws-action-btn ws-action-full', textContent: 'Merge PDF' });
-  if (session.files.length < 2) { mergeBtn.classList.add('disabled'); mergeBtn.setAttribute('aria-disabled', 'true'); }
-  mergeBtn.addEventListener('click', handleMerge);
-  bottom.appendChild(mergeBtn);
-  sidebar.appendChild(bottom);
+  paint(sidebar, createElement(MergePanel, { actions: mergeActions }));
 }
 
-function handleRemoveSelectedFiles(): void {
-  if (!session.selectedFiles.size) return;
-  session.files = session.files.filter(f => !session.selectedFiles.has(f.id));
+function removeMergeFiles(ids: Set<number>): void {
+  session.files = session.files.filter(f => !ids.has(f.id));
   onFilesMutated();
   updateMergeContent();
   if (session.files.length) kickMergeThumbs();
@@ -1103,15 +966,6 @@ function appendMobileToolbar_merge(_gridCard: HTMLElement) {
   document.body.appendChild(overlay);
   document.body.appendChild(tray);
 }
-
-/**
- * The style half of WmSettings. `text` is deliberately absent: it is the
- * user's own words, and a reset that wiped it mid-edit would cost more than
- * it saved.
- */
-const WM_STYLE_KEYS = ['fontSize', 'colorHex', 'opacity', 'rotation', 'repeat'] as const;
-
-const wmStyleIsDefault = () => WM_STYLE_KEYS.every(k => session.wmSettings[k] === WM_DEFAULTS[k]);
 
 /**
  * Push wmSettings back into every mounted style control.
@@ -1564,7 +1418,7 @@ function appendMobileToolbar_watermark(_gridCard: HTMLElement) {
   const actionRow = el('div', { className: 'ws-toolbar-row' });
   const iconBtn = el('button', { className: 'icon-btn ws-toolbar-icon', ariaLabel: 'More options' });
   iconBtn.innerHTML = MORE_SVG;
-  const actionBtn = el('button', { className: 'btn-primary toolbar-primary ws-toolbar-action ws-wm-download-btn', textContent: wmDownloadLabel() });
+  const actionBtn = el('button', { className: 'btn-primary toolbar-primary ws-toolbar-action ws-wm-download-btn', textContent: 'Export PDF' });
   actionBtn.addEventListener('click', handleWatermarkExport);
   actionRow.appendChild(actionBtn);
   actionRow.appendChild(iconBtn);
@@ -1584,9 +1438,10 @@ function appendMobileToolbar_watermark(_gridCard: HTMLElement) {
 }
 
 /** Refresh every range input on the page to mirror `wmSelected`. */
-function wmSyncRangeInputs(errorState = false) {
+function wmSyncRangeInputs(errorState = false, typing?: HTMLInputElement) {
   const text = wmSelectedToRangeString();
   document.querySelectorAll<HTMLInputElement>('.ws-wm-range-input').forEach(ri => {
+    if (ri === typing) return;
     if (!errorState && ri.value !== text) ri.value = text;
     ri.classList.toggle('ws-input-error', errorState);
     if (errorState) ri.setAttribute('aria-invalid', 'true');
@@ -1616,260 +1471,54 @@ function wmToggleSelection(idx: number, shift: boolean) {
     else wmSelectIdx(idx);
   }
   session.wmLastClicked = idx;
+  wmSelectionChanged();
+}
+
+const wmDownloadLabel = () => 'Export PDF';
+
+const watermarkActions: WatermarkActions = {
+  ...fileActions,
+  remove: (file) => {
+    session.files = session.files.filter(f => f.id !== file.id);
+    onFilesMutated();
+    withTrayPreserved(renderActiveTool);
+  },
+  rangeInput: (input) => {
+    const text = input.value.trim();
+    const parsed = text ? wmParseRangeToSelection(text) : new Set<string>();
+    input.classList.toggle('ws-input-error', !parsed);
+    if (!parsed) { input.setAttribute('aria-invalid', 'true'); return; }
+    input.removeAttribute('aria-invalid');
+    session.wmSelected = parsed;
+    wmSelectionChanged(input);
+  },
+  selectAll: () => { session.wmSelected = wmAllKeys(); wmSelectionChanged(); },
+  deselectAll: () => { session.wmSelected.clear(); wmSelectionChanged(); },
+  textInput: (input) => handleWmTextInput(input),
+  styleChanged: () => wmStyleChanged(),
+  resetStyle: () => {
+    const text = session.wmSettings.text;
+    session.wmSettings = { ...WM_DEFAULTS, text };
+    wmSyncStyleInputs();
+    wmStyleChanged();
+  },
+  download: () => { void handleWatermarkExport(); },
+};
+
+function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) {
+  paint(panel, createElement(WatermarkPanel, { actions: watermarkActions, tray: opts.tray, seq: ++wmPanelSeq }));
+  rebuildWatermarkPanelDownloadState();
+}
+
+/** After the watermarked page set changes. `typing` is left as the user has it. */
+function wmSelectionChanged(typing?: HTMLInputElement): void {
   wmUpdateSelectionVisuals();
-  wmSyncRangeInputs();
+  wmSyncRangeInputs(false, typing);
   rebuildWatermarkPanelDownloadState();
   wmKickVisible();
   markDirty('manifest');
 }
 
-function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) {
-  panel.innerHTML = '';
-  if (session.files.length === 0) return;
-  const seq = ++wmPanelSeq;
-  const textErrId = `wm-text-err-${seq}`;
-  const statusId = `wm-status-${seq}`;
-  const textLblId = `wm-lbl-text-${seq}`;
-  const colorLblId = `wm-lbl-color-${seq}`;
-
-  // ---- BLOCK 1: count-row + file list (matches Merge / Organize sidebars) ----
-  const isMulti = session.files.length > 1;
-  const totalAcrossFiles = session.files.reduce((s, f) => s + f.pageCount, 0);
-  const countText = isMulti
-    ? `${session.files.length} file${session.files.length !== 1 ? 's' : ''} · ${totalAcrossFiles} page${totalAcrossFiles !== 1 ? 's' : ''}`
-    : `${totalAcrossFiles} page${totalAcrossFiles !== 1 ? 's' : ''}`;
-  const countRow = el('div', { className: 'ws-sidebar-count-row' });
-  countRow.appendChild(el('p', { className: 'ws-sidebar-count', textContent: countText }));
-  countRow.appendChild(makeFileBulkActions());
-  panel.appendChild(countRow);
-
-  const fileList = el('div', { className: 'ws-sidebar-files' });
-  session.files.forEach((f, idx) => {
-    fileList.appendChild(makeSidebarFileRow(f, {
-      letter: isMulti ? String.fromCharCode(65 + (idx % 26)) : undefined,
-      meta: isMulti ? `${f.pageCount} page${f.pageCount !== 1 ? 's' : ''} · ${formatBytes(f.size)}` : undefined,
-      onRemove: () => {
-        session.files = session.files.filter(x => x.id !== f.id);
-        onFilesMutated();
-        withTrayPreserved(renderActiveTool);
-      },
-    }));
-  });
-  panel.appendChild(fileList);
-  panel.appendChild(makeAddFileRow());
-  panel.appendChild(makeSidebarDivider());
-
-  // ---- BLOCK 2: Pages, scope: which pages get the watermark ----
-  // Above the settings, so Watermark reads files -> scope -> what to stamp,
-  // the same shape as Organize and Extract. It used to come last, which put
-  // the range input and its Select all / Deselect all below five controls on a
-  // phone - off-screen exactly when the user is choosing which pages to mark.
-  panel.appendChild(makeSectionLabel('Pages'));
-  const ri = el('input', {
-    type: 'text',
-    className: 'ws-range-input ws-wm-range-input',
-    placeholder: 'e.g. 1-5, 8, 12-20',
-    value: wmSelectedToRangeString(),
-    autocomplete: 'off',
-    ariaLabel: 'Page range',
-  }) as HTMLInputElement;
-  ri.addEventListener('input', () => {
-    const text = ri.value.trim();
-    if (!text) {
-      session.wmSelected.clear();
-      ri.classList.remove('ws-input-error');
-      ri.removeAttribute('aria-invalid');
-      wmUpdateSelectionVisuals();
-      wmSyncRangeInputs();
-      rebuildWatermarkPanelDownloadState();
-      wmKickVisible();
-      markDirty('manifest');
-      return;
-    }
-    const parsed = wmParseRangeToSelection(text);
-    if (!parsed) {
-      ri.classList.add('ws-input-error');
-      ri.setAttribute('aria-invalid', 'true');
-      return;
-    }
-    ri.classList.remove('ws-input-error');
-    ri.removeAttribute('aria-invalid');
-    session.wmSelected = parsed;
-    wmUpdateSelectionVisuals();
-    rebuildWatermarkPanelDownloadState();
-    wmKickVisible();
-    markDirty('manifest');
-  });
-  panel.appendChild(ri);
-
-  const btnRow = el('div', { className: 'ws-sidebar-btn-row' });
-  const selectAllBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Select all' });
-  selectAllBtn.addEventListener('click', () => {
-    session.wmSelected = wmAllKeys();
-    wmUpdateSelectionVisuals();
-    wmSyncRangeInputs();
-    rebuildWatermarkPanelDownloadState();
-    wmKickVisible();
-    markDirty('manifest');
-  });
-  const deselectBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Deselect all' });
-  deselectBtn.addEventListener('click', () => {
-    session.wmSelected.clear();
-    wmUpdateSelectionVisuals();
-    wmSyncRangeInputs();
-    rebuildWatermarkPanelDownloadState();
-    wmKickVisible();
-    markDirty('manifest');
-  });
-  btnRow.appendChild(selectAllBtn);
-  btnRow.appendChild(deselectBtn);
-  panel.appendChild(btnRow);
-
-  panel.appendChild(makeSidebarDivider());
-
-  // ---- BLOCK 3: Watermark (config), what to stamp ----
-  panel.appendChild(makeSectionLabel('Watermark'));
-
-  // Text row: shown on desktop sidebar only. On mobile the fixed toolbar
-  // already provides a quick-input, so we skip it in the tray to avoid
-  // duplicate entry points.
-  if (!opts.tray) {
-    const textRow = el('div', { className: 'ws-wm-text-row' });
-    const ti = el('input', {
-      type: 'text',
-      className: 'ws-range-input ws-wm-text-input',
-      value: session.wmSettings.text,
-      maxLength: 200,
-      placeholder: 'Watermark text',
-      'aria-label': 'Watermark text',
-      'aria-describedby': textErrId,
-    }) as HTMLInputElement;
-    textRow.appendChild(ti);
-    const textErrEl = el('p', { className: 'ws-wm-text-error ws-wm-error-msg', textContent: '', id: textErrId });
-    ti.addEventListener('input', () => handleWmTextInput(ti));
-    panel.appendChild(textRow);
-    panel.appendChild(textErrEl);
-  }
-
-  // Customize controls: desktop uses a collapsible <details> to keep the
-  // panel compact. Mobile tray always shows them expanded - the tray is
-  // already a focused, scrollable surface so the disclosure adds no value.
-  const styleBody = el('div', { className: 'ws-wm-style-body' });
-
-  if (!opts.tray) {
-    // Desktop: wrap in <details> with animated Customize disclosure.
-    const styleDetails = el('details', { className: 'ws-wm-style-details' }) as HTMLDetailsElement;
-    const styleSummary = el('summary', { className: 'ws-wm-style-summary', textContent: 'Customize' });
-    styleDetails.appendChild(styleSummary);
-
-    // <details> unmounts its body instantly on close, so a CSS-only collapse
-    // keyframe never runs. Intercept close, play the fade-out, flip `open` after.
-    styleSummary.addEventListener('click', e => {
-      if (!styleDetails.open) return;
-      if (styleDetails.classList.contains('ws-wm-closing')) return;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      e.preventDefault();
-      styleDetails.classList.add('ws-wm-closing');
-      styleBody.style.animation = 'ws-wm-style-collapse 0.18s ease-in forwards';
-      styleBody.addEventListener('animationend', () => {
-        styleBody.style.animation = '';
-        styleDetails.classList.remove('ws-wm-closing');
-        styleDetails.open = false;
-      }, { once: true });
-    });
-
-    styleDetails.appendChild(styleBody);
-    panel.appendChild(styleDetails);
-  } else {
-    // Mobile tray: plain div, controls always visible.
-    panel.appendChild(styleBody);
-  }
-
-  styleBody.appendChild(makeWmSlider({
-    label: 'Size', key: 'size',
-    min: 8, max: 256, step: 1, value: session.wmSettings.fontSize,
-    unit: 'pt',
-    onChange: v => { session.wmSettings.fontSize = v; wmStyleChanged(); },
-  }));
-
-  styleBody.appendChild(makeWmColorRow(session.wmSettings.colorHex, hex => {
-    session.wmSettings.colorHex = hex;
-    wmStyleChanged();
-  }, colorLblId));
-
-  styleBody.appendChild(makeWmSlider({
-    label: 'Opacity', key: 'opacity',
-    min: 0, max: 100, step: 1, value: Math.round(session.wmSettings.opacity * 100),
-    unit: '%',
-    onChange: v => { session.wmSettings.opacity = Math.max(0, Math.min(1, v / 100)); wmStyleChanged(); },
-  }));
-
-  styleBody.appendChild(makeWmSlider({
-    label: 'Rotation', key: 'rotation',
-    min: -90, max: 90, step: 1, value: session.wmSettings.rotation,
-    unit: '°',
-    onChange: v => { session.wmSettings.rotation = v; wmStyleChanged(); },
-  }));
-
-  // Repeat toggle, single zero-config switch.
-  // The wrapping <label> implicitly labels the checkbox via the sibling span,
-  // so an explicit aria-label here would shadow that visible text. Keep them
-  // in sync via a single source: the visible <span>.
-  const repeatRow = el('label', { className: 'ws-wm-repeat-row' });
-  const repeatChk = el('input', { type: 'checkbox', className: 'ws-wm-repeat-checkbox' }) as HTMLInputElement;
-  repeatChk.checked = session.wmSettings.repeat;
-  repeatChk.addEventListener('change', () => {
-    session.wmSettings.repeat = repeatChk.checked;
-    document.querySelectorAll<HTMLInputElement>('.ws-wm-repeat-checkbox').forEach(c => {
-      if (c !== repeatChk) c.checked = session.wmSettings.repeat;
-    });
-    wmStyleChanged();
-  });
-  repeatRow.appendChild(repeatChk);
-  repeatRow.appendChild(el('span', { textContent: 'Repeat across page' }));
-  styleBody.appendChild(repeatRow);
-
-  // Shown only while the style is off-default, so it doubles as the signal
-  // that you *are* off-default - nothing else in the panel gives you one, and
-  // these settings persist across sessions, so "off-default" can be weeks old.
-  const resetRow = el('div', { className: 'ws-sidebar-btn-row ws-wm-reset-row' });
-  const resetBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Reset style' });
-  resetBtn.addEventListener('click', () => {
-    session.wmSettings.fontSize = WM_DEFAULTS.fontSize;
-    session.wmSettings.colorHex = WM_DEFAULTS.colorHex;
-    session.wmSettings.opacity = WM_DEFAULTS.opacity;
-    session.wmSettings.rotation = WM_DEFAULTS.rotation;
-    session.wmSettings.repeat = WM_DEFAULTS.repeat;
-    wmSyncStyleInputs();
-    // The row is about to hide itself, which would strand focus on <body>.
-    // Hand it to the control above rather than dumping the user at the top
-    // of the document.
-    repeatChk.focus();
-    wmStyleChanged();
-  });
-  resetRow.appendChild(resetBtn);
-  resetRow.hidden = wmStyleIsDefault();
-  styleBody.appendChild(resetRow);
-
-  // ---- Action ----
-  const actions = el('div', { className: 'ws-sidebar-bottom ws-wm-actions' });
-  const dl = el('button', {
-    className: 'btn-primary ws-action-btn ws-action-full ws-wm-download-btn',
-    textContent: wmDownloadLabel(),
-    'aria-describedby': statusId,
-  });
-  dl.addEventListener('click', handleWatermarkExport);
-  actions.appendChild(dl);
-
-  const status = el('p', { className: 'ws-wm-status ws-wm-error-msg', textContent: '', id: statusId });
-  status.setAttribute('aria-live', 'polite');
-  actions.appendChild(status);
-  panel.appendChild(actions);
-}
-
-function wmDownloadLabel(): string {
-  return 'Export PDF';
-}
 
 function rebuildWatermarkPanelDownloadState() {
   const state = wmDownloadDisabled();
@@ -1889,139 +1538,8 @@ function rebuildWatermarkPanelDownloadState() {
   });
 }
 
-interface SliderArgs {
-  label: string;
-  /** Written to `data-wm` so wmSyncStyleInputs can find this row's two inputs. */
-  key: string;
-  min: number; max: number; step: number; value: number;
-  unit: string;
-  onChange: (v: number) => void;
-}
 
-/** Slider + editable numeric input + unit label. Two-way bound. */
-function makeWmSlider(args: SliderArgs): HTMLElement {
-  const row = el('div', { className: 'ws-wm-slider-row' });
-  row.dataset.wm = args.key;
-  const labelId = `wm-slider-lbl-${++wmPanelSeq}`;
-  row.appendChild(el('span', { className: 'ws-wm-row-label', textContent: args.label, id: labelId }));
 
-  const slider = el('input', {
-    type: 'range',
-    min: String(args.min), max: String(args.max), step: String(args.step),
-    value: String(args.value),
-    className: 'ws-wm-slider',
-    'aria-labelledby': labelId,
-  }) as HTMLInputElement;
-
-  const num = el('input', {
-    type: 'number',
-    min: String(args.min), max: String(args.max), step: String(args.step),
-    value: String(args.value),
-    className: 'ws-range-input ws-wm-num-input',
-    // Keep aria-label here - `${label} value` distinguishes the numeric
-    // companion from the sibling slider; aria-labelledby would overwrite it.
-    ariaLabel: `${args.label} value`,
-  }) as HTMLInputElement;
-
-  const unit = el('span', { className: 'ws-wm-slider-unit', textContent: args.unit });
-
-  const clamp = (v: number) => Math.max(args.min, Math.min(args.max, v));
-
-  slider.addEventListener('input', () => {
-    const v = Number(slider.value);
-    num.value = String(v);
-    args.onChange(v);
-  });
-
-  num.addEventListener('input', () => {
-    const raw = Number(num.value);
-    if (!Number.isFinite(raw)) return;
-    const v = clamp(raw);
-    slider.value = String(v);
-    args.onChange(v);
-  });
-  num.addEventListener('blur', () => {
-    const raw = Number(num.value);
-    if (!Number.isFinite(raw)) {
-      num.value = String(args.value);
-      return;
-    }
-    const v = clamp(raw);
-    num.value = String(v);
-    slider.value = String(v);
-    args.onChange(v);
-  });
-
-  row.appendChild(slider);
-  row.appendChild(num);
-  row.appendChild(unit);
-  return row;
-}
-
-/** Hex text input + native color swatch. Two-way bound. */
-function makeWmColorRow(initial: string, onChange: (hex: string) => void, labelId: string): HTMLElement {
-  // role=group + aria-labelledby ties the two related controls (hex + swatch)
-  // to the visible "Color" label - AT announces "Color, group" on entry.
-  const row = el('div', { className: 'ws-wm-color-row', role: 'group', 'aria-labelledby': labelId });
-  row.appendChild(el('span', { className: 'ws-wm-row-label', textContent: 'Color', id: labelId }));
-
-  const hex = el('input', {
-    type: 'text',
-    className: 'ws-range-input ws-wm-color-hex',
-    value: initial,
-    maxLength: 7,
-    autocomplete: 'off',
-    spellcheck: false,
-    ariaLabel: 'Color hex',
-  }) as HTMLInputElement;
-
-  const swatch = el('input', {
-    type: 'color',
-    className: 'ws-wm-color-swatch',
-    value: initial,
-    ariaLabel: 'Color picker',
-  }) as HTMLInputElement;
-
-  // Validate via the engine's hexToRgb so the UI accepts #fff shorthand and
-  // bare hex (no leading #) the engine accepts. The swatch only renders
-  // #rrggbb, so normalize the input to its 7-char form for the swatch sync.
-  const normalizeHex = (raw: string): string | null => {
-    let s = raw.trim();
-    if (s && !s.startsWith('#')) s = '#' + s;
-    try { hexToRgb(s); } catch { return null; }
-    if (s.length === 4) s = '#' + s.slice(1).split('').map(c => c + c).join('');
-    return s.toLowerCase();
-  };
-
-  hex.addEventListener('input', () => {
-    const normalized = normalizeHex(hex.value);
-    if (normalized) {
-      hex.classList.remove('ws-input-error');
-      hex.removeAttribute('aria-invalid');
-      swatch.value = normalized;
-      onChange(normalized);
-    } else {
-      hex.classList.add('ws-input-error');
-      hex.setAttribute('aria-invalid', 'true');
-    }
-  });
-  hex.addEventListener('blur', () => {
-    if (!normalizeHex(hex.value)) hex.value = swatch.value;
-    hex.classList.remove('ws-input-error');
-    hex.removeAttribute('aria-invalid');
-  });
-
-  swatch.addEventListener('input', () => {
-    hex.value = swatch.value;
-    hex.classList.remove('ws-input-error');
-    hex.removeAttribute('aria-invalid');
-    onChange(swatch.value);
-  });
-
-  row.appendChild(hex);
-  row.appendChild(swatch);
-  return row;
-}
 
 async function handleWatermarkExport() {
   if (session.files.length === 0) return;
@@ -2441,9 +1959,6 @@ export function cleanup() {
   thumbnailObserver?.disconnect();
   thumbnailObserver = null;
   setKeyboardMode(false);
-  saveBtn = null;
-  extractBtn = null;
-  rangeInput = null;
   mobileActionBtn = null;
   mobileExtractBtn = null;
   gridEl = null;
@@ -2492,11 +2007,6 @@ function resetAll() {
   renderActiveTool();
 }
 
-function createAddFileButton(): HTMLButtonElement {
-  const btn = el('button', { className: 'ws-btn ws-btn-small', textContent: '+ Add' }) as HTMLButtonElement;
-  btn.addEventListener('click', () => openPicker(true));
-  return btn;
-}
 
 /** Rebuild pages from original files, resets all reorder, rotation, deletion, blank inserts. */
 function resetPages() {
@@ -2557,19 +2067,6 @@ function createDropzoneCard(text: string, multi: boolean): HTMLElement {
   return card;
 }
 
-/** Check if pages differ from the original file-derived state. */
-function isPagesModified(): boolean {
-  let idx = 0;
-  for (const sf of session.files) {
-    for (let p = 1; p <= sf.pageCount; p++) {
-      if (idx >= session.pages.length) return true;
-      const pg = session.pages[idx];
-      if (pg.type !== 'source' || pg.sourceFileId !== sf.id || pg.sourcePageNum !== p || pg.rotation !== 0) return true;
-      idx++;
-    }
-  }
-  return idx !== session.pages.length; // extra pages (blanks) = modified
-}
 
 function renderEmptyState(text = 'Drop your PDFs here', multi = true) {
   toolContent.classList.add('ws-empty-layout');
@@ -2687,137 +2184,42 @@ function updateSidebar() {
   }
 }
 
-function updateSidebarContent(sidebar: HTMLElement) {
-  sidebar.innerHTML = '';
-
-  // ---- BLOCK 1: file context (count + Restore + Add, then file list) ----
-  const modified = isPagesModified();
-  const originalCount = session.files.reduce((s, f) => s + f.pageCount, 0);
-  const diff = session.pages.length - originalCount;
-  const countBase = `${session.files.length} file${session.files.length !== 1 ? 's' : ''} · ${session.pages.length} page${session.pages.length !== 1 ? 's' : ''}`;
-  let countHtml = countBase;
-  if (modified) {
-    countHtml += '<sup>*</sup>';
-    if (diff !== 0) countHtml += ` (${diff > 0 ? '+' : ''}${diff})`;
-  }
-  const countRow = el('div', { className: 'ws-sidebar-count-row' });
-  countRow.appendChild(el('p', { className: 'ws-sidebar-count', innerHTML: countHtml }));
-  countRow.appendChild(makeFileBulkActions());
-  sidebar.appendChild(countRow);
-
-  const fileList = el('div', { className: 'ws-sidebar-files' });
-  const uniqueFileIds = [...new Set(session.pages.filter(p => p.type !== 'blank').map(p => p.sourceFileId))];
-  for (const fid of uniqueFileIds) {
-    const sf = session.files.find(f => f.id === fid);
-    if (!sf) continue;
-    const isMulti = uniqueFileIds.length > 1;
-    fileList.appendChild(makeSidebarFileRow(sf, {
-      letter: isMulti ? String.fromCharCode(65 + (uniqueFileIds.indexOf(fid) % 26)) : undefined,
-      meta: isMulti ? `${sf.pageCount} page${sf.pageCount !== 1 ? 's' : ''} · ${formatBytes(sf.size)}` : undefined,
-      onRemove: () => removeFile(fid),
-    }));
-  }
-  sidebar.appendChild(fileList);
-  // Restore rides with + Add rather than staying in the count row: that row now
-  // carries Replace all / Clear, and a third small button there wraps every
-  // label onto two lines at the sidebar's real width.
-  sidebar.appendChild(makeAddFileRow({ restore: modified }));
-
-  sidebar.appendChild(makeSidebarDivider());
-
-  // ---- BLOCK 2: Pages, what pages are in scope ----
-  sidebar.appendChild(makeSectionLabel('Pages'));
-  const ri = el('input', {
-    type: 'text', className: 'ws-range-input',
-    name: 'page-range', id: 'ws-range-input-sidebar',
-    autocomplete: 'off',
-    placeholder: 'e.g. 1-5, 8, 12-20',
-    ariaLabel: 'Page range',
-  }) as HTMLInputElement;
-  ri.value = selectedToRangeString();
-  ri.addEventListener('input', () => {
-    const text = ri.value.trim();
-    if (!text) {
-      ri.classList.remove('ws-input-error');
-      session.selected.clear();
-      updateSelectionVisuals();
-      updateSidebar();
-      markDirty('manifest');
-      return;
-    }
-    const parsed = parseSelectionRange(text);
-    if (!parsed) { ri.classList.add('ws-input-error'); return; }
-    ri.classList.remove('ws-input-error');
+const organizeActions: OrganizeActions = {
+  ...fileActions,
+  remove: (file) => removeFile(file.id),
+  restore: resetPages,
+  rangeInput: (input) => {
+    const text = input.value.trim();
+    const parsed = text ? parseSelectionRange(text) : new Set<number>();
+    input.classList.toggle('ws-input-error', !parsed);
+    if (!parsed) return;
     session.selected = parsed;
     updateSelectionVisuals();
     updateSidebar();
+    syncRangeInput(input);
     markDirty('manifest');
-  });
-  rangeInput = ri;
-  sidebar.appendChild(ri);
+  },
+  selectAll: () => setSelection(new Set(session.pages.map(p => p.pageId))),
+  deselectAll: () => setSelection(new Set()),
+  move: (dir, tray) => {
+    if (!moveSelection(dir)) return;
+    renderOrganizeView();
+    if (!tray) document.querySelector<HTMLElement>(`#pdf-sidebar .ws-move-btn[data-dir="${dir}"]`)?.focus();
+  },
+  extract: () => { void handleExtractClick(); },
+  save: () => { void handleSave(); },
+};
 
-  const btnRow = el('div', { className: 'ws-sidebar-btn-row' });
-  const selectAllBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Select all' });
-  selectAllBtn.addEventListener('click', () => {
-    session.selected = new Set(session.pages.map(p => p.pageId));
-    updateSelectionVisuals();
-    updateSidebar();
-    syncRangeInput();
-    markDirty('manifest');
-  });
-  const deselectBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Deselect all' });
-  deselectBtn.addEventListener('click', () => {
-    session.selected.clear();
-    updateSelectionVisuals();
-    updateSidebar();
-    syncRangeInput();
-    markDirty('manifest');
-  });
-  btnRow.appendChild(selectAllBtn);
-  btnRow.appendChild(deselectBtn);
-  sidebar.appendChild(btnRow);
+function setSelection(next: Set<number>): void {
+  session.selected = next;
+  updateSelectionVisuals();
+  updateSidebar();
+  syncRangeInput();
+  markDirty('manifest');
+}
 
-  const bottom = el('div', { className: 'ws-sidebar-bottom' });
-
-  if (session.selected.size > 0) {
-    const moveRow = el('div', { className: 'ws-sidebar-move-row' });
-    const sorted = selectedOrgIndices();
-    const atTop = sorted[0] === 0;
-    const atBottom = sorted[sorted.length - 1] === session.pages.length - 1;
-    const upBtn = el('button', { className: 'ws-btn ws-btn-small ws-move-btn', innerHTML: `${Icons.arrowUp()} Move up` });
-    upBtn.dataset.dir = 'up';
-    if (atTop) { upBtn.classList.add('disabled'); upBtn.setAttribute('aria-disabled', 'true'); }
-    upBtn.addEventListener('click', () => {
-      if (!moveSelection('up')) return;
-      renderOrganizeView();
-      document.querySelector<HTMLElement>('#pdf-sidebar .ws-move-btn[data-dir="up"]')?.focus();
-    });
-    const downBtn = el('button', { className: 'ws-btn ws-btn-small ws-move-btn', innerHTML: `Move down ${Icons.arrowDown()}` });
-    downBtn.dataset.dir = 'down';
-    if (atBottom) { downBtn.classList.add('disabled'); downBtn.setAttribute('aria-disabled', 'true'); }
-    downBtn.addEventListener('click', () => {
-      if (!moveSelection('down')) return;
-      renderOrganizeView();
-      document.querySelector<HTMLElement>('#pdf-sidebar .ws-move-btn[data-dir="down"]')?.focus();
-    });
-    moveRow.appendChild(upBtn);
-    moveRow.appendChild(downBtn);
-    bottom.appendChild(moveRow);
-  }
-
-  const extractText = extractBtnText(session.selected.size);
-  extractBtn = el('button', { className: 'ws-btn ws-action-btn ws-action-full', textContent: extractText });
-  if (session.selected.size === 0) { extractBtn.classList.add('disabled'); extractBtn.setAttribute('aria-disabled', 'true'); }
-  extractBtn.addEventListener('click', handleExtractClick);
-  bottom.appendChild(extractBtn);
-
-  const exportRow = el('div', { className: 'ws-sidebar-export-row' });
-  saveBtn = el('button', { className: 'btn-primary ws-action-btn ws-action-full', textContent: 'Export PDF' });
-  saveBtn.addEventListener('click', handleSave);
-  exportRow.appendChild(saveBtn);
-
-  bottom.appendChild(exportRow);
-  sidebar.appendChild(bottom);
+function updateSidebarContent(sidebar: HTMLElement) {
+  paint(sidebar, createElement(OrganizePanel, { actions: organizeActions }));
 }
 
 function removeFile(fid: number) {
@@ -3426,107 +2828,7 @@ function appendMobileToolbar(_gridCard: HTMLElement) {
 }
 
 function buildMobileTrayContent(tray: HTMLElement) {
-  tray.innerHTML = '';
-
-  const modified = isPagesModified();
-
-  // ---- BLOCK 1: file context (count + Restore + Add, then file list) ----
-  const originalCount = session.files.reduce((s, f) => s + f.pageCount, 0);
-  const diff = session.pages.length - originalCount;
-  const countBase = `${session.files.length} file${session.files.length !== 1 ? 's' : ''} · ${session.pages.length} page${session.pages.length !== 1 ? 's' : ''}`;
-  let countHtml = countBase;
-  if (modified) {
-    countHtml += '<sup>*</sup>';
-    if (diff !== 0) countHtml += ` (${diff > 0 ? '+' : ''}${diff})`;
-  }
-  const countRow = el('div', { className: 'ws-sidebar-count-row' });
-  countRow.appendChild(el('p', { className: 'ws-sidebar-count', innerHTML: countHtml }));
-  countRow.appendChild(makeFileBulkActions());
-  tray.appendChild(countRow);
-
-  const fileList = el('div', { className: 'ws-sidebar-files' });
-  const uniqueFileIds = [...new Set(session.pages.filter(p => p.type !== 'blank').map(p => p.sourceFileId))];
-  for (const fid of uniqueFileIds) {
-    const sf = session.files.find(f => f.id === fid);
-    if (!sf) continue;
-    const isMulti = uniqueFileIds.length > 1;
-    fileList.appendChild(makeSidebarFileRow(sf, {
-      letter: isMulti ? String.fromCharCode(65 + (uniqueFileIds.indexOf(fid) % 26)) : undefined,
-      meta: isMulti ? `${sf.pageCount} page${sf.pageCount !== 1 ? 's' : ''} · ${formatBytes(sf.size)}` : undefined,
-      onRemove: () => removeFile(fid),
-    }));
-  }
-  tray.appendChild(fileList);
-  tray.appendChild(makeAddFileRow({ restore: modified }));
-
-  tray.appendChild(makeSidebarDivider());
-
-  // ---- BLOCK 2: Pages, what pages are in scope ----
-  tray.appendChild(makeSectionLabel('Pages'));
-  const ri = el('input', {
-    type: 'text', className: 'ws-range-input',
-    name: 'page-range', id: 'ws-range-input-tray',
-    autocomplete: 'off',
-    placeholder: 'e.g. 1-5, 8',
-    ariaLabel: 'Page range',
-  }) as HTMLInputElement;
-  ri.value = selectedToRangeString();
-  ri.addEventListener('input', () => {
-    const text = ri.value.trim();
-    if (!text) { ri.classList.remove('ws-input-error'); session.selected.clear(); updateSelectionVisuals(); updateSidebar(); return; }
-    const parsed = parseSelectionRange(text);
-    if (!parsed) { ri.classList.add('ws-input-error'); return; }
-    ri.classList.remove('ws-input-error');
-    session.selected = parsed;
-    updateSelectionVisuals();
-    updateSidebar();
-  });
-  tray.appendChild(ri);
-
-  const btnRow = el('div', { className: 'ws-sidebar-btn-row' });
-  const selAll = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Select all' });
-  selAll.addEventListener('click', () => { session.selected = new Set(session.pages.map(p => p.pageId)); updateSelectionVisuals(); updateSidebar(); syncRangeInput(); });
-  const desel = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Deselect all' });
-  desel.addEventListener('click', () => { session.selected.clear(); updateSelectionVisuals(); updateSidebar(); syncRangeInput(); });
-  btnRow.appendChild(selAll);
-  btnRow.appendChild(desel);
-  tray.appendChild(btnRow);
-
-  // Touch-only reorder fallback. Drag-to-reorder requires a long-press gesture
-  // that is hard to discover and impossible for users with motor impairments;
-  // these buttons reuse moveSelection() (same path the desktop sidebar uses
-  // when ws-keyboard-mode is active).
-  if (session.selected.size > 0) {
-    tray.appendChild(makeSidebarDivider());
-    tray.appendChild(makeSectionLabel('Reorder'));
-    const moveRow = el('div', { className: 'ws-sidebar-btn-row' });
-    const sorted = selectedOrgIndices();
-    const atTop = sorted[0] === 0;
-    const atBottom = sorted[sorted.length - 1] === session.pages.length - 1;
-    const upBtn = el('button', {
-      className: 'ws-btn ws-move-btn',
-      innerHTML: `${Icons.arrowUp()} Move up`,
-      ariaLabel: 'Move selected pages up',
-    });
-    if (atTop) { upBtn.classList.add('disabled'); upBtn.setAttribute('aria-disabled', 'true'); }
-    upBtn.addEventListener('click', () => {
-      if (!moveSelection('up')) return;
-      renderOrganizeView();
-    });
-    const downBtn = el('button', {
-      className: 'ws-btn ws-move-btn',
-      innerHTML: `Move down ${Icons.arrowDown()}`,
-      ariaLabel: 'Move selected pages down',
-    });
-    if (atBottom) { downBtn.classList.add('disabled'); downBtn.setAttribute('aria-disabled', 'true'); }
-    downBtn.addEventListener('click', () => {
-      if (!moveSelection('down')) return;
-      renderOrganizeView();
-    });
-    moveRow.appendChild(upBtn);
-    moveRow.appendChild(downBtn);
-    tray.appendChild(moveRow);
-  }
+  paint(tray, createElement(OrganizePanel, { actions: organizeActions, tray: true }));
 }
 
 // ---------------------------------------------------------------------------
@@ -3671,10 +2973,14 @@ async function queueRender(bytes: Uint8Array, page: number, cb: (url: string) =>
   }
 }
 
-function syncRangeInput() {
-  if (!rangeInput) return;
-  rangeInput.value = selectedToRangeString();
-  rangeInput.classList.remove('ws-input-error');
+// Both the sidebar's and the tray's field mirror the selection; `typing` keeps its text.
+function syncRangeInput(typing?: HTMLInputElement) {
+  const text = selectedToRangeString();
+  document.querySelectorAll<HTMLInputElement>('.ws-org-range-input').forEach(input => {
+    if (input === typing) return;
+    input.value = text;
+    input.classList.remove('ws-input-error');
+  });
 }
 
 // The field shows positions in the current order; `selected` holds pageIds.
