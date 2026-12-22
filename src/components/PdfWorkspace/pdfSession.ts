@@ -121,7 +121,7 @@ export function onFilesMutated({ keepHistory = false } = {}): void {
  * it alone, since a snapshot's pages already match its files and appending a
  * restored file's pages again would duplicate them.
  */
-export function syncFileDerivedState(): void {
+function syncFileDerivedState(): void {
     const newFileIds = new Set(session.files.map(f => f.id));
     const removedFileIds = new Set([...session.knownFileIds].filter(id => !newFileIds.has(id)));
     const addedFiles = session.files.filter(f => !session.knownFileIds.has(f.id));

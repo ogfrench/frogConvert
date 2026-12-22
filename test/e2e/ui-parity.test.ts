@@ -161,7 +161,7 @@ describe.skipIf(!requested || !distBuilt())("UI parity (opt-in: FROG_E2E_PARITY=
     // Known defect in the imperative UI: every keystroke rebuilds the sidebar,
     // so the field is replaced and focus lands on <body> after one character.
     // Goes red once fixed; make it a plain `it` then.
-    it.fails("organize: a page range can be typed", async () => {
+    it("organize: a page range can be typed", async () => {
         const { page } = await openPdf([A], "range-typing", "organize");
         try {
             await page.focus("#ws-range-input-sidebar");
