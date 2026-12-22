@@ -40,120 +40,21 @@ import {
 import { formatProgress, liveLine, reassuranceLine, elapsedSuffix } from '../../conversion/progressStatus.ts';
 import type { ProgressEvent } from '../../core/FormatHandler/FormatHandler.ts';
 import { MAX_TOTAL_FILE_SIZE, ABSOLUTE_MAX_FILES } from '../../constants/ui.ts';
+import {
+  session, sessionHooks, markDirty, history, redoStack, clearHistory, pushHistory, undo, redo,
+  onFilesMutated, onFilesReordered, moveSelection, selectedOrgIndices, parsePageRange, setToRangeString,
+  WM_DEFAULTS, wmKey, wmIsSelected, wmSelectIdx, wmDeselectIdx, wmSelectedSize, wmAllKeys,
+  wmEffectivePagesFor, wmSelectedToRangeString, wmParseRangeToSelection, wmSyncWithFiles,
+  wmRebuildFlatPages, wmBadgeText, type Tool, type WmSettings,
+} from './pdfSession.ts';
 
-// ---------------------------------------------------------------------------
-// State: shared file pool, per-tab working state
-// ---------------------------------------------------------------------------
 
-const TOOLS = ['merge', 'organize', 'watermark'] as const;
-type Tool = typeof TOOLS[number];
-
-let files: SourceFile[] = [];
 // Organize state (persists across tab switches)
-let pages: PageEntry[] = [];
-let selected = new Set<number>();
-let selectedFiles = new Set<number>();
-let lastClickedIdx = -1;
-let organizeInitialized = false; // true once pages derived from files
 
-/**
- * Apply a surgical delta to all per-tab state when `files` mutates:
- * - organize `pages` array: drop removed-file pages, append new-file source
- *   pages at the end, leaving any user reorder/rotation/blank intact
- * - organize `selected`: drop pageIds whose underlying page is gone
- * - merge `selectedFiles`: drop ids no longer present
- * - watermark `wmSelected`: drop removed-file keys, auto-include new-file keys
- *   (Default-selected on add)
- * - rebuild watermark flat-page index
- *
- * Driven off `knownFileIds` so the delta is exact across mutations from any
- * tab, including ones that previously bypassed this path.
- *
- * Also drops the Organize undo history unless the caller is itself an
- * Organize action that pushed history (`keepHistory`). An undo snapshot
- * holds the file list, so undo across an add or a removal made elsewhere
- * would silently re-add or drop a file.
- */
-function onFilesMutated({ keepHistory = false } = {}): void {
-  if (!keepHistory) {
-    history.length = 0;
-    redoStack.length = 0;
-  }
-  const newFileIds = new Set(files.map(f => f.id));
-  const removedFileIds = new Set([...knownFileIds].filter(id => !newFileIds.has(id)));
-  const addedFiles = files.filter(f => !knownFileIds.has(f.id));
 
-  // Organize delta. Skip the append on first-ever entry (pages.length === 0
-  // and organizeInitialized === false): renderOrganizeView lazily builds the
-  // initial pages array from `files` on the first visit.
-  if (organizeInitialized) {
-    if (removedFileIds.size > 0) {
-      pages = pages.filter(p => p.type === 'blank' || !removedFileIds.has(p.sourceFileId));
-      // Blanks were inserted between pages of the documents that just left.
-      // With none of those left they belong to nothing, and keeping them
-      // would carry them into the next file (Replace all) or leave a
-      // "0 files" grid of blanks in place of the empty state.
-      if (!pages.some(p => p.type === 'source')) pages = [];
-    }
-    for (const f of addedFiles) {
-      for (let p = 1; p <= f.pageCount; p++) {
-        pages.push({
-          type: 'source',
-          sourceFileId: f.id,
-          sourcePageNum: p,
-          thumbnail: null,
-          rotation: 0,
-          originalPos: pages.length + 1,
-          pageId: getNextPageId(),
-        });
-      }
-    }
-  }
 
-  syncFileDerivedState();
-}
 
-/**
- * Bring every piece of state keyed by file id in line with `files`, without
- * touching `pages`. onFilesMutated runs it after its page delta; undo/redo
- * run it alone, since a snapshot's pages already match its files and
- * appending a restored file's pages again would duplicate them.
- */
-function syncFileDerivedState(): void {
-  const newFileIds = new Set(files.map(f => f.id));
-  const removedFileIds = new Set([...knownFileIds].filter(id => !newFileIds.has(id)));
-  const addedFiles = files.filter(f => !knownFileIds.has(f.id));
 
-  // Drop pageIds whose page is gone.
-  const validPageIds = new Set(pages.map(p => p.pageId));
-  for (const pid of selected) if (!validPageIds.has(pid)) selected.delete(pid);
-
-  for (const id of selectedFiles) {
-    if (!newFileIds.has(id)) selectedFiles.delete(id);
-  }
-
-  applyWmFileDelta(addedFiles, removedFileIds);
-
-  knownFileIds = newFileIds;
-  wmRebuildFlatPages();
-  markDirty('files');
-}
-
-// File order changed but ids unchanged, preserve `selectedFiles`; only the
-// derived page indices are invalid.
-function onFilesReordered(): void {
-  organizeInitialized = false;
-  // Rebuilt from the new file order on the next Organize visit. Left in
-  // place, the old pages were saved and restored as if still current.
-  pages = [];
-  selected.clear();
-  // The Organize pages are rebuilt from the new order; an undo snapshot
-  // would bring back the old order along with the old pages.
-  history.length = 0;
-  redoStack.length = 0;
-  // Reorder does not change file ids, so manifest-only is enough.
-  markDirty('manifest');
-}
 
 
 let _autoScrollFrame: number | null = null;
@@ -244,90 +145,6 @@ function refreshMergeUi(): void {
   if (mergeMobileTray) updateMergeSidebarContent(trayScroll(mergeMobileTray));
 }
 
-function moveSelection(dir: 'up' | 'down'): boolean {
-  if (!selected.size) return false;
-  const idxs = pages
-    .map((p, i) => selected.has(p.pageId) ? i : -1)
-    .filter(i => i >= 0)
-    .sort((a, b) => a - b);
-  if (idxs.length === 0) return false;
-  if (dir === 'up' && idxs[0] === 0) return false;
-  if (dir === 'down' && idxs[idxs.length - 1] === pages.length - 1) return false;
-
-  pushHistory();
-  const movingSet = new Set(idxs);
-  const moving = idxs.map(i => pages[i]);
-  const kept = pages.filter((_, i) => !movingSet.has(i));
-  const dropAt = dir === 'up' ? idxs[0] - 1 : idxs[idxs.length - 1] + 2;
-  const removedBefore = idxs.filter(i => i < dropAt).length;
-  const insertAt = dropAt - removedBefore;
-  kept.splice(insertAt, 0, ...moving);
-  pages.length = 0;
-  pages.push(...kept);
-  // Selection follows pageIds; no remap needed across reorder.
-  return true;
-}
-
-
-type HistorySnapshot = {
-  pages: PageEntry[];
-  selected: Set<number>;
-  files: SourceFile[];
-  lastClickedIdx: number;
-};
-const history: HistorySnapshot[] = [];
-const redoStack: HistorySnapshot[] = [];
-const HISTORY_MAX = 30;
-
-function snapshotCurrent(): HistorySnapshot {
-  return {
-    pages: pages.map(p => ({ ...p })),
-    selected: new Set(selected),
-    files: files.slice(),
-    lastClickedIdx,
-  };
-}
-
-function pushHistory() {
-  history.push(snapshotCurrent());
-  if (history.length > HISTORY_MAX) history.shift();
-  // New mutating action invalidates any pending redo branch - same convention
-  // as code editors and image tools.
-  redoStack.length = 0;
-  markDirty('manifest');
-}
-
-function applySnapshot(snap: HistorySnapshot) {
-  pages = snap.pages;
-  selected = snap.selected;
-  files = snap.files;
-  lastClickedIdx = snap.lastClickedIdx;
-  // The snapshot can bring back a file the action removed. Without this its
-  // id stays out of knownFileIds (the next add would append its pages a
-  // second time) and its bytes are never re-saved (the session no longer
-  // restores).
-  syncFileDerivedState();
-  renderOrganizeView();
-  kickPageThumbs(pages);
-}
-
-function undo() {
-  const snap = history.pop();
-  if (!snap) return;
-  // Capture the post-action state so redo can restore it.
-  redoStack.push(snapshotCurrent());
-  if (redoStack.length > HISTORY_MAX) redoStack.shift();
-  applySnapshot(snap);
-}
-
-function redo() {
-  const snap = redoStack.pop();
-  if (!snap) return;
-  history.push(snapshotCurrent());
-  if (history.length > HISTORY_MAX) history.shift();
-  applySnapshot(snap);
-}
-
 // Bumped on every applyPayload, Clear and Replace all. In-flight async work (thumbnail renders,
 // pdfjs base bitmap renders) keys against this and bails when stale, so a
 // late callback can't write into the wrong PageEntry array.
@@ -336,9 +153,9 @@ let renderGeneration = 0;
 const persistor = createPersistor<PdfWorkspacePayload>({
   kind: 'pdfWorkspace',
   buildPayload: () => ({
-    activeTool,
-    files: files.map(f => ({ id: f.id, name: f.name, size: f.size, pageCount: f.pageCount })),
-    pages: pages.map(p => ({
+    activeTool: session.activeTool,
+    files: session.files.map(f => ({ id: f.id, name: f.name, size: f.size, pageCount: f.pageCount })),
+    pages: session.pages.map(p => ({
       type: p.type,
       sourceFileId: p.sourceFileId,
       sourcePageNum: p.sourcePageNum,
@@ -347,18 +164,18 @@ const persistor = createPersistor<PdfWorkspacePayload>({
       originalPos: p.originalPos,
       pageId: p.pageId,
     })),
-    selected: [...selected],
-    selectedFiles: [...selectedFiles],
-    wmSelected: [...wmSelected],
-    wmSettings: { ...wmSettings },
+    selected: [...session.selected],
+    selectedFiles: [...session.selectedFiles],
+    wmSelected: [...session.wmSelected],
+    wmSettings: { ...session.wmSettings },
   }),
-  currentFileIds: () => files.map(f => f.id),
+  currentFileIds: () => session.files.map(f => f.id),
   getBytesForId: (id) => {
-    const f = files.find(x => x.id === id);
+    const f = session.files.find(x => x.id === id);
     if (!f) throw new Error(`PdfWorkspace: no file with id ${id}`);
     return f.bytes;
   },
-  isPristine: () => files.length === 0,
+  isPristine: () => session.files.length === 0,
   applyPayload: (payload, bytesById) => {
     const missing = payload.files.filter(f => !bytesById.has(f.id));
     if (missing.length) {
@@ -368,7 +185,7 @@ const persistor = createPersistor<PdfWorkspacePayload>({
     // Invalidate any in-flight thumbnail / preview callbacks before we swap
     // the pages/files arrays out from under them.
     renderGeneration++;
-    files = payload.files.map(meta => ({
+    session.files = payload.files.map(meta => ({
       id: meta.id,
       name: meta.name,
       size: meta.size,
@@ -376,7 +193,7 @@ const persistor = createPersistor<PdfWorkspacePayload>({
       bytes: bytesById.get(meta.id)!,
       firstPageThumb: null,
     }));
-    pages = (payload.pages as any[]).map(p => ({
+    session.pages = (payload.pages as any[]).map(p => ({
       type: p.type,
       sourceFileId: p.sourceFileId,
       sourcePageNum: p.sourcePageNum,
@@ -390,29 +207,29 @@ const persistor = createPersistor<PdfWorkspacePayload>({
     })) as PageEntry[];
     let maxPageId = 0;
     const validPageIds = new Set<number>();
-    for (const p of pages) {
+    for (const p of session.pages) {
       validPageIds.add(p.pageId);
       if (p.pageId > maxPageId) maxPageId = p.pageId;
     }
-    if (pages.length > 0) bumpNextPageId(maxPageId + 1);
+    if (session.pages.length > 0) bumpNextPageId(maxPageId + 1);
     // Selection: payloads whose pages carry pageIds store pageIds; older ones
     // stored array indices. Decide from the pages, not the selected values -
     // one stale id must not reinterpret a whole pageId set as positions.
     const rawSelected: number[] = payload.selected ?? [];
     const payloadHasPageIds = (payload.pages as any[]).some(p => typeof p.pageId === 'number');
     if (payloadHasPageIds) {
-      selected = new Set(rawSelected.filter(v => validPageIds.has(v)));
+      session.selected = new Set(rawSelected.filter(v => validPageIds.has(v)));
     } else {
       // Legacy positional: translate via index lookup against the just-rebuilt
       // pages array.
       const sel = new Set<number>();
       for (const i of rawSelected) {
-        if (i >= 0 && i < pages.length) sel.add(pages[i].pageId);
+        if (i >= 0 && i < session.pages.length) sel.add(session.pages[i].pageId);
       }
-      selected = sel;
+      session.selected = sel;
     }
-    selectedFiles = new Set(payload.selectedFiles ?? []);
-    wmSettings = { ...WM_DEFAULTS, ...payload.wmSettings };
+    session.selectedFiles = new Set(payload.selectedFiles ?? []);
+    session.wmSettings = { ...WM_DEFAULTS, ...payload.wmSettings };
     // Rebuild the watermark flat-page index against the restored files so
     // legacy positional payloads can be translated.
     wmRebuildFlatPages();
@@ -420,42 +237,29 @@ const persistor = createPersistor<PdfWorkspacePayload>({
     for (const v of payload.wmSelected ?? []) {
       if (typeof v === 'string') {
         restored.add(v);
-      } else if (typeof v === 'number' && v >= 0 && v < wmFlatPages.length) {
+      } else if (typeof v === 'number' && v >= 0 && v < session.wmFlatPages.length) {
         // Legacy: positional flat-index. Translate against the rebuilt array.
-        restored.add(wmKey(wmFlatPages[v]));
+        restored.add(wmKey(session.wmFlatPages[v]));
       }
     }
-    wmSelected = restored;
-    knownFileIds = new Set(files.map(f => f.id));
-    wmLastClicked = -1;
-    activeTool = payload.activeTool;
-    lastClickedIdx = -1;
-    history.length = 0;
-    redoStack.length = 0;
-    organizeInitialized = pages.length > 0;
-    if (files.length > 0) bumpNextFileId(Math.max(...files.map(f => f.id)) + 1);
-    syncTabsUI(activeTool);
+    session.wmSelected = restored;
+    session.knownFileIds = new Set(session.files.map(f => f.id));
+    session.wmLastClicked = -1;
+    session.activeTool = payload.activeTool;
+    session.lastClickedIdx = -1;
+    clearHistory();
+    session.organizeInitialized = session.pages.length > 0;
+    if (session.files.length > 0) bumpNextFileId(Math.max(...session.files.map(f => f.id)) + 1);
+    syncTabsUI(session.activeTool);
     renderActiveTool();
-    if (pages.length > 0) kickPageThumbs(pages);
+    if (session.pages.length > 0) kickPageThumbs(session.pages);
     return true;
   },
 });
 
-// Persistence is dirty-flagged at state-mutation sites only, NEVER inside
-// renderers. The 1s debounce inside createPersistor coalesces bursts, so the
-// cost saved by precise marking is small, but the cost paid is that every
-// new state-changing handler must remember to call markDirty.
-//
-// If you add a new affordance that mutates `files`, `pages`, `selected`,
-// `selectedFiles`, `wmSelected`, `wmSettings`, or `activeTool`, call:
-//   markDirty('files')    when the file array shape (ids/order) changes
-//   markDirty('manifest') for everything else
-//
-// Centralised mutation helpers (`onFilesMutated`, `onFilesReordered`,
-// `pushHistory`) already mark dirty on behalf of their callers, prefer
-// routing through those when possible.
-const markDirty = (scope: 'manifest' | 'files' = 'manifest') =>
+sessionHooks.dirty = (scope) =>
   scope === 'files' ? persistor.markFilesDirty() : persistor.markManifestDirty();
+sessionHooks.flatPagesRebuilt = () => wmDisposeBitmaps();
 
 function showResumePopup(stored: StoredSession<PdfWorkspacePayload>): void {
   const fileCount = stored.payload.files.length;
@@ -477,7 +281,7 @@ async function tryRestoreSession(): Promise<void> {
   if (result.status === 'orphan') showResumePopup(result.stored);
 }
 
-let activeTool: Tool = 'merge';
+
 let saveBtn: HTMLElement | null = null;
 let extractBtn: HTMLElement | null = null;
 let mobileActionBtn: HTMLElement | null = null;
@@ -700,7 +504,7 @@ const MAX_TOTAL_PAGES = 300;
 /** Called through the lazy workspace module when saving session state.
  * @runtimewired
  */
-export function getActiveTool(): Tool { return activeTool; }
+export function getActiveTool(): Tool { return session.activeTool; }
 
 /**
  * Public entry for files arriving from outside the PDF Editor UI (Web Share
@@ -762,13 +566,13 @@ export function initPdfWorkspace() {
 
   // Apply pending tool
   const tabs = document.getElementById('pdf-editor-tabs')!;
-  syncTabsUI(activeTool);
+  syncTabsUI(session.activeTool);
 
   tabs.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('.cat-tab') as HTMLButtonElement | null;
     if (!btn || btn.classList.contains('active')) return;
-    activeTool = btn.dataset.tool as Tool;
-    syncTabsUI(activeTool);
+    session.activeTool = btn.dataset.tool as Tool;
+    syncTabsUI(session.activeTool);
     renderActiveTool();
     markDirty('manifest');
   });
@@ -777,7 +581,7 @@ export function initPdfWorkspace() {
   tabs.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
     const buttons = Array.from(tabs.querySelectorAll<HTMLButtonElement>('.cat-tab'));
-    const current = buttons.findIndex(b => b.dataset.tool === activeTool);
+    const current = buttons.findIndex(b => b.dataset.tool === session.activeTool);
     if (current < 0) return;
     let next = current;
     if (e.key === 'ArrowLeft') next = (current - 1 + buttons.length) % buttons.length;
@@ -785,8 +589,8 @@ export function initPdfWorkspace() {
     else if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = buttons.length - 1;
     e.preventDefault();
-    activeTool = buttons[next].dataset.tool as Tool;
-    syncTabsUI(activeTool);
+    session.activeTool = buttons[next].dataset.tool as Tool;
+    syncTabsUI(session.activeTool);
     buttons[next].focus();
     renderActiveTool();
     markDirty('manifest');
@@ -822,32 +626,37 @@ export function initPdfWorkspace() {
   renderActiveTool();
 }
 
+function repaintAfterHistory(): void {
+  renderOrganizeView();
+  kickPageThumbs(session.pages);
+}
+
 function handleGlobalKeydown(e: KeyboardEvent) {
-  if (!initialized || activeTool !== 'organize') return;
+  if (!initialized || session.activeTool !== 'organize') return;
   // An empty grid still answers Ctrl+Z when deleting every page emptied it.
-  if (!pages.length && !history.length) return;
+  if (!session.pages.length && !history.length) return;
   const t = e.target as HTMLElement | null;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
 
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
     if (!history.length) return;
     e.preventDefault();
-    undo();
+    if (undo()) repaintAfterHistory();
   } else if (
     (e.ctrlKey || e.metaKey) &&
     (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))
   ) {
     if (!redoStack.length) return;
     e.preventDefault();
-    redo();
+    if (redo()) repaintAfterHistory();
   } else if (e.key === 'Delete' || e.key === 'Backspace') {
-    if (!selected.size) return;
+    if (!session.selected.size) return;
     e.preventDefault();
     deleteSelected();
   } else if (e.key === 'Escape') {
-    if (!selected.size) return;
+    if (!session.selected.size) return;
     e.preventDefault();
-    selected.clear();
+    session.selected.clear();
     updateSelectionVisuals();
     updateSidebar();
     syncRangeInput();
@@ -860,8 +669,8 @@ function renderActiveTool() {
   hideError();
   toolContent.innerHTML = '';
   toolContent.classList.remove('ws-empty-layout', 'ws-extract-layout');
-  if (activeTool === 'merge') renderMergeView();
-  else if (activeTool === 'watermark') renderWatermarkView();
+  if (session.activeTool === 'merge') renderMergeView();
+  else if (session.activeTool === 'watermark') renderWatermarkView();
   else renderOrganizeView();
 }
 
@@ -900,8 +709,8 @@ function makeSidebarFileRow(sf: SourceFile, opts: SidebarFileRowOpts = {}): HTML
       // for a screen reader to notice. Announced here rather than at each of
       // the four call sites, because they all remove a file the same way and
       // only differ in what they repaint afterwards.
-      announce(files.length
-        ? `Removed ${sf.name}. ${files.length} ${files.length === 1 ? 'file' : 'files'} remaining.`
+      announce(session.files.length
+        ? `Removed ${sf.name}. ${session.files.length} ${session.files.length === 1 ? 'file' : 'files'} remaining.`
         : `Removed ${sf.name}. No files left.`);
       // This button is gone with its row, so focus has to be placed somewhere
       // deliberate or it falls to <body> and the user is dumped at the top of
@@ -972,7 +781,7 @@ function makeFileBulkActions(): HTMLElement {
         label: 'Clear',
         onClick: () => {
           // Said before the reset, while there is still a count to report.
-          const n = files.length;
+          const n = session.files.length;
           resetAll();
           announce(`Cleared ${n} ${n === 1 ? 'file' : 'files'}.`);
         },
@@ -1017,7 +826,7 @@ function renderMergeView() {
   toolContent.innerHTML = '';
   toolContent.classList.remove('ws-empty-layout', 'ws-extract-layout');
 
-  if (files.length === 0) {
+  if (session.files.length === 0) {
     renderEmptyState('Drop PDFs to merge', true);
     return;
   }
@@ -1045,12 +854,12 @@ function renderMergeView() {
 
 function updateMergeContent() {
   if (!mergeGridContainer) { renderMergeView(); return; }
-  if (files.length === 0) { renderMergeView(); return; }
+  if (session.files.length === 0) { renderMergeView(); return; }
 
   sortableInstance?.destroy();
   sortableInstance = null;
   mergeGridContainer.innerHTML = '';
-  for (const sf of files) mergeGridContainer.appendChild(createFileCard(sf));
+  for (const sf of session.files) mergeGridContainer.appendChild(createFileCard(sf));
 
   const addCard = createDropzone('Drop more PDFs', true);
   addCard.classList.add('ws-file-card');
@@ -1070,10 +879,10 @@ function updateMergeContent() {
       const draggedCard = evt.item as HTMLElement;
       const draggedFid = Number(draggedCard.dataset.fileId);
       if (isNaN(draggedFid)) return;
-      stompDragSelection(selectedFiles, draggedFid, refreshMergeUi);
+      stompDragSelection(session.selectedFiles, draggedFid, refreshMergeUi);
 
-      if (selectedFiles.size > 1) {
-        applyMultiDragVisuals(mergeGridContainer!, '.ws-file-card', c => Number(c.dataset.fileId), draggedFid, selectedFiles);
+      if (session.selectedFiles.size > 1) {
+        applyMultiDragVisuals(mergeGridContainer!, '.ws-file-card', c => Number(c.dataset.fileId), draggedFid, session.selectedFiles);
       }
     },
     onEnd: (evt) => {
@@ -1083,13 +892,13 @@ function updateMergeContent() {
       const draggedCard = evt.item as HTMLElement;
       const draggedFid = Number(draggedCard.dataset.fileId);
 
-      if (selectedFiles.size > 1) {
-        const movingSet = new Set(selectedFiles);
-        const moving = files.filter(f => movingSet.has(f.id));
+      if (session.selectedFiles.size > 1) {
+        const movingSet = new Set(session.selectedFiles);
+        const moving = session.files.filter(f => movingSet.has(f.id));
         const domOrder = [...mergeGridContainer!.querySelectorAll<HTMLElement>('.ws-file-card:not(.ws-dropzone)')]
           .map(c => Number(c.dataset.fileId));
         const dropDomIdx = domOrder.indexOf(draggedFid);
-        const kept = files.filter(f => !movingSet.has(f.id));
+        const kept = session.files.filter(f => !movingSet.has(f.id));
         const prevInDom = dropDomIdx > 0 ? domOrder[dropDomIdx - 1] : null;
         let insertAt = 0;
         if (prevInDom != null && !movingSet.has(prevInDom)) {
@@ -1103,14 +912,14 @@ function updateMergeContent() {
           }
         }
         kept.splice(insertAt, 0, ...moving);
-        files = kept;
+        session.files = kept;
         onFilesReordered();
         updateMergeContent();
         return;
       }
 
-      const [moved] = files.splice(evt.oldIndex, 1);
-      files.splice(evt.newIndex, 0, moved);
+      const [moved] = session.files.splice(evt.oldIndex, 1);
+      session.files.splice(evt.newIndex, 0, moved);
       onFilesReordered();
       // Sortable already moved the DOM, keep the cards in place, just refresh
       // the sidebar (file-letter labels depend on order) and retune the delay
@@ -1124,8 +933,8 @@ function updateMergeContent() {
 
   if (mobileActionBtn) {
     mobileActionBtn.textContent = 'Merge PDF';
-    mobileActionBtn.classList.toggle('disabled', files.length < 2);
-    if (files.length < 2) mobileActionBtn.setAttribute('aria-disabled', 'true');
+    mobileActionBtn.classList.toggle('disabled', session.files.length < 2);
+    if (session.files.length < 2) mobileActionBtn.setAttribute('aria-disabled', 'true');
     else mobileActionBtn.removeAttribute('aria-disabled');
   }
 
@@ -1135,24 +944,24 @@ function updateMergeContent() {
 function updateMergeSidebarContent(sidebar: HTMLElement) {
   sidebar.innerHTML = '';
 
-  const total = files.reduce((s, f) => s + f.pageCount, 0);
-  const countText = `${files.length} file${files.length !== 1 ? 's' : ''} · ${total} page${total !== 1 ? 's' : ''}`;
+  const total = session.files.reduce((s, f) => s + f.pageCount, 0);
+  const countText = `${session.files.length} file${session.files.length !== 1 ? 's' : ''} · ${total} page${total !== 1 ? 's' : ''}`;
   const countRow = el('div', { className: 'ws-sidebar-count-row' });
   countRow.appendChild(el('p', { className: 'ws-sidebar-count', textContent: countText }));
   countRow.appendChild(makeFileBulkActions());
   sidebar.appendChild(countRow);
 
   const fileList = el('div', { className: 'ws-sidebar-files' });
-  for (const sf of files) {
-    const isMulti = files.length > 1;
+  for (const sf of session.files) {
+    const isMulti = session.files.length > 1;
     fileList.appendChild(makeSidebarFileRow(sf, {
-      letter: isMulti ? String.fromCharCode(65 + (files.indexOf(sf) % 26)) : undefined,
+      letter: isMulti ? String.fromCharCode(65 + (session.files.indexOf(sf) % 26)) : undefined,
       meta: isMulti ? `${sf.pageCount} page${sf.pageCount !== 1 ? 's' : ''} · ${formatBytes(sf.size)}` : undefined,
       onRemove: () => {
-        files = files.filter(f => f.id !== sf.id);
+        session.files = session.files.filter(f => f.id !== sf.id);
         onFilesMutated();
         updateMergeContent();
-        if (files.length) kickMergeThumbs();
+        if (session.files.length) kickMergeThumbs();
       },
     }));
   }
@@ -1161,34 +970,34 @@ function updateMergeSidebarContent(sidebar: HTMLElement) {
 
   const bottom = el('div', { className: 'ws-sidebar-bottom' });
 
-  if (selectedFiles.size > 0) {
+  if (session.selectedFiles.size > 0) {
     const removeBtn = el('button', {
       className: 'ws-btn ws-action-btn ws-action-full',
-      textContent: `Remove ${selectedFiles.size} file${selectedFiles.size !== 1 ? 's' : ''}`,
+      textContent: `Remove ${session.selectedFiles.size} file${session.selectedFiles.size !== 1 ? 's' : ''}`,
     });
     removeBtn.addEventListener('click', handleRemoveSelectedFiles);
     bottom.appendChild(removeBtn);
   }
 
   const mergeBtn = el('button', { className: 'btn-primary ws-action-btn ws-action-full', textContent: 'Merge PDF' });
-  if (files.length < 2) { mergeBtn.classList.add('disabled'); mergeBtn.setAttribute('aria-disabled', 'true'); }
+  if (session.files.length < 2) { mergeBtn.classList.add('disabled'); mergeBtn.setAttribute('aria-disabled', 'true'); }
   mergeBtn.addEventListener('click', handleMerge);
   bottom.appendChild(mergeBtn);
   sidebar.appendChild(bottom);
 }
 
 function handleRemoveSelectedFiles(): void {
-  if (!selectedFiles.size) return;
-  files = files.filter(f => !selectedFiles.has(f.id));
+  if (!session.selectedFiles.size) return;
+  session.files = session.files.filter(f => !session.selectedFiles.has(f.id));
   onFilesMutated();
   updateMergeContent();
-  if (files.length) kickMergeThumbs();
+  if (session.files.length) kickMergeThumbs();
 }
 
 async function handleMerge() {
-  if (files.length < 2) return;
+  if (session.files.length < 2) return;
   await runWithPopup('Merging', 'Stitching your pages into one PDF. This only takes a moment.', 'Merge failed. Try removing a file and re-adding it.', async (signal) => {
-    const r = await merge(files, signal);
+    const r = await merge(session.files, signal);
     await setPdfResult([{ bytes: r.bytes, name: r.name }], null);
     return r;
   }, (r) => {
@@ -1202,16 +1011,16 @@ async function handleMerge() {
 function createFileCard(sf: SourceFile): HTMLElement {
   const card = el('div', { className: 'ws-file-card' });
   card.dataset.fileId = String(sf.id);
-  if (selectedFiles.has(sf.id)) card.classList.add('ws-file-selected');
+  if (session.selectedFiles.has(sf.id)) card.classList.add('ws-file-selected');
   card.setAttribute('role', 'button');
   card.setAttribute('tabindex', '0');
-  card.setAttribute('aria-pressed', String(selectedFiles.has(sf.id)));
+  card.setAttribute('aria-pressed', String(session.selectedFiles.has(sf.id)));
   card.setAttribute('aria-label', sf.name);
   card.addEventListener('contextmenu', (e) => e.preventDefault());
   card.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('.ws-file-remove, .ws-file-list-remove')) return;
-    if (selectedFiles.has(sf.id)) selectedFiles.delete(sf.id);
-    else selectedFiles.add(sf.id);
+    if (session.selectedFiles.has(sf.id)) session.selectedFiles.delete(sf.id);
+    else session.selectedFiles.add(sf.id);
     updateMergeContent();
     markDirty('manifest');
   });
@@ -1226,8 +1035,8 @@ function createFileCard(sf: SourceFile): HTMLElement {
 
   card.appendChild(thumbWrap);
 
-  if (files.length > 1) {
-    const idx = files.indexOf(sf);
+  if (session.files.length > 1) {
+    const idx = session.files.indexOf(sf);
     const letter = String.fromCharCode(65 + (idx % 26));
     card.appendChild(el('span', { className: 'ws-file-badge floating-card-surface', textContent: letter }));
   }
@@ -1240,10 +1049,10 @@ function createFileCard(sf: SourceFile): HTMLElement {
   const removeBtn = el('button', { className: 'icon-btn ws-hover-reveal ws-file-remove floating-card-surface', innerHTML: Icons.x(), ariaLabel: 'Remove' });
   removeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    files = files.filter(f => f.id !== sf.id);
+    session.files = session.files.filter(f => f.id !== sf.id);
     onFilesMutated();
     updateMergeContent();
-    if (files.length) kickMergeThumbs();
+    if (session.files.length) kickMergeThumbs();
   });
   card.appendChild(removeBtn);
 
@@ -1253,7 +1062,7 @@ function createFileCard(sf: SourceFile): HTMLElement {
 const PAGE_THUMB_WIDTH = 320;
 
 function kickMergeThumbs() {
-  for (const sf of files) {
+  for (const sf of session.files) {
     if (sf.firstPageThumb) continue;
     const gen = renderGeneration;
     queueRender(sf.bytes, 1, (url) => {
@@ -1262,7 +1071,7 @@ function kickMergeThumbs() {
       if (gen !== renderGeneration) return;
       sf.firstPageThumb = url;
       const cards = toolContent.querySelectorAll('.ws-file-card');
-      const idx = files.indexOf(sf);
+      const idx = session.files.indexOf(sf);
       if (idx >= 0 && cards[idx]) {
         const thumb = cards[idx].querySelector('.ws-file-thumb');
         if (thumb) setThumb(thumb, url);
@@ -1276,7 +1085,7 @@ function appendMobileToolbar_merge(_gridCard: HTMLElement) {
   const iconBtn = el('button', { className: 'icon-btn ws-toolbar-icon', ariaLabel: 'More options' });
   iconBtn.innerHTML = MORE_SVG;
   const actionBtn = el('button', { className: 'btn-primary toolbar-primary ws-toolbar-action', textContent: 'Merge PDF' });
-  if (files.length < 2) { actionBtn.classList.add('disabled'); actionBtn.setAttribute('aria-disabled', 'true'); }
+  if (session.files.length < 2) { actionBtn.classList.add('disabled'); actionBtn.setAttribute('aria-disabled', 'true'); }
   actionBtn.addEventListener('click', handleMerge);
   toolbar.appendChild(actionBtn);
   toolbar.appendChild(iconBtn);
@@ -1295,28 +1104,6 @@ function appendMobileToolbar_merge(_gridCard: HTMLElement) {
   document.body.appendChild(tray);
 }
 
-// ---------------------------------------------------------------------------
-// WATERMARK VIEW: apply a text watermark to selected pages
-// ---------------------------------------------------------------------------
-
-interface WmSettings {
-  text: string;
-  fontSize: number;
-  colorHex: string;
-  opacity: number;        // 0-1
-  rotation: number;       // degrees
-  repeat: boolean;
-}
-
-const WM_DEFAULTS: WmSettings = {
-  text: 'CONFIDENTIAL',
-  fontSize: WATERMARK_DEFAULTS.fontSize,
-  colorHex: WATERMARK_DEFAULTS.colorHex,
-  opacity: WATERMARK_DEFAULTS.opacity,
-  rotation: WATERMARK_DEFAULTS.rotationDegrees,
-  repeat: WATERMARK_DEFAULTS.repeat,
-};
-
 /**
  * The style half of WmSettings. `text` is deliberately absent: it is the
  * user's own words, and a reset that wiped it mid-edit would cost more than
@@ -1324,7 +1111,7 @@ const WM_DEFAULTS: WmSettings = {
  */
 const WM_STYLE_KEYS = ['fontSize', 'colorHex', 'opacity', 'rotation', 'repeat'] as const;
 
-const wmStyleIsDefault = () => WM_STYLE_KEYS.every(k => wmSettings[k] === WM_DEFAULTS[k]);
+const wmStyleIsDefault = () => WM_STYLE_KEYS.every(k => session.wmSettings[k] === WM_DEFAULTS[k]);
 
 /**
  * Push wmSettings back into every mounted style control.
@@ -1337,16 +1124,16 @@ function wmSyncStyleInputs() {
   const set = (selector: string, value: string) =>
     document.querySelectorAll<HTMLInputElement>(selector).forEach(i => { i.value = value; });
   // Each slider row carries data-wm; its slider and numeric twin take the same string.
-  set('[data-wm="size"] input', String(wmSettings.fontSize));
-  set('[data-wm="opacity"] input', String(Math.round(wmSettings.opacity * 100)));
-  set('[data-wm="rotation"] input', String(wmSettings.rotation));
-  set('.ws-wm-color-hex, .ws-wm-color-swatch', wmSettings.colorHex);
+  set('[data-wm="size"] input', String(session.wmSettings.fontSize));
+  set('[data-wm="opacity"] input', String(Math.round(session.wmSettings.opacity * 100)));
+  set('[data-wm="rotation"] input', String(session.wmSettings.rotation));
+  set('.ws-wm-color-hex, .ws-wm-color-swatch', session.wmSettings.colorHex);
   document.querySelectorAll<HTMLInputElement>('.ws-wm-color-hex').forEach(i => {
     i.classList.remove('ws-input-error');
     i.removeAttribute('aria-invalid');
   });
   document.querySelectorAll<HTMLInputElement>('.ws-wm-repeat-checkbox')
-    .forEach(c => { c.checked = wmSettings.repeat; });
+    .forEach(c => { c.checked = session.wmSettings.repeat; });
 }
 
 /**
@@ -1360,18 +1147,16 @@ function wmStyleChanged() {
     .forEach(row => { row.hidden = wmStyleIsDefault(); });
 }
 
-interface WmPageEntry { fileId: number; pageNum: number; }
 
-let wmSettings: WmSettings = { ...WM_DEFAULTS };
-let wmFlatPages: WmPageEntry[] = [];
+
 // Selection is keyed by `${fileId}:${pageNum}` so it survives any change to
 // flat-index ordering. wmFlatPages stays as the visual surrogate; helpers
 // translate between idx and key.
-let wmSelected: Set<string> = new Set();
+
 // Tracks which file ids existed at the last mutation so onFilesMutated can
 // auto-include new files' pages and prune removed files' keys.
-let knownFileIds: Set<number> = new Set();
-let wmLastClicked = -1;                     // for shift-click range
+
+                     // for shift-click range
 let wmTextEncodeFont: { font: any; doc: PDFDocument } | null = null;
 let wmGridEl: HTMLElement | null = null;
 let wmObserver: IntersectionObserver | null = null;
@@ -1393,131 +1178,10 @@ let watermarkMobileTray: HTMLElement | null = null;
 // mobile when the tray hasn't been opened yet).
 let wmPanelSeq = 0;
 
-function wmKey(entry: WmPageEntry): string { return `${entry.fileId}:${entry.pageNum}`; }
-function fileIdFromWmKey(key: string): number { return Number(key.slice(0, key.indexOf(':'))); }
-function wmIsSelected(idx: number): boolean {
-  const entry = wmFlatPages[idx];
-  return !!entry && wmSelected.has(wmKey(entry));
-}
-function wmSelectIdx(idx: number): void {
-  const entry = wmFlatPages[idx];
-  if (entry) wmSelected.add(wmKey(entry));
-}
-function wmDeselectIdx(idx: number): void {
-  const entry = wmFlatPages[idx];
-  if (entry) wmSelected.delete(wmKey(entry));
-}
-function wmSelectedSize(): number {
-  let n = 0;
-  for (const e of wmFlatPages) if (wmSelected.has(wmKey(e))) n++;
-  return n;
-}
-function wmAllKeys(): Set<string> {
-  return new Set(wmFlatPages.map(wmKey));
-}
-
-/** Page numbers (1-indexed) of `sf` that the user has selected. */
-function wmEffectivePagesFor(sf: SourceFile): number[] {
-  const set = new Set<number>();
-  for (let p = 1; p <= sf.pageCount; p++) {
-    if (wmSelected.has(`${sf.id}:${p}`)) set.add(p);
-  }
-  return [...set].sort((a, b) => a - b);
-}
-
-/** Range string view of selection over flat-page positions (1-indexed). */
-function wmSelectedToRangeString(): string {
-  const indices = new Set<number>();
-  wmFlatPages.forEach((_, i) => { if (wmIsSelected(i)) indices.add(i); });
-  return setToRangeString(indices, wmFlatPages.length);
-}
-
-/**
- * Parse a flat-index range string like "1-5, 8" into a Set of `${fileId}:${pageNum}`
- * keys, looking up each 1-indexed flat position in the current `wmFlatPages`.
- * Returns null if the syntax is invalid.
- */
-function wmParseRangeToSelection(text: string): Set<string> | null {
-  const oneIndexed = parsePageRange(text, wmFlatPages.length);
-  if (!oneIndexed) return null;
-  const keys = new Set<string>();
-  for (const n of oneIndexed) {
-    const entry = wmFlatPages[n - 1];
-    if (entry) keys.add(wmKey(entry));
-  }
-  return keys;
-}
-
-/**
- * Reconcile `wmSelected` against the current `files` array:
- * - drop keys for removed files
- * - auto-include all keys for newly-added files (Default-selected on add)
- * - keys for surviving files pass through untouched
- *
- * Idempotent: safe to call multiple times. Driven off `knownFileIds` so the
- * delta is exact - adding a file in any tab triggers the auto-include exactly
- * once, on the first call after that file appeared.
- */
-function applyWmFileDelta(addedFiles: SourceFile[], removedFileIds: Set<number>): void {
-  for (const key of wmSelected) {
-    if (removedFileIds.has(fileIdFromWmKey(key))) wmSelected.delete(key);
-  }
-  for (const f of addedFiles) {
-    for (let p = 1; p <= f.pageCount; p++) wmSelected.add(`${f.id}:${p}`);
-  }
-}
-
-function wmSyncWithFiles(): void {
-  const fileIds = new Set(files.map(f => f.id));
-  const removedFileIds = new Set([...knownFileIds].filter(id => !fileIds.has(id)));
-  const addedFiles = files.filter(f => !knownFileIds.has(f.id));
-  applyWmFileDelta(addedFiles, removedFileIds);
-  knownFileIds = fileIds;
-}
-
-function wmRebuildFlatPages() {
-  // Idempotent: only rebuild when files actually changed shape, so re-entering
-  // the watermark tab doesn't blow away the rendered-thumbnail cache.
-  const expectedLen = files.reduce((s, f) => s + f.pageCount, 0);
-  let unchanged = wmFlatPages.length === expectedLen;
-  if (unchanged) {
-    let i = 0;
-    outer: for (const f of files) {
-      for (let p = 1; p <= f.pageCount; p++) {
-        const cur = wmFlatPages[i];
-        if (!cur || cur.fileId !== f.id || cur.pageNum !== p) { unchanged = false; break outer; }
-        i++;
-      }
-    }
-  }
-  if (unchanged) return;
-
-  wmFlatPages = [];
-  for (const f of files) {
-    for (let p = 1; p <= f.pageCount; p++) {
-      wmFlatPages.push({ fileId: f.id, pageNum: p });
-    }
-  }
-  // Flat order changed. Bitmaps are keyed by (fileId, pageNum) and fileId is
-  // monotonic, so on file removal the entries are unreachable and would leak
-  // (each holds a GPU ImageBitmap). Drop them.
-  wmDisposeBitmaps();
-}
-
 /** Close every cached `ImageBitmap` and empty the map. */
 function wmDisposeBitmaps() {
   for (const v of wmBaseBitmaps.values()) v.bitmap.close?.();
   wmBaseBitmaps.clear();
-}
-
-/** Badge: `1` (single file) or `A1` (multi-file, letter = upload order). */
-function wmBadgeText(idx: number): string {
-  const entry = wmFlatPages[idx];
-  if (!entry) return '';
-  if (files.length <= 1) return String(entry.pageNum);
-  const fileIdx = files.findIndex(f => f.id === entry.fileId);
-  const letter = String.fromCharCode(65 + (fileIdx % 26));
-  return `${letter}${entry.pageNum}`;
 }
 
 function wmResetForFiles() {
@@ -1526,7 +1190,7 @@ function wmResetForFiles() {
   // a no-op if onFilesMutated already ran.
   wmSyncWithFiles();
   wmRebuildFlatPages();
-  wmLastClicked = -1;
+  session.wmLastClicked = -1;
 }
 
 async function wmEnsureEncodeFont(): Promise<any | null> {
@@ -1546,20 +1210,20 @@ async function wmEnsureEncodeFont(): Promise<any | null> {
 let _wmTextEncodeProbe: { text: string; bad: boolean } | null = null;
 function wmTextHasInvalidChars(): boolean {
   if (!wmTextEncodeFont) return false;
-  if (_wmTextEncodeProbe?.text === wmSettings.text) return _wmTextEncodeProbe.bad;
+  if (_wmTextEncodeProbe?.text === session.wmSettings.text) return _wmTextEncodeProbe.bad;
   let bad = false;
-  try { wmTextEncodeFont.font.encodeText(wmSettings.text); } catch { bad = true; }
-  _wmTextEncodeProbe = { text: wmSettings.text, bad };
+  try { wmTextEncodeFont.font.encodeText(session.wmSettings.text); } catch { bad = true; }
+  _wmTextEncodeProbe = { text: session.wmSettings.text, bad };
   return bad;
 }
 
 /** True iff Export will actually stamp pages (text set AND at least one page picked). */
 function wmWillStamp(): boolean {
-  return wmSettings.text.trim().length > 0 && wmSelectedSize() > 0;
+  return session.wmSettings.text.trim().length > 0 && wmSelectedSize() > 0;
 }
 
 function wmDownloadDisabled(): { disabled: boolean; reason?: string } {
-  if (files.length === 0) return { disabled: true, reason: 'Add a PDF first' };
+  if (session.files.length === 0) return { disabled: true, reason: 'Add a PDF first' };
   // Invalid chars only block when we'd actually render text - empty text or
   // empty selection both fall through to source-PDF passthrough.
   if (wmWillStamp() && wmTextHasInvalidChars()) {
@@ -1569,15 +1233,15 @@ function wmDownloadDisabled(): { disabled: boolean; reason?: string } {
 }
 
 function handleWmTextInput(ti: HTMLInputElement) {
-  wmSettings.text = ti.value;
+  session.wmSettings.text = ti.value;
   markDirty('manifest');
-  const trimmed = wmSettings.text.trim();
+  const trimmed = session.wmSettings.text.trim();
   const charsInvalid = trimmed ? wmTextHasInvalidChars() : false;
   const empty = !trimmed;
   // chars-invalid is the only state that should paint the destructive ring;
   // empty is informational, not an error.
   document.querySelectorAll<HTMLInputElement>('.ws-wm-text-input').forEach(el => {
-    if (el !== ti && el.value !== wmSettings.text) el.value = wmSettings.text;
+    if (el !== ti && el.value !== session.wmSettings.text) el.value = session.wmSettings.text;
     el.classList.toggle('ws-input-error', charsInvalid);
     if (charsInvalid) el.setAttribute('aria-invalid', 'true');
     else el.removeAttribute('aria-invalid');
@@ -1641,26 +1305,26 @@ type WmFrame = {
 function wmBuildFrame(): WmFrame | null {
   const font = wmTextEncodeFont?.font;
   if (!font) return null;
-  if (!wmSettings.text.trim() || wmTextHasInvalidChars()) return null;
+  if (!session.wmSettings.text.trim() || wmTextHasInvalidChars()) return null;
   let color: { r: number; g: number; b: number };
-  try { color = hexToRgb(wmSettings.colorHex); } catch { color = { r: 0.5, g: 0.5, b: 0.5 }; }
+  try { color = hexToRgb(session.wmSettings.colorHex); } catch { color = { r: 0.5, g: 0.5, b: 0.5 }; }
   return {
-    text: wmSettings.text,
-    fontSize: wmSettings.fontSize,
-    opacity: wmSettings.opacity,
-    rotation: wmSettings.rotation,
-    repeat: wmSettings.repeat,
-    wmW: font.widthOfTextAtSize(wmSettings.text, wmSettings.fontSize),
-    wmH: font.heightAtSize(wmSettings.fontSize),
+    text: session.wmSettings.text,
+    fontSize: session.wmSettings.fontSize,
+    opacity: session.wmSettings.opacity,
+    rotation: session.wmSettings.rotation,
+    repeat: session.wmSettings.repeat,
+    wmW: font.widthOfTextAtSize(session.wmSettings.text, session.wmSettings.fontSize),
+    wmH: font.heightAtSize(session.wmSettings.fontSize),
     fillStyle: `rgb(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)})`,
-    radCanvas: -(wmSettings.rotation * Math.PI) / 180,
+    radCanvas: -(session.wmSettings.rotation * Math.PI) / 180,
     tileCache: new Map(),
   };
 }
 
 function wmFlushRedraw() {
   if (!wmGridEl) return;
-  const noText = !wmSettings.text.trim() || wmTextHasInvalidChars();
+  const noText = !session.wmSettings.text.trim() || wmTextHasInvalidChars();
   wmGridEl.classList.toggle('ws-wm-no-overlay', noText);
   // Font not loaded yet: kick the load and redraw once it's ready. Base
   // bitmaps still paint this frame because they don't need the font.
@@ -1675,9 +1339,9 @@ function wmFlushRedraw() {
 }
 
 async function wmRenderCard(idx: number, frame: WmFrame | null) {
-  const entry = wmFlatPages[idx];
+  const entry = session.wmFlatPages[idx];
   if (!entry || !wmGridEl) return;
-  const sf = files.find(f => f.id === entry.fileId);
+  const sf = session.files.find(f => f.id === entry.fileId);
   const card = wmGridEl.querySelector<HTMLElement>(`[data-wm-flat-idx="${idx}"]`);
   const thumb = card?.querySelector<HTMLElement>('.ws-page-thumb');
   if (!sf || !card || !thumb) return;
@@ -1690,7 +1354,7 @@ async function wmRenderCard(idx: number, frame: WmFrame | null) {
       if (!result) return;
       // File mutation may have invalidated the entry mid-render. Drop the
       // bitmap rather than caching against a stale (fileId, pageNum) pair.
-      const stillThere = wmFlatPages[idx];
+      const stillThere = session.wmFlatPages[idx];
       if (!stillThere || stillThere.fileId !== entry.fileId || stillThere.pageNum !== entry.pageNum) {
         result.bitmap.close?.();
         return;
@@ -1794,7 +1458,7 @@ function renderWatermarkView() {
 
   wmResetForFiles();
 
-  if (files.length === 0) {
+  if (session.files.length === 0) {
     renderEmptyState('Drop PDFs to watermark', true);
     return;
   }
@@ -1807,7 +1471,7 @@ function renderWatermarkView() {
 
   // ---- Left: 2-col page grid (Organize-style, capped at 2 cols) ----
   const grid = el('div', { className: 'ws-wm-page-grid' });
-  wmFlatPages.forEach((_entry, idx) => {
+  session.wmFlatPages.forEach((_entry, idx) => {
     const card = el('div', {
       className: 'ws-page-card ws-wm-page-card',
       dataset: { wmFlatIdx: String(idx) },
@@ -1887,7 +1551,7 @@ function appendMobileToolbar_watermark(_gridCard: HTMLElement) {
   const quickInput = el('input', {
     type: 'text',
     className: 'ws-wm-text-input ws-prefix-input__field',
-    value: wmSettings.text,
+    value: session.wmSettings.text,
     maxLength: 200,
     placeholder: 'Watermark text',
     ariaLabel: 'Watermark text',
@@ -1943,15 +1607,15 @@ function wmUpdateSelectionVisuals() {
 
 /** Toggle / shift-range select and propagate to inputs + render. */
 function wmToggleSelection(idx: number, shift: boolean) {
-  if (shift && wmLastClicked >= 0) {
-    const lo = Math.min(idx, wmLastClicked);
-    const hi = Math.max(idx, wmLastClicked);
+  if (shift && session.wmLastClicked >= 0) {
+    const lo = Math.min(idx, session.wmLastClicked);
+    const hi = Math.max(idx, session.wmLastClicked);
     for (let i = lo; i <= hi; i++) wmSelectIdx(i);
   } else {
     if (wmIsSelected(idx)) wmDeselectIdx(idx);
     else wmSelectIdx(idx);
   }
-  wmLastClicked = idx;
+  session.wmLastClicked = idx;
   wmUpdateSelectionVisuals();
   wmSyncRangeInputs();
   rebuildWatermarkPanelDownloadState();
@@ -1961,7 +1625,7 @@ function wmToggleSelection(idx: number, shift: boolean) {
 
 function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) {
   panel.innerHTML = '';
-  if (files.length === 0) return;
+  if (session.files.length === 0) return;
   const seq = ++wmPanelSeq;
   const textErrId = `wm-text-err-${seq}`;
   const statusId = `wm-status-${seq}`;
@@ -1969,10 +1633,10 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
   const colorLblId = `wm-lbl-color-${seq}`;
 
   // ---- BLOCK 1: count-row + file list (matches Merge / Organize sidebars) ----
-  const isMulti = files.length > 1;
-  const totalAcrossFiles = files.reduce((s, f) => s + f.pageCount, 0);
+  const isMulti = session.files.length > 1;
+  const totalAcrossFiles = session.files.reduce((s, f) => s + f.pageCount, 0);
   const countText = isMulti
-    ? `${files.length} file${files.length !== 1 ? 's' : ''} · ${totalAcrossFiles} page${totalAcrossFiles !== 1 ? 's' : ''}`
+    ? `${session.files.length} file${session.files.length !== 1 ? 's' : ''} · ${totalAcrossFiles} page${totalAcrossFiles !== 1 ? 's' : ''}`
     : `${totalAcrossFiles} page${totalAcrossFiles !== 1 ? 's' : ''}`;
   const countRow = el('div', { className: 'ws-sidebar-count-row' });
   countRow.appendChild(el('p', { className: 'ws-sidebar-count', textContent: countText }));
@@ -1980,12 +1644,12 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
   panel.appendChild(countRow);
 
   const fileList = el('div', { className: 'ws-sidebar-files' });
-  files.forEach((f, idx) => {
+  session.files.forEach((f, idx) => {
     fileList.appendChild(makeSidebarFileRow(f, {
       letter: isMulti ? String.fromCharCode(65 + (idx % 26)) : undefined,
       meta: isMulti ? `${f.pageCount} page${f.pageCount !== 1 ? 's' : ''} · ${formatBytes(f.size)}` : undefined,
       onRemove: () => {
-        files = files.filter(x => x.id !== f.id);
+        session.files = session.files.filter(x => x.id !== f.id);
         onFilesMutated();
         withTrayPreserved(renderActiveTool);
       },
@@ -2012,7 +1676,7 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
   ri.addEventListener('input', () => {
     const text = ri.value.trim();
     if (!text) {
-      wmSelected.clear();
+      session.wmSelected.clear();
       ri.classList.remove('ws-input-error');
       ri.removeAttribute('aria-invalid');
       wmUpdateSelectionVisuals();
@@ -2030,7 +1694,7 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
     }
     ri.classList.remove('ws-input-error');
     ri.removeAttribute('aria-invalid');
-    wmSelected = parsed;
+    session.wmSelected = parsed;
     wmUpdateSelectionVisuals();
     rebuildWatermarkPanelDownloadState();
     wmKickVisible();
@@ -2041,7 +1705,7 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
   const btnRow = el('div', { className: 'ws-sidebar-btn-row' });
   const selectAllBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Select all' });
   selectAllBtn.addEventListener('click', () => {
-    wmSelected = wmAllKeys();
+    session.wmSelected = wmAllKeys();
     wmUpdateSelectionVisuals();
     wmSyncRangeInputs();
     rebuildWatermarkPanelDownloadState();
@@ -2050,7 +1714,7 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
   });
   const deselectBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Deselect all' });
   deselectBtn.addEventListener('click', () => {
-    wmSelected.clear();
+    session.wmSelected.clear();
     wmUpdateSelectionVisuals();
     wmSyncRangeInputs();
     rebuildWatermarkPanelDownloadState();
@@ -2074,7 +1738,7 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
     const ti = el('input', {
       type: 'text',
       className: 'ws-range-input ws-wm-text-input',
-      value: wmSettings.text,
+      value: session.wmSettings.text,
       maxLength: 200,
       placeholder: 'Watermark text',
       'aria-label': 'Watermark text',
@@ -2123,28 +1787,28 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
 
   styleBody.appendChild(makeWmSlider({
     label: 'Size', key: 'size',
-    min: 8, max: 256, step: 1, value: wmSettings.fontSize,
+    min: 8, max: 256, step: 1, value: session.wmSettings.fontSize,
     unit: 'pt',
-    onChange: v => { wmSettings.fontSize = v; wmStyleChanged(); },
+    onChange: v => { session.wmSettings.fontSize = v; wmStyleChanged(); },
   }));
 
-  styleBody.appendChild(makeWmColorRow(wmSettings.colorHex, hex => {
-    wmSettings.colorHex = hex;
+  styleBody.appendChild(makeWmColorRow(session.wmSettings.colorHex, hex => {
+    session.wmSettings.colorHex = hex;
     wmStyleChanged();
   }, colorLblId));
 
   styleBody.appendChild(makeWmSlider({
     label: 'Opacity', key: 'opacity',
-    min: 0, max: 100, step: 1, value: Math.round(wmSettings.opacity * 100),
+    min: 0, max: 100, step: 1, value: Math.round(session.wmSettings.opacity * 100),
     unit: '%',
-    onChange: v => { wmSettings.opacity = Math.max(0, Math.min(1, v / 100)); wmStyleChanged(); },
+    onChange: v => { session.wmSettings.opacity = Math.max(0, Math.min(1, v / 100)); wmStyleChanged(); },
   }));
 
   styleBody.appendChild(makeWmSlider({
     label: 'Rotation', key: 'rotation',
-    min: -90, max: 90, step: 1, value: wmSettings.rotation,
+    min: -90, max: 90, step: 1, value: session.wmSettings.rotation,
     unit: '°',
-    onChange: v => { wmSettings.rotation = v; wmStyleChanged(); },
+    onChange: v => { session.wmSettings.rotation = v; wmStyleChanged(); },
   }));
 
   // Repeat toggle, single zero-config switch.
@@ -2153,11 +1817,11 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
   // in sync via a single source: the visible <span>.
   const repeatRow = el('label', { className: 'ws-wm-repeat-row' });
   const repeatChk = el('input', { type: 'checkbox', className: 'ws-wm-repeat-checkbox' }) as HTMLInputElement;
-  repeatChk.checked = wmSettings.repeat;
+  repeatChk.checked = session.wmSettings.repeat;
   repeatChk.addEventListener('change', () => {
-    wmSettings.repeat = repeatChk.checked;
+    session.wmSettings.repeat = repeatChk.checked;
     document.querySelectorAll<HTMLInputElement>('.ws-wm-repeat-checkbox').forEach(c => {
-      if (c !== repeatChk) c.checked = wmSettings.repeat;
+      if (c !== repeatChk) c.checked = session.wmSettings.repeat;
     });
     wmStyleChanged();
   });
@@ -2171,11 +1835,11 @@ function buildWatermarkPanel(panel: HTMLElement, opts: { tray?: boolean } = {}) 
   const resetRow = el('div', { className: 'ws-sidebar-btn-row ws-wm-reset-row' });
   const resetBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Reset style' });
   resetBtn.addEventListener('click', () => {
-    wmSettings.fontSize = WM_DEFAULTS.fontSize;
-    wmSettings.colorHex = WM_DEFAULTS.colorHex;
-    wmSettings.opacity = WM_DEFAULTS.opacity;
-    wmSettings.rotation = WM_DEFAULTS.rotation;
-    wmSettings.repeat = WM_DEFAULTS.repeat;
+    session.wmSettings.fontSize = WM_DEFAULTS.fontSize;
+    session.wmSettings.colorHex = WM_DEFAULTS.colorHex;
+    session.wmSettings.opacity = WM_DEFAULTS.opacity;
+    session.wmSettings.rotation = WM_DEFAULTS.rotation;
+    session.wmSettings.repeat = WM_DEFAULTS.repeat;
     wmSyncStyleInputs();
     // The row is about to hide itself, which would strand focus on <body>.
     // Hand it to the control above rather than dumping the user at the top
@@ -2360,20 +2024,20 @@ function makeWmColorRow(initial: string, onChange: (hex: string) => void, labelI
 }
 
 async function handleWatermarkExport() {
-  if (files.length === 0) return;
+  if (session.files.length === 0) return;
   const state = wmDownloadDisabled();
   if (state.disabled) {
     showError(state.reason ?? 'Cannot export');
     return;
   }
 
-  if (files.length === 1) {
+  if (session.files.length === 1) {
     void doWatermarkExportPerSource();
     return;
   }
 
   showExportSplitModal({
-    title: (() => { const n = files.reduce((s, f) => s + f.pageCount, 0); return `Export ${n} page${n !== 1 ? 's' : ''} as`; })(),
+    title: (() => { const n = session.files.reduce((s, f) => s + f.pageCount, 0); return `Export ${n} page${n !== 1 ? 's' : ''} as`; })(),
     combinedLabel: 'Combined PDF',
     splitLabel: 'One PDF per source file',
     primary: 'split',
@@ -2387,7 +2051,7 @@ async function doWatermarkExportPerSource() {
 
   let color;
   try {
-    color = hexToRgb(wmSettings.colorHex);
+    color = hexToRgb(session.wmSettings.colorHex);
   } catch (e: any) {
     showError(e?.message || 'Invalid color');
     return;
@@ -2396,16 +2060,16 @@ async function doWatermarkExportPerSource() {
   // Per-file: stamp the selected pages of each file. Files with no selected
   // pages are skipped (they'd just be passthroughs).
   const tasks: Array<{ file: SourceFile; opts: PdfWatermarkOptions }> = [];
-  for (const f of files) {
+  for (const f of session.files) {
     const pageNums = wmEffectivePagesFor(f);
     if (pageNums.length === 0) continue;
     tasks.push({
       file: f,
       opts: {
-        source: { type: 'text', text: wmSettings.text, fontSize: wmSettings.fontSize, color },
-        opacity: wmSettings.opacity,
-        rotationDegrees: wmSettings.rotation,
-        repeat: wmSettings.repeat,
+        source: { type: 'text', text: session.wmSettings.text, fontSize: session.wmSettings.fontSize, color },
+        opacity: session.wmSettings.opacity,
+        rotationDegrees: session.wmSettings.rotation,
+        repeat: session.wmSettings.repeat,
         pageNums,
       },
     });
@@ -2449,15 +2113,15 @@ async function doWatermarkExportPerSource() {
 
 /** Empty-text per-source path: emit each source file unchanged. */
 async function doWatermarkPassthroughPerSource() {
-  if (files.length === 0) return;
-  const isBatch = files.length > 1;
-  const verb = isBatch ? `Saving ${files.length} PDFs` : 'Saving';
+  if (session.files.length === 0) return;
+  const isBatch = session.files.length > 1;
+  const verb = isBatch ? `Saving ${session.files.length} PDFs` : 'Saving';
   await runWithPopup(
     verb,
     'Empty watermark - saving the source PDFs unchanged.',
     'Save failed.',
     async () => {
-      const results = files.map(f => ({ bytes: f.bytes, name: f.name }));
+      const results = session.files.map(f => ({ bytes: f.bytes, name: f.name }));
       await setPdfResult(results, isBatch ? `pdfs-${timestampForFilename()}.zip` : null);
       return results;
     },
@@ -2479,13 +2143,13 @@ async function doWatermarkPassthroughPerSource() {
 
 /** Empty-text combined path: merge all source files into one PDF, no stamp. */
 async function doWatermarkPassthroughCombined() {
-  if (files.length === 0) return;
+  if (session.files.length === 0) return;
   await runWithPopup(
     'Saving',
     'Empty watermark - merging your files unchanged.',
     'Save failed.',
     async (signal) => {
-      const merged = await merge(files, signal);
+      const merged = await merge(session.files, signal);
       return await setPdfResult([{ bytes: merged.bytes, name: merged.name }], null);
     },
     (results) => {
@@ -2503,7 +2167,7 @@ async function doWatermarkExportCombined() {
 
   let color;
   try {
-    color = hexToRgb(wmSettings.colorHex);
+    color = hexToRgb(session.wmSettings.colorHex);
   } catch (e: any) {
     showError(e?.message || 'Invalid color');
     return;
@@ -2514,24 +2178,24 @@ async function doWatermarkExportCombined() {
     'Merging your files and stamping the selected pages.',
     'Watermark failed. Try simpler text or fewer pages.',
     async (signal) => {
-      const merged = await merge(files, signal);
+      const merged = await merge(session.files, signal);
 
       // Derive 1-indexed page numbers in merge order: walk files, accumulate
       // per-file offsets, emit (offset + pageNum) for every selected key.
       const pageNums: number[] = [];
       let offset = 0;
-      for (const f of files) {
+      for (const f of session.files) {
         for (let p = 1; p <= f.pageCount; p++) {
-          if (wmSelected.has(`${f.id}:${p}`)) pageNums.push(offset + p);
+          if (session.wmSelected.has(`${f.id}:${p}`)) pageNums.push(offset + p);
         }
         offset += f.pageCount;
       }
 
-      const r = await watermark(merged.bytes, files[0].name, {
-        source: { type: 'text', text: wmSettings.text, fontSize: wmSettings.fontSize, color },
-        opacity: wmSettings.opacity,
-        rotationDegrees: wmSettings.rotation,
-        repeat: wmSettings.repeat,
+      const r = await watermark(merged.bytes, session.files[0].name, {
+        source: { type: 'text', text: session.wmSettings.text, fontSize: session.wmSettings.fontSize, color },
+        opacity: session.wmSettings.opacity,
+        rotationDegrees: session.wmSettings.rotation,
+        repeat: session.wmSettings.repeat,
         pageNums,
       }, signal);
       return await setPdfResult([{ bytes: r.bytes, name: r.name }], null);
@@ -2557,21 +2221,21 @@ function renderOrganizeView() {
   toolContent.classList.remove('ws-empty-layout', 'ws-extract-layout');
 
   // Derive pages from files on first visit or when files changed
-  if (!organizeInitialized || pages.length === 0) {
-    pages = [];
+  if (!session.organizeInitialized || session.pages.length === 0) {
+    session.pages = [];
     let pos = 0;
-    for (const sf of files)
+    for (const sf of session.files)
       for (let p = 1; p <= sf.pageCount; p++)
-        pages.push({ type: 'source', sourceFileId: sf.id, sourcePageNum: p, thumbnail: null, rotation: 0, originalPos: ++pos, pageId: getNextPageId() });
-    selected.clear();
-    lastClickedIdx = -1;
-    organizeInitialized = true;
+        session.pages.push({ type: 'source', sourceFileId: sf.id, sourcePageNum: p, thumbnail: null, rotation: 0, originalPos: ++pos, pageId: getNextPageId() });
+    session.selected.clear();
+    session.lastClickedIdx = -1;
+    session.organizeInitialized = true;
     // Bring knownFileIds in sync so the next onFilesMutated computes a
     // correct delta (no spurious "all files added" replay).
-    knownFileIds = new Set(files.map(f => f.id));
+    session.knownFileIds = new Set(session.files.map(f => f.id));
   }
 
-  if (pages.length === 0) {
+  if (session.pages.length === 0) {
     renderEmptyState('Drop PDFs to organize', true);
     return;
   }
@@ -2585,7 +2249,7 @@ function renderOrganizeView() {
   const grid = el('div', { className: 'ws-page-cards' });
   gridEl = grid;
 
-  pages.forEach((page, idx) => {
+  session.pages.forEach((page, idx) => {
     const slot = el('div', { className: 'ws-page-slot' });
     slot.appendChild(createInsertBtn(idx));
     const card = createPageCard(page, idx);
@@ -2620,7 +2284,7 @@ function renderOrganizeView() {
   });
 
   grid.addEventListener('keydown', (e) => {
-    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !selected.size) return;
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !session.selected.size) return;
     const card = (e.target as HTMLElement).closest('.ws-page-card') as HTMLElement | null;
     if (!card) return;
     e.preventDefault();
@@ -2637,7 +2301,7 @@ function renderOrganizeView() {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-insert-at]');
     if (!btn) return;
     e.stopPropagation();
-    const at = btn.dataset.insertAt === 'end' ? pages.length : Number(btn.dataset.insertAt);
+    const at = btn.dataset.insertAt === 'end' ? session.pages.length : Number(btn.dataset.insertAt);
     insertBlankPage(at);
   });
 
@@ -2676,11 +2340,11 @@ function renderOrganizeView() {
       startAutoScroll(leftCard);
       const dragCard = evt.item.querySelector<HTMLElement>('.ws-page-card');
       const dragIdx = Number(dragCard?.dataset.pageIdx);
-      const dragPageId = pages[dragIdx]?.pageId;
+      const dragPageId = session.pages[dragIdx]?.pageId;
       pendingMultiDrag = null;
 
       if (dragPageId !== undefined) {
-        stompDragSelection(selected, dragPageId, () => {
+        stompDragSelection(session.selected, dragPageId, () => {
           updateSelectionVisuals();
           updateSidebar();
           syncRangeInput();
@@ -2688,13 +2352,13 @@ function renderOrganizeView() {
       }
 
       // Multi-drag: capture state NOW (immune to mid-drag selection clearing)
-      if (dragPageId !== undefined && selected.size > 1) {
-        const multiPages = selectedOrgIndices().map(i => pages[i]);
+      if (dragPageId !== undefined && session.selected.size > 1) {
+        const multiPages = selectedOrgIndices().map(i => session.pages[i]);
         pendingMultiDrag = { pages: multiPages, dragIdx };
 
         const slotPageId = (slot: HTMLElement) =>
-          pages[Number(slot.querySelector<HTMLElement>('.ws-page-card')?.dataset.pageIdx)]?.pageId ?? NaN;
-        applyMultiDragVisuals(grid, '.ws-page-slot', slotPageId, dragPageId, selected);
+          session.pages[Number(slot.querySelector<HTMLElement>('.ws-page-card')?.dataset.pageIdx)]?.pageId ?? NaN;
+        applyMultiDragVisuals(grid, '.ws-page-slot', slotPageId, dragPageId, session.selected);
       }
 
       grid.querySelectorAll('.ws-page-insert').forEach(b => b.remove());
@@ -2715,15 +2379,15 @@ function renderOrganizeView() {
           if (isNaN(i)) return;
           if (i === multi.dragIdx) {
             newOrder.push(...multi.pages);
-          } else if (pages[i] && !multiSet.has(pages[i])) {
-            newOrder.push(pages[i]);
+          } else if (session.pages[i] && !multiSet.has(session.pages[i])) {
+            newOrder.push(session.pages[i]);
           }
         });
 
-        if (newOrder.length === pages.length) {
+        if (newOrder.length === session.pages.length) {
           pushHistory();
-          pages.length = 0;
-          pages.push(...newOrder);
+          session.pages.length = 0;
+          session.pages.push(...newOrder);
           // Selection follows pageIds; no remap needed.
         }
         renderOrganizeView();
@@ -2734,12 +2398,12 @@ function renderOrganizeView() {
         const reordered: PageEntry[] = [];
         cards.forEach((card) => {
           const i = Number(card.dataset.pageIdx);
-          if (!isNaN(i) && pages[i]) reordered.push(pages[i]);
+          if (!isNaN(i) && session.pages[i]) reordered.push(session.pages[i]);
         });
-        if (reordered.length === pages.length) {
+        if (reordered.length === session.pages.length) {
           pushHistory();
-          pages.length = 0;
-          pages.push(...reordered);
+          session.pages.length = 0;
+          session.pages.push(...reordered);
           // Selection follows pageIds; no remap needed.
         }
       }
@@ -2748,7 +2412,7 @@ function renderOrganizeView() {
     },
   });
 
-  setupThumbnailObserver(leftCard, pages);
+  setupThumbnailObserver(leftCard, session.pages);
 
   // Right card: sidebar
   const rightCard = el('div', { className: 'card-base ws-sidebar-card' + enter });
@@ -2762,7 +2426,7 @@ function renderOrganizeView() {
   appendMobileToolbar(leftCard);
 
   if (prevScroll) window.scrollTo(0, prevScroll);
-  kickPageThumbs(pages);
+  kickPageThumbs(session.pages);
 }
 
 /**
@@ -2808,19 +2472,18 @@ export function cleanup() {
 
 function resetAll() {
   renderGeneration++;
-  files = [];
-  pages = [];
-  selected.clear();
-  selectedFiles.clear();
-  lastClickedIdx = -1;
-  organizeInitialized = false;
-  history.length = 0;
-  redoStack.length = 0;
+  session.files = [];
+  session.pages = [];
+  session.selected.clear();
+  session.selectedFiles.clear();
+  session.lastClickedIdx = -1;
+  session.organizeInitialized = false;
+  clearHistory();
   setKeyboardMode(false);
   clearThumbnailCache();
   // Reset watermark state
-  wmSettings = { ...WM_DEFAULTS };
-  wmFlatPages = [];
+  session.wmSettings = { ...WM_DEFAULTS };
+  session.wmFlatPages = [];
   wmDisposeBitmaps();
   wmTextEncodeFont = null;
   if (wmRafId !== null) { cancelAnimationFrame(wmRafId); wmRafId = null; }
@@ -2837,8 +2500,8 @@ function createAddFileButton(): HTMLButtonElement {
 
 /** Rebuild pages from original files, resets all reorder, rotation, deletion, blank inserts. */
 function resetPages() {
-  if (!files.length) return;
-  organizeInitialized = false;
+  if (!session.files.length) return;
+  session.organizeInitialized = false;
   renderActiveTool();
 }
 
@@ -2897,21 +2560,21 @@ function createDropzoneCard(text: string, multi: boolean): HTMLElement {
 /** Check if pages differ from the original file-derived state. */
 function isPagesModified(): boolean {
   let idx = 0;
-  for (const sf of files) {
+  for (const sf of session.files) {
     for (let p = 1; p <= sf.pageCount; p++) {
-      if (idx >= pages.length) return true;
-      const pg = pages[idx];
+      if (idx >= session.pages.length) return true;
+      const pg = session.pages[idx];
       if (pg.type !== 'source' || pg.sourceFileId !== sf.id || pg.sourcePageNum !== p || pg.rotation !== 0) return true;
       idx++;
     }
   }
-  return idx !== pages.length; // extra pages (blanks) = modified
+  return idx !== session.pages.length; // extra pages (blanks) = modified
 }
 
 function renderEmptyState(text = 'Drop your PDFs here', multi = true) {
   toolContent.classList.add('ws-empty-layout');
   const card = createDropzoneCard(text, multi);
-  if (shouldEnter(`${activeTool}-empty`)) card.classList.add('ws-content-enter');
+  if (shouldEnter(`${session.activeTool}-empty`)) card.classList.add('ws-content-enter');
   toolContent.appendChild(card);
 }
 
@@ -2943,7 +2606,7 @@ async function handleFiles(rawFiles: File[], replaceExisting = false) {
   // a pick of unreadable or oversized PDFs leaves the user's files alone
   // instead of emptying the editor for nothing.
   const replacing = replaceExisting && parsed.length > 0;
-  const base = replacing ? [] : files;
+  const base = replacing ? [] : session.files;
 
   let fileBudget = MAX_FILES - base.length;
   let sizeBudget = MAX_TOTAL_FILE_SIZE;
@@ -2974,10 +2637,9 @@ async function handleFiles(rawFiles: File[], replaceExisting = false) {
 
   if (replacing) {
     renderGeneration++;
-    files = [];
-    lastClickedIdx = -1;
-    history.length = 0;
-    redoStack.length = 0;
+    session.files = [];
+    session.lastClickedIdx = -1;
+    clearHistory();
     clearThumbnailCache();
     // `pages`, `selected`, `selectedFiles` and the watermark's flat page list
     // are deliberately left alone: onFilesMutated below diffs against
@@ -2985,17 +2647,17 @@ async function handleFiles(rawFiles: File[], replaceExisting = false) {
     // and prunes them in the one place that already knows how.
   }
 
-  files.push(...accepted);
+  session.files.push(...accepted);
   markDirty('files');
 
   // Single delta path: onFilesMutated does the surgical pages append + the
   // watermark/organize/file-selection updates against the prev knownFileIds
   // snapshot. The active-tool branches just handle render + thumb-kick.
   onFilesMutated();
-  if (activeTool === 'organize') {
+  if (session.activeTool === 'organize') {
     renderOrganizeView();
-    kickPageThumbs(pages);
-  } else if (activeTool === 'watermark') {
+    kickPageThumbs(session.pages);
+  } else if (session.activeTool === 'watermark') {
     renderWatermarkView();
   } else {
     updateMergeContent();
@@ -3014,14 +2676,14 @@ function updateSidebar() {
   if (organizeMobileTray) buildMobileTrayContent(trayScroll(organizeMobileTray));
   // Update mobile action button
   if (mobileActionBtn) {
-    const active = pages.length;
+    const active = session.pages.length;
     mobileActionBtn.textContent = 'Export PDF';
     mobileActionBtn.classList.toggle('disabled', active === 0);
     if (active === 0) mobileActionBtn.setAttribute('aria-disabled', 'true');
     else mobileActionBtn.removeAttribute('aria-disabled');
   }
   if (mobileExtractBtn) {
-    mobileExtractBtn.textContent = extractBtnText(selected.size);
+    mobileExtractBtn.textContent = extractBtnText(session.selected.size);
   }
 }
 
@@ -3030,9 +2692,9 @@ function updateSidebarContent(sidebar: HTMLElement) {
 
   // ---- BLOCK 1: file context (count + Restore + Add, then file list) ----
   const modified = isPagesModified();
-  const originalCount = files.reduce((s, f) => s + f.pageCount, 0);
-  const diff = pages.length - originalCount;
-  const countBase = `${files.length} file${files.length !== 1 ? 's' : ''} · ${pages.length} page${pages.length !== 1 ? 's' : ''}`;
+  const originalCount = session.files.reduce((s, f) => s + f.pageCount, 0);
+  const diff = session.pages.length - originalCount;
+  const countBase = `${session.files.length} file${session.files.length !== 1 ? 's' : ''} · ${session.pages.length} page${session.pages.length !== 1 ? 's' : ''}`;
   let countHtml = countBase;
   if (modified) {
     countHtml += '<sup>*</sup>';
@@ -3044,9 +2706,9 @@ function updateSidebarContent(sidebar: HTMLElement) {
   sidebar.appendChild(countRow);
 
   const fileList = el('div', { className: 'ws-sidebar-files' });
-  const uniqueFileIds = [...new Set(pages.filter(p => p.type !== 'blank').map(p => p.sourceFileId))];
+  const uniqueFileIds = [...new Set(session.pages.filter(p => p.type !== 'blank').map(p => p.sourceFileId))];
   for (const fid of uniqueFileIds) {
-    const sf = files.find(f => f.id === fid);
+    const sf = session.files.find(f => f.id === fid);
     if (!sf) continue;
     const isMulti = uniqueFileIds.length > 1;
     fileList.appendChild(makeSidebarFileRow(sf, {
@@ -3077,7 +2739,7 @@ function updateSidebarContent(sidebar: HTMLElement) {
     const text = ri.value.trim();
     if (!text) {
       ri.classList.remove('ws-input-error');
-      selected.clear();
+      session.selected.clear();
       updateSelectionVisuals();
       updateSidebar();
       markDirty('manifest');
@@ -3086,7 +2748,7 @@ function updateSidebarContent(sidebar: HTMLElement) {
     const parsed = parseSelectionRange(text);
     if (!parsed) { ri.classList.add('ws-input-error'); return; }
     ri.classList.remove('ws-input-error');
-    selected = parsed;
+    session.selected = parsed;
     updateSelectionVisuals();
     updateSidebar();
     markDirty('manifest');
@@ -3097,7 +2759,7 @@ function updateSidebarContent(sidebar: HTMLElement) {
   const btnRow = el('div', { className: 'ws-sidebar-btn-row' });
   const selectAllBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Select all' });
   selectAllBtn.addEventListener('click', () => {
-    selected = new Set(pages.map(p => p.pageId));
+    session.selected = new Set(session.pages.map(p => p.pageId));
     updateSelectionVisuals();
     updateSidebar();
     syncRangeInput();
@@ -3105,7 +2767,7 @@ function updateSidebarContent(sidebar: HTMLElement) {
   });
   const deselectBtn = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Deselect all' });
   deselectBtn.addEventListener('click', () => {
-    selected.clear();
+    session.selected.clear();
     updateSelectionVisuals();
     updateSidebar();
     syncRangeInput();
@@ -3117,11 +2779,11 @@ function updateSidebarContent(sidebar: HTMLElement) {
 
   const bottom = el('div', { className: 'ws-sidebar-bottom' });
 
-  if (selected.size > 0) {
+  if (session.selected.size > 0) {
     const moveRow = el('div', { className: 'ws-sidebar-move-row' });
     const sorted = selectedOrgIndices();
     const atTop = sorted[0] === 0;
-    const atBottom = sorted[sorted.length - 1] === pages.length - 1;
+    const atBottom = sorted[sorted.length - 1] === session.pages.length - 1;
     const upBtn = el('button', { className: 'ws-btn ws-btn-small ws-move-btn', innerHTML: `${Icons.arrowUp()} Move up` });
     upBtn.dataset.dir = 'up';
     if (atTop) { upBtn.classList.add('disabled'); upBtn.setAttribute('aria-disabled', 'true'); }
@@ -3143,9 +2805,9 @@ function updateSidebarContent(sidebar: HTMLElement) {
     bottom.appendChild(moveRow);
   }
 
-  const extractText = extractBtnText(selected.size);
+  const extractText = extractBtnText(session.selected.size);
   extractBtn = el('button', { className: 'ws-btn ws-action-btn ws-action-full', textContent: extractText });
-  if (selected.size === 0) { extractBtn.classList.add('disabled'); extractBtn.setAttribute('aria-disabled', 'true'); }
+  if (session.selected.size === 0) { extractBtn.classList.add('disabled'); extractBtn.setAttribute('aria-disabled', 'true'); }
   extractBtn.addEventListener('click', handleExtractClick);
   bottom.appendChild(extractBtn);
 
@@ -3159,15 +2821,15 @@ function updateSidebarContent(sidebar: HTMLElement) {
 }
 
 function removeFile(fid: number) {
-  files = files.filter(f => f.id !== fid);
-  lastClickedIdx = -1;
+  session.files = session.files.filter(f => f.id !== fid);
+  session.lastClickedIdx = -1;
   // onFilesMutated drops the removed file's pages from `pages`, prunes
   // pageIds from `selected`, updates merge/watermark state in lockstep.
   onFilesMutated();
-  if (files.length === 0) clearThumbnailCache();
-  if (pages.length === 0) organizeInitialized = false;
+  if (session.files.length === 0) clearThumbnailCache();
+  if (session.pages.length === 0) session.organizeInitialized = false;
   withTrayPreserved(renderActiveTool);
-  if (activeTool === 'organize' && pages.length > 0) kickPageThumbs(pages);
+  if (session.activeTool === 'organize' && session.pages.length > 0) kickPageThumbs(session.pages);
 }
 
 // ---------------------------------------------------------------------------
@@ -3177,25 +2839,20 @@ function removeFile(fid: number) {
 // `selected` stores pageIds (semantic). Helpers translate between idx and
 // pageId so the rest of the code keeps thinking in flat positions.
 function isOrgSelected(idx: number): boolean {
-  return idx >= 0 && idx < pages.length && selected.has(pages[idx].pageId);
+  return idx >= 0 && idx < session.pages.length && session.selected.has(session.pages[idx].pageId);
 }
 function selectOrgIdx(idx: number): void {
-  if (idx >= 0 && idx < pages.length) selected.add(pages[idx].pageId);
+  if (idx >= 0 && idx < session.pages.length) session.selected.add(session.pages[idx].pageId);
 }
 function deselectOrgIdx(idx: number): void {
-  if (idx >= 0 && idx < pages.length) selected.delete(pages[idx].pageId);
-}
-function selectedOrgIndices(): number[] {
-  const idxs: number[] = [];
-  pages.forEach((p, i) => { if (selected.has(p.pageId)) idxs.push(i); });
-  return idxs;
+  if (idx >= 0 && idx < session.pages.length) session.selected.delete(session.pages[idx].pageId);
 }
 
 function toggleSelection(idx: number, shift: boolean, ctrl = false) {
   // Ctrl/Cmd+Click is an explicit non-contiguous toggle and overrides Shift -
   // matches the Windows/macOS multi-select convention so power users can
   // pick or unpick a single page without disturbing the rest of a Shift range.
-  if (shift && !ctrl && selected.size > 0) {
+  if (shift && !ctrl && session.selected.size > 0) {
     const idxs = selectedOrgIndices();
     let lo = idx, hi = idx;
     for (const i of idxs) { if (i < lo) lo = i; if (i > hi) hi = i; }
@@ -3204,7 +2861,7 @@ function toggleSelection(idx: number, shift: boolean, ctrl = false) {
     if (isOrgSelected(idx)) deselectOrgIdx(idx);
     else selectOrgIdx(idx);
   }
-  lastClickedIdx = idx;
+  session.lastClickedIdx = idx;
   updateSelectionVisuals();
   updateSidebar();
   syncRangeInput();
@@ -3233,7 +2890,7 @@ function updateMergeSelectionVisuals() {
   if (!mergeGridContainer) return;
   mergeGridContainer.querySelectorAll<HTMLElement>('.ws-file-card').forEach((card) => {
     const fid = Number(card.dataset.fileId);
-    const sel = !isNaN(fid) && selectedFiles.has(fid);
+    const sel = !isNaN(fid) && session.selectedFiles.has(fid);
     card.classList.toggle('ws-file-selected', sel);
     card.setAttribute('aria-pressed', String(sel));
   });
@@ -3244,15 +2901,15 @@ function updateMergeSelectionVisuals() {
 // ---------------------------------------------------------------------------
 
 async function handleSave() {
-  if (!pages.length) return;
+  if (!session.pages.length) return;
 
-  if (files.length === 1) {
+  if (session.files.length === 1) {
     void doOrganizeSaveCombined();
     return;
   }
 
   const splitState = organizeAllowsPerSourceSplit();
-  const realPageCount = pages.filter(p => p.type !== 'blank').length;
+  const realPageCount = session.pages.filter(p => p.type !== 'blank').length;
   showExportSplitModal({
     title: `Export ${realPageCount} page${realPageCount !== 1 ? 's' : ''} as`,
     combinedLabel: 'Combined PDF',
@@ -3266,7 +2923,7 @@ async function handleSave() {
 
 async function doOrganizeSaveCombined() {
   await runWithPopup('Saving', 'Packing up your PDF with the latest page order. Hold tight.', 'Save failed. Try with fewer pages or a smaller file.', async (signal) => {
-    const r = await organize(files, pages, signal);
+    const r = await organize(session.files, session.pages, signal);
     await setPdfResult([{ bytes: r.bytes, name: r.name }], null);
     return r;
   }, (r) => {
@@ -3283,8 +2940,8 @@ async function doOrganizeSavePerSource() {
   const out: { bytes: Uint8Array; name: string }[] = [];
   const zipName = `organized-pdfs-${timestampForFilename()}.zip`;
   await runWithPopup('Saving', 'Packing each source file separately. Hold tight.', 'Save failed. Try with fewer pages or a smaller file.', async (signal) => {
-    for (const sf of files) {
-      const filtered = pages.filter(p => p.type === 'source' && p.sourceFileId === sf.id);
+    for (const sf of session.files) {
+      const filtered = session.pages.filter(p => p.type === 'source' && p.sourceFileId === sf.id);
       if (filtered.length === 0) continue;
       const r = await organize([sf], filtered, signal);
       out.push({ bytes: r.bytes, name: r.name });
@@ -3312,12 +2969,12 @@ async function doOrganizeSavePerSource() {
  * blanks would silently lose content in the per-source output.
  */
 function organizeAllowsPerSourceSplit(): { allowed: true } | { allowed: false; reason: string } {
-  if (pages.some(p => p.type === 'blank')) {
+  if (session.pages.some(p => p.type === 'blank')) {
     return { allowed: false, reason: 'Remove blank pages to split per file, or use combined.' };
   }
   const closed = new Set<number>();
   let open: number | null = null;
-  for (const p of pages) {
+  for (const p of session.pages) {
     if (p.type === 'blank') continue;
     if (p.sourceFileId !== open) {
       if (open !== null) closed.add(open);
@@ -3407,14 +3064,14 @@ const EXTRACT_CHECKPOINT_INTERVAL = 10;
 
 async function doExtract(indices: number[], groupAsOne: boolean) {
   const sorted = indices
-    .filter(i => pages[i] && (pages[i].type === 'blank' || files.some(f => f.id === pages[i].sourceFileId)))
+    .filter(i => session.pages[i] && (session.pages[i].type === 'blank' || session.files.some(f => f.id === session.pages[i].sourceFileId)))
     .sort((a, b) => a - b);
-  if (files.length === 0 || sorted.length === 0) return;
+  if (session.files.length === 0 || sorted.length === 0) return;
   // Blank pages have no source file to split by, so a blank-only selection
   // can only come out as one combined document, and one file per page skips
   // them - count what is actually produced.
-  if (sorted.every(i => pages[i].type === 'blank')) groupAsOne = true;
-  const extractCount = groupAsOne ? sorted.length : sorted.filter(i => pages[i].type !== 'blank').length;
+  if (sorted.every(i => session.pages[i].type === 'blank')) groupAsOne = true;
+  const extractCount = groupAsOne ? sorted.length : sorted.filter(i => session.pages[i].type !== 'blank').length;
   // Only the per-source branch below builds its output incrementally; the
   // combined branch produces one document and has no partial state to keep.
   const allResults: { name: string; bytes: Uint8Array }[] = [];
@@ -3423,7 +3080,7 @@ async function doExtract(indices: number[], groupAsOne: boolean) {
     async (signal) => {
       const byFile = new Map<number, { pageNums: number[]; rotations: number[] }>();
       for (const idx of sorted) {
-        const page = pages[idx];
+        const page = session.pages[idx];
         if (page.type === 'blank') continue;
         const entry = byFile.get(page.sourceFileId) ?? { pageNums: [], rotations: [] };
         entry.pageNums.push(page.sourcePageNum);
@@ -3431,14 +3088,14 @@ async function doExtract(indices: number[], groupAsOne: boolean) {
         byFile.set(page.sourceFileId, entry);
       }
 
-      const firstName = files[0].name.replace(/\.pdf$/i, '');
+      const firstName = session.files[0].name.replace(/\.pdf$/i, '');
 
       if (groupAsOne) {
         const output = await PDFDocument.create();
         const loadedSources = new Map<number, Awaited<ReturnType<typeof PDFDocument.load>>>();
         for (let i = 0; i < sorted.length; i++) {
           if (i % EXTRACT_CHECKPOINT_INTERVAL === 0) await checkpoint(signal);
-          const page = pages[sorted[i]];
+          const page = session.pages[sorted[i]];
           if (page.type === 'blank') {
             const size = page.blankPageSize ?? { width: 595.28, height: 841.89 };
             const blank = output.addPage([size.width, size.height]);
@@ -3446,7 +3103,7 @@ async function doExtract(indices: number[], groupAsOne: boolean) {
             continue;
           }
           if (!loadedSources.has(page.sourceFileId)) {
-            const sf = files.find(f => f.id === page.sourceFileId)!;
+            const sf = session.files.find(f => f.id === page.sourceFileId)!;
             // Guarded loader, not the raw one. Ignoring encryption suppresses
             // the throw but leaves the content streams encrypted, so copyPages
             // lands pages of the right size with nothing on them - a plausible
@@ -3464,12 +3121,12 @@ async function doExtract(indices: number[], groupAsOne: boolean) {
           output.addPage(copied);
         }
         const outputBytes = new Uint8Array(await output.save());
-        const suffix = extractCount === pages.length ? '' : '_extracted';
+        const suffix = extractCount === session.pages.length ? '' : '_extracted';
         const name = `${firstName}${suffix}.pdf`;
         return await setPdfResult([{ bytes: outputBytes, name }], null);
       } else {
         for (const [fid, { pageNums, rotations }] of byFile) {
-          const sf = files.find(f => f.id === fid)!;
+          const sf = session.files.find(f => f.id === fid)!;
           const baseName = sf.name.replace(/\.pdf$/i, '');
           const results = await extract(sf.bytes, pageNums, baseName, false, signal, rotations);
           allResults.push(...results);
@@ -3496,24 +3153,24 @@ async function doExtract(indices: number[], groupAsOne: boolean) {
 
 function deletePage(idx: number) {
   pushHistory();
-  const page = pages[idx];
+  const page = session.pages[idx];
   const fid = page.sourceFileId;
 
-  pages.splice(idx, 1);
+  session.pages.splice(idx, 1);
 
-  selected.delete(page.pageId);
-  if (lastClickedIdx === idx) lastClickedIdx = -1;
-  else if (lastClickedIdx > idx) lastClickedIdx--;
+  session.selected.delete(page.pageId);
+  if (session.lastClickedIdx === idx) session.lastClickedIdx = -1;
+  else if (session.lastClickedIdx > idx) session.lastClickedIdx--;
 
   // If file has no more pages, remove it
-  if (page.type === 'source' && !pages.some(p => p.sourceFileId === fid)) {
-    files = files.filter(f => f.id !== fid);
+  if (page.type === 'source' && !session.pages.some(p => p.sourceFileId === fid)) {
+    session.files = session.files.filter(f => f.id !== fid);
     onFilesMutated({ keepHistory: true });
   }
 
-  if (pages.length === 0) {
-    files = [];
-    selected.clear();
+  if (session.pages.length === 0) {
+    session.files = [];
+    session.selected.clear();
     clearThumbnailCache();
   }
 
@@ -3522,9 +3179,9 @@ function deletePage(idx: number) {
 }
 
 async function getAdjacentPageSize(insertIdx: number): Promise<{ width: number; height: number }> {
-  const nearby = pages[insertIdx] ?? pages[insertIdx - 1];
+  const nearby = session.pages[insertIdx] ?? session.pages[insertIdx - 1];
   if (nearby && nearby.type === 'source') {
-    const sf = files.find(f => f.id === nearby.sourceFileId);
+    const sf = session.files.find(f => f.id === nearby.sourceFileId);
     if (sf) {
       try {
         const pdf = await PDFDocument.load(sf.bytes, { ignoreEncryption: true });
@@ -3538,21 +3195,21 @@ async function getAdjacentPageSize(insertIdx: number): Promise<{ width: number; 
 }
 
 function deleteSelected() {
-  if (!selected.size) return;
+  if (!session.selected.size) return;
   pushHistory();
-  pages = pages.filter(p => !selected.has(p.pageId));
-  const remainingFileIds = new Set(pages.filter(p => p.type === 'source').map(p => p.sourceFileId));
-  files = files.filter(f => remainingFileIds.has(f.id));
-  selected.clear();
-  lastClickedIdx = -1;
+  session.pages = session.pages.filter(p => !session.selected.has(p.pageId));
+  const remainingFileIds = new Set(session.pages.filter(p => p.type === 'source').map(p => p.sourceFileId));
+  session.files = session.files.filter(f => remainingFileIds.has(f.id));
+  session.selected.clear();
+  session.lastClickedIdx = -1;
   // onFilesMutated reconciles knownFileIds / watermark / merge state against
   // the freshly-trimmed `files` (surgical pages update is a no-op since the
   // removed pages are already gone, but it keeps wmSelected and knownFileIds
   // in lockstep). It also drops blanks left with no document, so the empty
   // check comes after it.
   onFilesMutated({ keepHistory: true });
-  if (pages.length === 0) {
-    files = [];
+  if (session.pages.length === 0) {
+    session.files = [];
     clearThumbnailCache();
   }
   renderOrganizeView();
@@ -3564,15 +3221,15 @@ function insertBlankPage(clickedIdx: number) {
   // before it lands. Anchor on the page the blank goes in front of, not on
   // the index.
   // By pageId, not object identity: undo/redo swap in copies of every page.
-  const anchorId = pages[clickedIdx]?.pageId;
+  const anchorId = session.pages[clickedIdx]?.pageId;
   const gen = renderGeneration;
   getAdjacentPageSize(clickedIdx).then(size => {
     if (gen !== renderGeneration) return;
     // Every document left while the size was read: a blank on its own would
     // bring back the "0 files" grid of blanks.
-    if (!pages.some(p => p.type === 'source')) return;
-    const found = anchorId === undefined ? -1 : pages.findIndex(p => p.pageId === anchorId);
-    const atIdx = found >= 0 ? found : Math.min(clickedIdx, pages.length);
+    if (!session.pages.some(p => p.type === 'source')) return;
+    const found = anchorId === undefined ? -1 : session.pages.findIndex(p => p.pageId === anchorId);
+    const atIdx = found >= 0 ? found : Math.min(clickedIdx, session.pages.length);
     pushHistory();
     const blank: PageEntry = {
       type: 'blank', sourceFileId: -1, sourcePageNum: 0,
@@ -3583,11 +3240,11 @@ function insertBlankPage(clickedIdx: number) {
     };
     // Selection follows pageIds, so an insertion at any index leaves all
     // existing selections valid. Only the shift-click anchor needs adjusting.
-    if (lastClickedIdx >= atIdx) lastClickedIdx++;
+    if (session.lastClickedIdx >= atIdx) session.lastClickedIdx++;
 
-    pages.splice(atIdx, 0, blank);
+    session.pages.splice(atIdx, 0, blank);
     renderOrganizeView();
-    kickPageThumbs(pages);
+    kickPageThumbs(session.pages);
   });
 }
 
@@ -3736,7 +3393,7 @@ function appendMobileToolbar(_gridCard: HTMLElement) {
   // Top row: Extract n pages + triple-dot
   const topRow = el('div', { className: 'ws-toolbar-row' });
 
-  const mobileExtract = el('button', { className: 'btn-secondary toolbar-primary ws-toolbar-extract', textContent: extractBtnText(selected.size) });
+  const mobileExtract = el('button', { className: 'btn-secondary toolbar-primary ws-toolbar-extract', textContent: extractBtnText(session.selected.size) });
   mobileExtract.addEventListener('click', handleExtractClick);
   mobileExtractBtn = mobileExtract;
 
@@ -3774,9 +3431,9 @@ function buildMobileTrayContent(tray: HTMLElement) {
   const modified = isPagesModified();
 
   // ---- BLOCK 1: file context (count + Restore + Add, then file list) ----
-  const originalCount = files.reduce((s, f) => s + f.pageCount, 0);
-  const diff = pages.length - originalCount;
-  const countBase = `${files.length} file${files.length !== 1 ? 's' : ''} · ${pages.length} page${pages.length !== 1 ? 's' : ''}`;
+  const originalCount = session.files.reduce((s, f) => s + f.pageCount, 0);
+  const diff = session.pages.length - originalCount;
+  const countBase = `${session.files.length} file${session.files.length !== 1 ? 's' : ''} · ${session.pages.length} page${session.pages.length !== 1 ? 's' : ''}`;
   let countHtml = countBase;
   if (modified) {
     countHtml += '<sup>*</sup>';
@@ -3788,9 +3445,9 @@ function buildMobileTrayContent(tray: HTMLElement) {
   tray.appendChild(countRow);
 
   const fileList = el('div', { className: 'ws-sidebar-files' });
-  const uniqueFileIds = [...new Set(pages.filter(p => p.type !== 'blank').map(p => p.sourceFileId))];
+  const uniqueFileIds = [...new Set(session.pages.filter(p => p.type !== 'blank').map(p => p.sourceFileId))];
   for (const fid of uniqueFileIds) {
-    const sf = files.find(f => f.id === fid);
+    const sf = session.files.find(f => f.id === fid);
     if (!sf) continue;
     const isMulti = uniqueFileIds.length > 1;
     fileList.appendChild(makeSidebarFileRow(sf, {
@@ -3816,11 +3473,11 @@ function buildMobileTrayContent(tray: HTMLElement) {
   ri.value = selectedToRangeString();
   ri.addEventListener('input', () => {
     const text = ri.value.trim();
-    if (!text) { ri.classList.remove('ws-input-error'); selected.clear(); updateSelectionVisuals(); updateSidebar(); return; }
+    if (!text) { ri.classList.remove('ws-input-error'); session.selected.clear(); updateSelectionVisuals(); updateSidebar(); return; }
     const parsed = parseSelectionRange(text);
     if (!parsed) { ri.classList.add('ws-input-error'); return; }
     ri.classList.remove('ws-input-error');
-    selected = parsed;
+    session.selected = parsed;
     updateSelectionVisuals();
     updateSidebar();
   });
@@ -3828,9 +3485,9 @@ function buildMobileTrayContent(tray: HTMLElement) {
 
   const btnRow = el('div', { className: 'ws-sidebar-btn-row' });
   const selAll = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Select all' });
-  selAll.addEventListener('click', () => { selected = new Set(pages.map(p => p.pageId)); updateSelectionVisuals(); updateSidebar(); syncRangeInput(); });
+  selAll.addEventListener('click', () => { session.selected = new Set(session.pages.map(p => p.pageId)); updateSelectionVisuals(); updateSidebar(); syncRangeInput(); });
   const desel = el('button', { className: 'ws-btn ws-btn-small', textContent: 'Deselect all' });
-  desel.addEventListener('click', () => { selected.clear(); updateSelectionVisuals(); updateSidebar(); syncRangeInput(); });
+  desel.addEventListener('click', () => { session.selected.clear(); updateSelectionVisuals(); updateSidebar(); syncRangeInput(); });
   btnRow.appendChild(selAll);
   btnRow.appendChild(desel);
   tray.appendChild(btnRow);
@@ -3839,13 +3496,13 @@ function buildMobileTrayContent(tray: HTMLElement) {
   // that is hard to discover and impossible for users with motor impairments;
   // these buttons reuse moveSelection() (same path the desktop sidebar uses
   // when ws-keyboard-mode is active).
-  if (selected.size > 0) {
+  if (session.selected.size > 0) {
     tray.appendChild(makeSidebarDivider());
     tray.appendChild(makeSectionLabel('Reorder'));
     const moveRow = el('div', { className: 'ws-sidebar-btn-row' });
     const sorted = selectedOrgIndices();
     const atTop = sorted[0] === 0;
-    const atBottom = sorted[sorted.length - 1] === pages.length - 1;
+    const atBottom = sorted[sorted.length - 1] === session.pages.length - 1;
     const upBtn = el('button', {
       className: 'ws-btn ws-move-btn',
       innerHTML: `${Icons.arrowUp()} Move up`,
@@ -3878,8 +3535,8 @@ function buildMobileTrayContent(tray: HTMLElement) {
 
 function getPageBadgeText(page: PageEntry): string {
   if (page.type === 'blank') return 'Blank';
-  if (files.length <= 1) return String(page.sourcePageNum);
-  const fileIdx = files.findIndex(f => f.id === page.sourceFileId);
+  if (session.files.length <= 1) return String(page.sourcePageNum);
+  const fileIdx = session.files.findIndex(f => f.id === page.sourceFileId);
   const letter = String.fromCharCode(65 + (fileIdx % 26));
   return `${letter}${page.sourcePageNum}`;
 }
@@ -3892,7 +3549,7 @@ function createPageCard(page: PageEntry, idx: number): HTMLElement {
   card.setAttribute('role', 'button');
   card.setAttribute('tabindex', '0');
   card.setAttribute('aria-pressed', isOrgSelected(idx) ? 'true' : 'false');
-  card.setAttribute('aria-label', page.type === 'blank' ? `Blank page ${idx + 1}` : `Page ${idx + 1} of ${pages.length}`);
+  card.setAttribute('aria-label', page.type === 'blank' ? `Blank page ${idx + 1}` : `Page ${idx + 1} of ${session.pages.length}`);
   card.addEventListener('contextmenu', (e) => e.preventDefault());
 
   const isBlank = page.type === 'blank';
@@ -3962,7 +3619,7 @@ function kickPageThumbs(p: PageEntry[]) {
 function queuePageThumb(p: PageEntry[], idx: number) {
   const entry = p[idx];
   if (!entry || entry.thumbnail || entry.type === 'blank') return;
-  const sf = files.find(f => f.id === entry.sourceFileId);
+  const sf = session.files.find(f => f.id === entry.sourceFileId);
   if (!sf) return;
   const gen = renderGeneration;
   queueRender(sf.bytes, entry.sourcePageNum, (url) => {
@@ -3974,9 +3631,9 @@ function queuePageThumb(p: PageEntry[], idx: number) {
     // while the render was queued moves pages, and undo/redo replace them
     // with copies.
     entry.thumbnail = url;
-    const at = pages.findIndex(pg => pg.pageId === entry.pageId);
+    const at = session.pages.findIndex(pg => pg.pageId === entry.pageId);
     if (at < 0) return;
-    pages[at].thumbnail ??= url;
+    session.pages[at].thumbnail ??= url;
     if (!toolContent) return;
     const card = toolContent.querySelector(`[data-page-idx="${at}"] .ws-page-thumb`);
     if (card) setThumb(card, url, { alt: `Page ${entry.sourcePageNum}`, rotation: entry.rotation });
@@ -4014,41 +3671,6 @@ async function queueRender(bytes: Uint8Array, page: number, cb: (url: string) =>
   }
 }
 
-// ---------------------------------------------------------------------------
-// Range helpers
-// ---------------------------------------------------------------------------
-
-export function parsePageRange(text: string, max: number): Set<number> | null {
-  const result = new Set<number>();
-  for (const part of text.split(',').map(s => s.trim()).filter(Boolean)) {
-    const m = part.match(/^(\d+)\s*-\s*(\d+)$/);
-    if (m) {
-      const start = parseInt(m[1], 10), end = parseInt(m[2], 10);
-      if (start < 1 || end > max || start > end) return null;
-      for (let i = start; i <= end; i++) result.add(i);
-    } else {
-      const n = parseInt(part, 10);
-      if (isNaN(n) || n < 1 || n > max) return null;
-      result.add(n);
-    }
-  }
-  return result.size > 0 ? result : null;
-}
-
-export function setToRangeString(sel: Set<number>, total: number): string {
-  if (sel.size === 0) return '';
-  if (sel.size === total) return `1-${total}`;
-  const sorted = [...sel].sort((a, b) => a - b);
-  const ranges: string[] = [];
-  let start = sorted[0], end = sorted[0];
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i] === end + 1) { end = sorted[i]; }
-    else { ranges.push(start === end ? String(start + 1) : `${start + 1}-${end + 1}`); start = sorted[i]; end = sorted[i]; }
-  }
-  ranges.push(start === end ? String(start + 1) : `${start + 1}-${end + 1}`);
-  return ranges.join(', ');
-}
-
 function syncRangeInput() {
   if (!rangeInput) return;
   rangeInput.value = selectedToRangeString();
@@ -4057,14 +3679,14 @@ function syncRangeInput() {
 
 // The field shows positions in the current order; `selected` holds pageIds.
 function selectedToRangeString(): string {
-  return setToRangeString(new Set(selectedOrgIndices()), pages.length);
+  return setToRangeString(new Set(selectedOrgIndices()), session.pages.length);
 }
 
 function parseSelectionRange(text: string): Set<number> | null {
-  const oneIndexed = parsePageRange(text, pages.length);
+  const oneIndexed = parsePageRange(text, session.pages.length);
   if (!oneIndexed) return null;
   const pageIds = new Set<number>();
-  for (const n of oneIndexed) pageIds.add(pages[n - 1].pageId);
+  for (const n of oneIndexed) pageIds.add(session.pages[n - 1].pageId);
   return pageIds;
 }
 
@@ -4209,43 +3831,41 @@ function hideError() { errorEl.style.display = 'none'; errorEl.textContent = '';
 // Exposed for unit tests, do not use in production code.
 export const __testing = {
   reset() {
-    files = [];
-    pages = [];
-    selected = new Set();
-    lastClickedIdx = -1;
-    history.length = 0;
-    redoStack.length = 0;
-    wmSettings = { ...WM_DEFAULTS };
-    wmFlatPages = [];
-    wmSelected = new Set();
-    knownFileIds = new Set();
+    session.files = [];
+    session.pages = [];
+    session.selected = new Set();
+    session.lastClickedIdx = -1;
+    clearHistory();
+    session.wmSettings = { ...WM_DEFAULTS };
+    session.wmFlatPages = [];
+    session.wmSelected = new Set();
+    session.knownFileIds = new Set();
     wmDisposeBitmaps();
     wmTextEncodeFont = null;
     lastPdfCompression = null;
     if (wmRafId !== null) { cancelAnimationFrame(wmRafId); wmRafId = null; }
   },
   seed(seedPages: PageEntry[], seedFiles: SourceFile[] = [], seedSelected: number[] = []) {
-    pages = seedPages;
-    files = seedFiles;
+    session.pages = seedPages;
+    session.files = seedFiles;
     // seedSelected is interpreted as positional indices (legacy test API);
     // translate to pageIds against the freshly seeded pages.
     const sel = new Set<number>();
     for (const i of seedSelected) {
-      if (i >= 0 && i < pages.length) sel.add(pages[i].pageId);
+      if (i >= 0 && i < session.pages.length) sel.add(session.pages[i].pageId);
     }
-    selected = sel;
-    knownFileIds = new Set(files.map(f => f.id));
-    organizeInitialized = pages.length > 0;
-    lastClickedIdx = -1;
-    history.length = 0;
-    redoStack.length = 0;
+    session.selected = sel;
+    session.knownFileIds = new Set(session.files.map(f => f.id));
+    session.organizeInitialized = session.pages.length > 0;
+    session.lastClickedIdx = -1;
+    clearHistory();
   },
   compressionNote,
   offerPartialPdfResult,
   cleanup,
-  getPages: () => pages,
-  getFiles: () => files,
-  getSelected: () => selected,
+  getPages: () => session.pages,
+  getFiles: () => session.files,
+  getSelected: () => session.selected,
   getHistoryLength: () => history.length,
   deleteSelected,
   deletePage,
@@ -4260,23 +3880,23 @@ export const __testing = {
     // Simulate: organize tool active, initialized already set by caller
     handleGlobalKeydown(e);
   },
-  setActiveTool(t: 'merge' | 'organize' | 'watermark') { activeTool = t; },
+  setActiveTool(t: 'merge' | 'organize' | 'watermark') { session.activeTool = t; },
   setInitialized(v: boolean) { initialized = v; },
   // Watermark seams
-  setWmSettings(partial: Partial<WmSettings>) { wmSettings = { ...wmSettings, ...partial }; },
-  getWmSettings: () => wmSettings,
+  setWmSettings(partial: Partial<WmSettings>) { session.wmSettings = { ...session.wmSettings, ...partial }; },
+  getWmSettings: () => session.wmSettings,
   triggerWmFilesMutated() { onFilesMutated(); },
   triggerFilesReordered() { onFilesReordered(); },
-  setFiles(fs: SourceFile[]) { files = fs; },
-  getWmFlatPages: () => wmFlatPages,
+  setFiles(fs: SourceFile[]) { session.files = fs; },
+  getWmFlatPages: () => session.wmFlatPages,
   wmBadgeText: (idx: number) => wmBadgeText(idx),
   /** Flat-index view of the underlying semantic selection, for legacy tests. */
   getWmSelected: (): Set<number> => {
     const idxs = new Set<number>();
-    wmFlatPages.forEach((e, i) => { if (wmSelected.has(wmKey(e))) idxs.add(i); });
+    session.wmFlatPages.forEach((e, i) => { if (session.wmSelected.has(wmKey(e))) idxs.add(i); });
     return idxs;
   },
-  getWmSelectedKeys: () => wmSelected,
+  getWmSelectedKeys: () => session.wmSelected,
   setWmSelected: (s: Iterable<string | number>) => {
     // Accept either semantic keys or legacy positional flat indices so existing
     // tests don't need rewriting; numbers are translated via the current
@@ -4284,19 +3904,19 @@ export const __testing = {
     const next = new Set<string>();
     for (const v of s) {
       if (typeof v === 'string') next.add(v);
-      else if (v >= 0 && v < wmFlatPages.length) next.add(wmKey(wmFlatPages[v]));
+      else if (v >= 0 && v < session.wmFlatPages.length) next.add(wmKey(session.wmFlatPages[v]));
     }
-    wmSelected = next;
+    session.wmSelected = next;
   },
-  getWmKnownFileIds: () => knownFileIds,
-  setWmKnownFileIds: (ids: Iterable<number>) => { knownFileIds = new Set(ids); },
+  getWmKnownFileIds: () => session.knownFileIds,
+  setWmKnownFileIds: (ids: Iterable<number>) => { session.knownFileIds = new Set(ids); },
   wmSelectedToRangeString: () => wmSelectedToRangeString(),
   organizeAllowsPerSourceSplit: () => organizeAllowsPerSourceSplit(),
   wmEffectivePagesFor: (sourceFile: SourceFile) => wmEffectivePagesFor(sourceFile),
   wmDownloadDisabled: () => wmDownloadDisabled(),
   wmDownloadLabel: () => wmDownloadLabel(),
   hasWmBaseBitmap: (idx: number) => {
-    const e = wmFlatPages[idx];
+    const e = session.wmFlatPages[idx];
     return e ? wmBaseBitmaps.has(`${e.fileId}:${e.pageNum}`) : false;
   },
   renderWmCardForTest: (idx: number) => wmRenderCard(idx, wmBuildFrame()),
@@ -4329,28 +3949,27 @@ export const __testing = {
     fileInput = fi;
     errorEl = er;
     initialized = true;
-    activeTool = tab;
-    files = sfs;
-    pages = [];
-    selected = new Set();
-    selectedFiles = new Set();
-    lastClickedIdx = -1;
-    history.length = 0;
-  redoStack.length = 0;
-    organizeInitialized = false;
-    wmFlatPages = [];
-    wmSelected = new Set();
-    knownFileIds = new Set();
+    session.activeTool = tab;
+    session.files = sfs;
+    session.pages = [];
+    session.selected = new Set();
+    session.selectedFiles = new Set();
+    session.lastClickedIdx = -1;
+    clearHistory();
+    session.organizeInitialized = false;
+    session.wmFlatPages = [];
+    session.wmSelected = new Set();
+    session.knownFileIds = new Set();
     wmDisposeBitmaps();
     if (tab === 'organize') {
       let pos = 0;
       for (const sf of sfs) {
         for (let p = 1; p <= sf.pageCount; p++) {
-          pages.push({ type: 'source', sourceFileId: sf.id, sourcePageNum: p, thumbnail: null, rotation: 0, originalPos: ++pos, pageId: getNextPageId() });
+          session.pages.push({ type: 'source', sourceFileId: sf.id, sourcePageNum: p, thumbnail: null, rotation: 0, originalPos: ++pos, pageId: getNextPageId() });
         }
       }
-      organizeInitialized = pages.length > 0;
-      knownFileIds = new Set(sfs.map(f => f.id));
+      session.organizeInitialized = session.pages.length > 0;
+      session.knownFileIds = new Set(sfs.map(f => f.id));
     }
     renderActiveTool();
     return tc;
