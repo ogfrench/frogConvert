@@ -5,9 +5,9 @@ export const CSS = `
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--accent)}
-header.top{border-bottom:1px solid var(--line);padding:.85rem 1.25rem;display:flex;gap:.75rem;align-items:center}
+header.top{border-bottom:1px solid var(--line);padding:.85rem 1.25rem;display:flex;flex-wrap:wrap;gap:.5rem .75rem;align-items:center}
 header.top a.brand{color:var(--fg);text-decoration:none;font-weight:700;letter-spacing:-.02em}
-header.top nav{margin-left:auto;display:flex;gap:1rem;font-size:.9rem}
+header.top nav{margin-left:auto;display:flex;gap:.75rem;font-size:.9rem}
 main{max-width:52rem;margin:0 auto;padding:1.5rem 1.25rem 4rem}
 nav.crumbs{font-size:.82rem;color:var(--muted);margin-bottom:1.25rem}
 nav.crumbs a{color:var(--muted)}
