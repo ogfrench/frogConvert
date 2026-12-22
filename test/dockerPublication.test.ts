@@ -1,10 +1,11 @@
+// @vitest-environment node
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const workflow = readFileSync(new URL("../.github/workflows/docker.yml", import.meta.url), "utf8");
+const workflow = readFileSync(resolve(process.cwd(), ".github/workflows/docker.yml"), "utf8");
 const sha = "a".repeat(40);
 const other = "b".repeat(40);
 const digest = "sha256:" + "1".repeat(64);
