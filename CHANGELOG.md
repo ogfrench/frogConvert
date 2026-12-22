@@ -18,6 +18,7 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 - The PDF page range field keeps focus while you type, and a range typed in the mobile tray is saved with the session.
 - Pressing Enter or Space on a page's rotate or delete button no longer also selects the page.
 - Closing or replacing a dialog now ends its timers and listeners.
+- The page no longer reloads itself, losing open files, when the browser drops the download of a part that is still on the server.
 - After an error message was closed with Escape, later errors no longer stay hidden.
 - In Compress, pressing Enter or Space on Manage, Replace or Clear no longer opens the file picker.
 - The second attempt at the Office engine download can now be stopped.

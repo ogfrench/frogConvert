@@ -234,7 +234,7 @@ Precaching the shell atomically is the fix for the *shell*; a lazy chunk can sti
 | Handler | Covers | Armed |
 |---|---|---|
 | [src/pwa/bootRecovery.js](../src/pwa/bootRecovery.js) - dependency-free IIFE, inlined into every entry `<head>` | The bundle never loaded at all | Boot only. Stands down as soon as the app sets `window.__frogShellBooted`. |
-| [src/pwa/staleShell.ts](../src/pwa/staleShell.ts) - listens for Vite's `vite:preloadError` | A lazy chunk failed while the app is running | From app start onwards. |
+| [src/pwa/staleShell.ts](../src/pwa/staleShell.ts) - listens for Vite's `vite:preloadError` | A lazy chunk failed while the app is running, and the server no longer has it | From app start onwards. |
 
 The boot handler must not stay armed: it would also catch the `<link rel="modulepreload">` tags Vite appends for lazy chunks, and a transient network blip mid-conversion would then purge caches and reload, destroying queued files.
 

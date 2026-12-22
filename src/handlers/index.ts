@@ -29,10 +29,14 @@ pushSafe('fromJson', () => new fromJsonHandler());
 pushSafe('toJson', () => new toJsonHandler());
 pushSafe('textEncoding', () => new textEncodingHandler());
 
+// A new service worker taking over aborts the downloads in flight, which would
+// leave those formats missing until the next visit.
+const twice = <T>(importer: () => Promise<T>) => importer().catch(importer);
+
 // Keeps import("./x") as a static string so Vite can code-split per handler.
 const lazy = (name: string, importer: () => Promise<{ default: new () => FormatHandler }>) =>
   async () => {
-    try { return [new (await importer()).default()]; }
+    try { return [new (await twice(importer)).default()]; }
     catch (e) { console.warn(`[handlers] Failed to load ${name}:`, e); return []; }
   };
 
@@ -76,7 +80,7 @@ export async function loadBackgroundHandlers() {
     lazy('sb3tohtml', () => import("./sb3tohtml.ts")),
     lazy('libopenmpt', () => import("./libopenmpt.ts")),
     async () => {
-      try { const m = await import("./midi.ts"); return [new m.midiCodecHandler(), new m.midiSynthHandler()]; }
+      try { const m = await twice(() => import("./midi.ts")); return [new m.midiCodecHandler(), new m.midiSynthHandler()]; }
       catch (e) { console.warn('[handlers] Failed to load midi:', e); return []; }
     },
     lazy('lzh', () => import("./lzh.ts")),
