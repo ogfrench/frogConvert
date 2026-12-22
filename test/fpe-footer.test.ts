@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { prerender } from "../src/components/prerender.tsx";
 
 const read = (relative: string) => readFileSync(new URL("../" + relative, import.meta.url), "utf8");
 
 describe("shared footer FPE attribution", () => {
-  const source = read("index.html");
+  const source = prerender("footer");
   const css = read("src/styles/global.css");
 
   it("has the approved copy and only one decorative canonical mark", () => {

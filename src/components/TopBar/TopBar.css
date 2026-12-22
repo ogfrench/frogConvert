@@ -1,3 +1,4 @@
+@layer app {
 /* --- Top Bar --- */
 @keyframes fadeIn {
   from {
@@ -551,4 +552,5 @@
   font-size: var(--text-xs);
   color: var(--muted-foreground);
   font-weight: var(--font-normal, 400);
+}
 }

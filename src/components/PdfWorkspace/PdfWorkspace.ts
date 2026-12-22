@@ -23,7 +23,7 @@ import {
 import { renderPageThumbnail, renderPageBitmap, clearThumbnailCache, mockBlankPageThumb, mockPageThumb } from '../../tools/pdfThumbnails.ts';
 import { downloadFile, downloadAsZip, timestampForFilename } from '../../conversion/download.ts';
 import { isTouchUi } from '../../core/utils/touchUi.ts';
-import { showToast } from '../Toast/Toast.ts';
+import { showToast } from '../Toast/Toast.tsx';
 import { Icons } from '../icons.ts';
 import { showPopup, hidePopup, replacePopup, createPopupButton, showConfirmPopup, showUploadSummaryPopup, type UploadResult } from '../Popup/Popup.ts';
 import { formatBytes, escapeHTML, shortenFileName, ensureMinDuration, announce } from '../utils/index.ts';

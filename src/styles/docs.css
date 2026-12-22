@@ -1,3 +1,4 @@
+@layer app {
 :root {
   --topbar-h: calc(var(--space-4) + var(--control-size) + var(--space-4));
   --sidebar-w: 240px;
@@ -741,4 +742,5 @@
 @media (prefers-reduced-motion: reduce) {
   #doc-body .ai-client { transition: none; }
   #doc-body .ai-client:hover { transform: none; }
+}
 }

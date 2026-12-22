@@ -1,7 +1,9 @@
 import { resolve, relative } from "path";
 import fs from "fs";
 import { createHash } from "crypto";
-import { defineConfig } from "vite";
+import { defineConfig, runnerImport } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { VitePWA } from "vite-plugin-pwa";
 import tsconfigPaths from "vite-tsconfig-paths";
@@ -170,6 +172,22 @@ function collectShellChunks() {
  * it, so there is no stale shell to recover from - and the handler's purge and
  * reload would be a reload of a packaged app for no reason.
  */
+// Renders the React-owned parts of index.html into it, in dev and in the build,
+// so first paint does not wait for React. See src/components/prerender.tsx.
+function prerenderPlugin() {
+  return {
+    name: 'prerender-components',
+    transformIndexHtml: {
+      order: 'pre',
+      async handler(html) {
+        if (!html.includes('<!--prerender:')) return html;
+        const { module } = await runnerImport(resolve(__dirname, 'src/components/prerender.tsx'), { configFile: false, logLevel: 'error' });
+        return html.replace(/<!--prerender:([\w-]+)-->/g, (_, name) => module.prerender(name));
+      },
+    },
+  };
+}
+
 function bootRecoveryPlugin() {
   const source = fs.readFileSync(resolve(__dirname, 'src/pwa/bootRecovery.js'), 'utf8');
   return {
@@ -358,6 +376,9 @@ export default defineConfig({
     }
   },
   plugins: [
+    react(),
+    tailwindcss(),
+    prerenderPlugin(),
     collectShellChunks(),
     !isDesktopBuild && bootRecoveryPlugin(),
     {

@@ -1,3 +1,4 @@
+@layer app {
 #custom-cursor {
   position: fixed;
   width: 32px;
@@ -167,4 +168,5 @@
   #custom-cursor {
     display: none;
   }
+}
 }

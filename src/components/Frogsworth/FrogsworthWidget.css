@@ -1,3 +1,4 @@
+@layer app {
 .frogsworth-widget {
   position: fixed;
   bottom: var(--space-6);
@@ -154,4 +155,5 @@ body:has(.ws-toolbar):has(#footer-confetti-btn.confetti-below-footer) #page-foot
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+}
 }

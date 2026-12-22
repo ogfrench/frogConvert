@@ -1,3 +1,4 @@
+@layer app {
 /* ===================================================================
    PDF Workspace, mirrors converter layout exactly
    =================================================================== */
@@ -1685,4 +1686,5 @@ body.ws-keyboard-mode .ws-sidebar-move-row {
     );
     transition: bottom 0.18s ease;
   }
+}
 }

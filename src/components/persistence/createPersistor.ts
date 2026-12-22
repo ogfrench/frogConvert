@@ -19,7 +19,7 @@ import {
   type SessionPayload,
   type StoredSession,
 } from './sessionStore.ts';
-import { showToast } from '../Toast/Toast.ts';
+import { showToast } from '../Toast/Toast.tsx';
 
 export interface PersistorSpec<P extends SessionPayload> {
   kind: SessionKind;

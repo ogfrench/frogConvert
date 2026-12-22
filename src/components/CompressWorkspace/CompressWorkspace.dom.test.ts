@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-vi.mock('../Toast/Toast.ts', () => ({ showToast: vi.fn() }));
+vi.mock('../Toast/Toast.tsx', () => ({ showToast: vi.fn() }));
 // The celebration's *timing* is Confetti's own suite; what matters here is
 // only whether this surface decides to celebrate at all. Firing synchronously
 // keeps that decision observable without leaving a 150ms timer behind - one
@@ -63,7 +63,7 @@ vi.mock('../store/store.ts', () => {
 });
 
 const ws = await import('./CompressWorkspace.ts');
-import { showToast } from '../Toast/Toast.ts';
+import { showToast } from '../Toast/Toast.tsx';
 import { compressBatch } from '../../core/compression/compressBatch.ts';
 import { downloadFile, downloadAsZip } from '../../conversion/download.ts';
 import { triggerConfetti } from '../../effects/Confetti/Confetti.ts';

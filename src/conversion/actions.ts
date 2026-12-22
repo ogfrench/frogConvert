@@ -45,7 +45,7 @@ import { startConversionStatus, statusHTML, type StatusHandle } from "./progress
 import { routeQualityNotice, PRINT_ACTION_LABEL } from "../core/userText/routeQuality.ts";
 import { createPrintButton } from "./printPage.ts";
 import { isBrowserHtmlPdfExport, showHtmlPdfExport } from "./htmlPdfExport.ts";
-import { dismissToast } from "../components/Toast/Toast.ts";
+import { dismissToast } from "../components/Toast/Toast.tsx";
 import { isOfficePdfConversion, prepareOfficePdfConversion } from "../components/FormatModal/FormatModal.ts";
 import { directOfficePath } from "./officeRoute.ts";
 // --- Helpers ---

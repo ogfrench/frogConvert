@@ -1,3 +1,4 @@
+@layer app {
 /* --- Popup / Modal ---
  * Outer #popup clips with border-radius (overflow: hidden via .modal-container.popup-size).
  * .popup-scroll is a flex wrapper for content; it does not own a scrollbar.
@@ -225,4 +226,5 @@
 
 @media (any-pointer: coarse) {
   #popup button.type-filter-row { padding: var(--space-3) var(--space-4); }
+}
 }

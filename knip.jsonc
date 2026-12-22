@@ -24,6 +24,8 @@
     // it is an fs.readFileSync path in the config. It has to be a standalone
     // non-module file precisely because it must run when the bundle did not load.
     "src/pwa/bootRecovery.js",
+    // Linked from docs/index.html, which knip does not read.
+    "src/styles/docs.css",
     "src/workers/conversion.worker.ts",
     "scripts/*.{ts,js,mjs}"
   ],
@@ -57,7 +59,6 @@
     "@jspawn/ghostscript-wasm",
     "@bokuweb/zstd-wasm",
     "@ffmpeg/util",
-    "@fontsource-variable/inter",
     "js-synthesizer",
     "verovio"
   ]

@@ -8,4 +8,3 @@ export * from "./FilesModal/FilesModal.ts";
 export * from "./Popup/Popup.ts";
 export * from "./AmbientBackground/AmbientBackground.ts";
 export * from "./CustomCursor/CustomCursor.ts";
-export * from "./TopBar/TopBar.ts";

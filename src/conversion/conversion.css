@@ -1,3 +1,4 @@
+@layer app {
 /* --- Conversion Modal Specific Styles --- */
 
 /* Single source of truth for the gap above the divider lives on the footer
@@ -319,4 +320,5 @@
 /* The ring spins the element itself: keep the spin running beside the fade. */
 #popup .loader-spinner.loader-swap-in {
   animation: loader-swap-in 220ms ease-out, spin-complex 2.4s cubic-bezier(0.45, 0.15, 0.55, 0.85) infinite;
+}
 }

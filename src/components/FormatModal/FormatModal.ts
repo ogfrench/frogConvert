@@ -1,7 +1,8 @@
 import type { FileFormat, FormatHandler } from "../../core/FormatHandler/FormatHandler.ts";
 import "./FormatModal.css";
-import { ui, CATEGORY_LABELS, formatDisplayName, formatMode, getFormatCategory, activeCategory, allOptionsRef, isLoadingPhase2, isLoadingHandlers, updateScrollLock, isFormatVisible, isCategoryVisible, reachableIdentifiers, selectedFromIndex, selectedToIndex, currentFiles } from "../store/store.ts";
-import { formatToIdentifier } from "../../core/TraversionGraph/TraversionGraph.ts";
+import { ui, CATEGORY_LABELS, formatDisplayName, formatMode, activeCategory, allOptionsRef, isLoadingPhase2, isLoadingHandlers, reachableIdentifiers, selectedFromIndex, selectedToIndex, currentFiles } from "../store/store.ts";
+import { buildFormatList } from "./formatList.ts";
+import { paintFormatList } from "./FormatList.tsx";
 import { isSameFormatCompressible } from "../../core/compression/resolveCompressor.ts";
 import { COMPRESS_THESE_EVENT } from "../../constants/ui.ts";
 import { AI_FLATTENING_NOTICE } from "../../core/ghostscript/postscriptInput.ts";
@@ -10,7 +11,7 @@ import { AI_FLATTENING_NOTICE } from "../../core/ghostscript/postscriptInput.ts"
 
 import { ModalManager } from "../utils/ModalManager.ts";
 import { isTouchUi } from "../../core/utils/touchUi.ts";
-import { showToast } from "../Toast/Toast.ts";
+import { showToast } from "../Toast/Toast.tsx";
 import { officeEngineSupport, officeEngineDownloadSize, downloadOfficeEngine, isOfficeEngineCached } from "../../core/officeEngine/officeEngine.ts";
 import { formatBytes } from "../utils/index.ts";
 
@@ -493,139 +494,14 @@ export function renderFormatOptions(
   query = ui.formatSearch.value,
 ) {
   activeCategory.value = category;
-  const q = query.trim().toLowerCase();
-  const searching = q.length > 0;
-  ui.formatOptions.innerHTML = "";
-
-  if (allOptions.length === 0) {
-    const msg = document.createElement("div");
-    msg.className = "format-loading";
-    msg.innerHTML = `<div class="loader-spinner"></div><p>Loading formats…</p><p class="format-loading-hint">This may take a moment on first load</p>`;
-    ui.formatOptions.appendChild(msg);
-    return;
-  }
-
-  const toGroups = new Map<string, Array<{ index: number; text: string }>>();
-  const seenTo = new Set<string>();
-
-  for (let i = 0; i < allOptions.length; i++) {
-    const { format } = allOptions[i];
-    if (!format.mime) continue;
-
-    const cat = getFormatCategory(format);
-    if (!searching && !isFormatVisible(format, formatMode.value)) continue;
-    if (!searching && activeCategory.value && cat !== activeCategory.value) continue;
-    if (searching && ![formatDisplayName(format), format.format, format.extension, CATEGORY_LABELS[cat] || cat,
-        ...(Array.isArray(format.category) ? format.category : format.category ? [format.category] : [])]
-      .some(value => value.toLowerCase().includes(q))) continue;
-
-    const dedupeKey = `${cat}::${format.mime}::${format.format}`;
-
-    if (format.to) {
-      if (!seenTo.has(dedupeKey)) {
-        seenTo.add(dedupeKey);
-        if (!toGroups.has(cat)) toGroups.set(cat, []);
-        toGroups.get(cat)!.push({ index: i, text: formatDisplayName(format) });
-      }
-    }
-  }
-
-  const categoryOrder = ["image", "audio", "video", "document", "data", "archive", "font", "code", "other"];
-  const showHeaders = searching || !category;
-
-  const reachable = reachableIdentifiers.value;
   const fromIdx = selectedFromIndex.value;
-  const sourceExt = fromIdx !== null ? (allOptions[fromIdx]?.format.extension ?? null) : null;
-
-  const appendOption = (item: { index: number; text: string }, unavailable: boolean) => {
-    const btn = document.createElement("button");
-    btn.className = unavailable ? "format-option unavailable" : "format-option";
-    btn.setAttribute("data-index", item.index.toString());
-    if (unavailable) btn.setAttribute("aria-disabled", "true");
-    btn.textContent = item.text;
-    if (searching) {
-      const format = allOptions[item.index].format;
-      const tier = isFormatVisible(format, "core") ? "Core" : isFormatVisible(format, "plus") ? "Core+" : "All";
-      const label = document.createElement("span");
-      label.className = "format-tier-tag";
-      label.textContent = tier;
-      btn.appendChild(label);
-    }
-    ui.formatOptions.appendChild(btn);
-  };
-
-  const unavailableByCat = new Map<string, { index: number; text: string }[]>();
-  let anyAvailable = false;
-
-  for (const cat of categoryOrder) {
-    const items = toGroups.get(cat);
-    if (!items || items.length === 0) continue;
-
-    const available: Array<{ index: number; text: string }> = [];
-    const unavailable: Array<{ index: number; text: string }> = [];
-    if (reachable) {
-      for (const it of items) {
-        if (reachable.has(formatToIdentifier(allOptions[it.index].format))) available.push(it);
-        else unavailable.push(it);
-      }
-    } else {
-      available.push(...items);
-    }
-
-    if (unavailable.length > 0) unavailableByCat.set(cat, unavailable);
-    if (available.length === 0) continue;
-    anyAvailable = true;
-
-    if (showHeaders) {
-      const header = document.createElement("div");
-      header.className = "format-group-header";
-      header.textContent = CATEGORY_LABELS[cat] || cat;
-      ui.formatOptions.appendChild(header);
-    }
-
-    for (const item of available) appendOption(item, false);
-  }
-
-  if (reachable && !anyAvailable && unavailableByCat.size > 0) {
-    const empty = document.createElement("div");
-    empty.className = "format-empty-state";
-    const source = sourceExt ? sourceExt.toUpperCase() : "this file";
-    empty.textContent = searching
-      ? `No matching formats are available from ${source}. Try a different search.`
-      : `Conversions from ${source} aren't available yet. Try a different source file.`;
-    ui.formatOptions.appendChild(empty);
-  }
-
-  if (unavailableByCat.size > 0) {
-    const divider = document.createElement("div");
-    divider.className = "format-group-header format-unavailable-header";
-    divider.textContent = `Not available from ${sourceExt ? sourceExt.toUpperCase() : "this file"}`;
-    ui.formatOptions.appendChild(divider);
-    for (const cat of categoryOrder) {
-      const items = unavailableByCat.get(cat);
-      if (!items) continue;
-      if (showHeaders) {
-        const header = document.createElement("div");
-        header.className = "format-group-header format-group-header-unavailable";
-        header.textContent = CATEGORY_LABELS[cat] || cat;
-        ui.formatOptions.appendChild(header);
-      }
-      for (const item of items) appendOption(item, true);
-    }
-  }
-
-  if (searching && !anyAvailable && unavailableByCat.size === 0) {
-    const empty = document.createElement("div");
-    empty.className = "format-empty-state";
-    empty.textContent = isLoadingPhase2.value ? "Still loading formats…" : "No matching formats.";
-    ui.formatOptions.appendChild(empty);
-  }
-
-  if (isLoadingPhase2.value) {
-    const chip = document.createElement("div");
-    chip.className = "format-loading-more";
-    chip.innerHTML = `<span class="format-loading-dot"></span>Loading more formats\u2026`;
-    ui.formatOptions.appendChild(chip);
-  }
+  paintFormatList(ui.formatOptions, buildFormatList({
+    options: allOptions,
+    category,
+    query,
+    mode: formatMode.value,
+    reachable: reachableIdentifiers.value,
+    sourceExtension: fromIdx !== null ? (allOptions[fromIdx]?.format.extension ?? null) : null,
+    loadingMore: isLoadingPhase2.value,
+  }));
 }
-

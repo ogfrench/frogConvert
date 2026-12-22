@@ -4,7 +4,7 @@
 
 import { createPersistor } from './createPersistor.ts';
 import { clearSession, type CompressPagePayload, type StoredSession } from './sessionStore.ts';
-import { showToast } from '../Toast/Toast.ts';
+import { showToast } from '../Toast/Toast.tsx';
 import { showConfirmPopup } from '../Popup/Popup.ts';
 
 const fileIdMap = new WeakMap<File, number>();

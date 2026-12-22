@@ -7,9 +7,8 @@ import {
 import { FILES_PER_PAGE } from "../../constants/ui.ts";
 import { showFileInUploadZone } from "../UploadZone/UploadZone.ts";
 import { showSizeWarningPopup } from "../Popup/Popup.ts";
-import { shortenFileName } from "../utils/index.ts";
 import { markConvertDirty, clearConvertSession } from "../persistence/convertPersist.ts";
-import { Icons } from "../icons.ts";
+import { paintFilesList } from "./FilesList.tsx";
 
 /** Returns a friendly label for a MIME type, e.g. "image/png" -> "PNG image" */
 function friendlyMimeLabel(mime: string): string {
@@ -143,70 +142,18 @@ function renderFilesModalList() {
     : "Your files";
 
   const start = filesModalPage.value * FILES_PER_PAGE;
-  const end = Math.min(start + FILES_PER_PAGE, files.length);
-  ui.filesList.innerHTML = "";
-
-  for (let i = start; i < end; i++) {
-    const file = files[i];
-    const row = document.createElement("div");
-    row.className = "file-row";
-
-    const nameSpan = document.createElement("span");
-    nameSpan.className = "file-row-name truncate";
-    nameSpan.textContent = shortenFileName(file.name, 28);
-    nameSpan.title = file.name;
-
-    const actions = document.createElement("div");
-    actions.className = "file-row-actions";
-
-    const replaceBtn = document.createElement("button");
-    replaceBtn.className = "file-row-btn icon-btn";
-    replaceBtn.innerHTML = Icons.refreshCw();
-    replaceBtn.title = "Replace this file";
-    replaceBtn.addEventListener("click", () => replaceFileAtIndex(i));
-
-    const removeBtn = document.createElement("button");
-    removeBtn.className = "file-row-btn icon-btn";
-    removeBtn.innerHTML = Icons.x();
-    removeBtn.title = "Remove this file";
-    removeBtn.addEventListener("click", () => removeFileAtIndex(i));
-
-    actions.appendChild(replaceBtn);
-    actions.appendChild(removeBtn);
-    row.appendChild(nameSpan);
-    row.appendChild(actions);
-    ui.filesList.appendChild(row);
-  }
-
-  // Pagination
-  ui.filesPagination.innerHTML = "";
-  if (totalPages > 1) {
-    const prevBtn = document.createElement("button");
-    prevBtn.className = "pagination-btn";
-    prevBtn.textContent = "\u2039";
-    prevBtn.disabled = filesModalPage.value === 0;
-    prevBtn.addEventListener("click", () => {
-      filesModalPage.value--;
+  paintFilesList(ui.filesList, ui.filesPagination, {
+    files: files.slice(start, start + FILES_PER_PAGE),
+    start,
+    onReplace: replaceFileAtIndex,
+    onRemove: removeFileAtIndex,
+    page: filesModalPage.value,
+    totalPages,
+    onPage: (page) => {
+      filesModalPage.value = page;
       renderFilesModalList();
-    });
-
-    const info = document.createElement("span");
-    info.className = "pagination-info";
-    info.textContent = `Page ${filesModalPage.value + 1} of ${totalPages}`;
-
-    const nextBtn = document.createElement("button");
-    nextBtn.className = "pagination-btn";
-    nextBtn.textContent = "\u203A";
-    nextBtn.disabled = filesModalPage.value >= totalPages - 1;
-    nextBtn.addEventListener("click", () => {
-      filesModalPage.value++;
-      renderFilesModalList();
-    });
-
-    ui.filesPagination.appendChild(prevBtn);
-    ui.filesPagination.appendChild(info);
-    ui.filesPagination.appendChild(nextBtn);
-  }
+    },
+  });
 }
 
 function applyFilesUpdate(updateList: boolean = true) {

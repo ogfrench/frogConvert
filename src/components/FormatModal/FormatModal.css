@@ -1,3 +1,4 @@
+@layer app {
 /* --- Format Modal --- */
 .format-search {
   width: calc(100% - var(--space-6) * 2);
@@ -149,4 +150,5 @@
 
 @media (any-pointer: coarse) {
   .format-option { padding: var(--space-3) var(--space-4); }
+}
 }

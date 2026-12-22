@@ -6,7 +6,7 @@ import {
 } from "../store/store.ts";
 import { DEFAULT_UPLOAD_LABEL } from "../../constants/ui.ts";
 import { showSizeWarningPopup, showFileTypeMismatchPopup, showUploadSummaryPopup, LEGACY_OFFICE_HINT, type UploadResult } from "../Popup/Popup.ts";
-import { showToast } from "../Toast/Toast.ts";
+import { showToast } from "../Toast/Toast.tsx";
 import { shortenFileName } from "../utils/index.ts";
 import { openFilesModal } from "../FilesModal/FilesModal.ts";
 import { markConvertDirty, clearConvertSession } from "../persistence/convertPersist.ts";

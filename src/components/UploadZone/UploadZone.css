@@ -1,3 +1,4 @@
+@layer app {
 /* `.upload-zone` rather than `#upload-zone` so the Compress surface can
    present the same drop target without duplicating any of this. */
 /* --- Convert Field --- */
@@ -141,4 +142,4 @@
   pointer-events: none;
   user-select: none;
 }
-
+}
