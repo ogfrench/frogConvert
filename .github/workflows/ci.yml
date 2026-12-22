@@ -193,6 +193,42 @@ jobs:
       - name: Conversion matrix E2E
         run: bun run test:matrix
 
+      - id: docker_scope
+        name: Classify exact master push for Docker
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          echo "publish=false" >> "$GITHUB_OUTPUT"
+          if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ || "$BEFORE" =~ ^0{40}$ || "$AFTER" != "$GITHUB_SHA" || "$(git rev-parse HEAD)" != "$AFTER" ]]; then
+            echo "::warning::Cannot classify the exact push; use manual recovery after green CI."
+            exit 0
+          fi
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null && ! git fetch --no-tags --depth=1 origin "$BEFORE"; then
+            echo "::warning::Cannot fetch push predecessor; use manual recovery after green CI."
+            exit 0
+          fi
+          set -o pipefail
+          if ! publish=$(git diff --name-only --no-renames -z "$BEFORE" "$AFTER" -- | {
+            relevant=false
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                .claude/*|AGENTS.md|CLAUDE.md|.github/workflows/docker.yml) ;;
+                *) relevant=true ;;
+              esac
+            done
+            echo "$relevant"
+          }); then
+            echo "::warning::Cannot compare exact push trees; use manual recovery after green CI."
+            exit 0
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+      - name: Docker publication scope approved
+        if: steps.docker_scope.outputs.publish == 'true'
+        run: echo "Docker-relevant changes in the exact push."
+
   # Runs the conversions rather than trusting the route graph. The graph
   # answers "is there a path", which has been true for pairs that then threw on
   # the real bytes: a handler that rejects the file, a format token that
