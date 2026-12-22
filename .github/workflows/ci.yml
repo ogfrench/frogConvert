@@ -11,7 +11,7 @@ permissions:
 env:
   # Pinned, so a Bun release cannot change what CI tests with. Keep in step
   # with electron.yml, which builds the release with the same version.
-  BUN_VERSION: "1.4.4"
+  BUN_VERSION: "1.5.0"
 
 concurrency:
   group: "ci-${{ github.ref }}"
