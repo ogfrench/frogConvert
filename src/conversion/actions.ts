@@ -461,6 +461,7 @@ export function initConvertButton() {
                 path: requireOfficeRoute ? directOfficePath(inputOption, allOptionsRef.value) : null,
                 requiredHandler: requireOfficeRoute ? "libreoffice" : undefined,
                 rejects: usesSafariBrokenPdfHandler,
+                into: allOutputFiles,
             }, {
                 graph: window.traversionGraph,
                 formats: window.supportedFormatCache,
@@ -469,7 +470,6 @@ export function initConvertButton() {
                 minDuration: ensureMinDuration,
                 paint: waitForPaint,
             });
-            allOutputFiles = run.files;
             appliedQuality = run.quality;
 
             const fromLabel = inputFormat.format.toUpperCase();

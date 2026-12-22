@@ -3,6 +3,10 @@
 
 <head>
   <meta charset="UTF-8">
+  <!-- First thing that names the layers, so it fixes their order. The build
+       splits the CSS into files whose load order would otherwise decide it, and
+       Tailwind's defaults then override the app's fonts and sizes. -->
+  <style>@layer properties, theme, app, components, utilities;</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Docs | frogConvert</title>
   <meta name="description" content="Documentation for frogConvert - private in-browser file conversion, compression and PDF editing.">

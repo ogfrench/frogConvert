@@ -32,8 +32,11 @@ export function buildToc(docBody: HTMLElement) {
   headings.forEach(h => {
     const base = slugify(h.textContent ?? '');
     if (!base) return;
-    slugCounts[base] = (slugCounts[base] ?? 0) + 1;
-    h.id = slugCounts[base] > 1 ? `${base}-${slugCounts[base]}` : base;
+    // "Foo", "Foo", "Foo 2" must not give two headings the id "foo-2".
+    let id = base;
+    for (let n = slugCounts[base] ?? 1; byId.has(id); ) id = `${base}-${++n}`;
+    slugCounts[base] = Number(id.slice(base.length + 1)) || 1;
+    h.id = id;
     entries.push({ id: h.id, text: h.textContent ?? '', depth3: h.tagName === 'H3' });
     byId.set(h.id, h);
   });

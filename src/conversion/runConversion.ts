@@ -56,6 +56,8 @@ export interface RunRequest {
     requiredHandler?: string;
     /** Returns true for a route this browser cannot run. */
     rejects?: (path: ConvertPathNode[]) => boolean;
+    /** Finished files are added here as they come, so they survive a throw. */
+    into?: FileData[];
 }
 
 export type RunOutcome =
@@ -236,7 +238,7 @@ async function attemptPath(
 
 export async function runConversion(request: RunRequest, deps: RunDeps): Promise<RunResult> {
     const { from, to, quality, batchSize, requiredHandler, rejects } = request;
-    const files: FileData[] = [];
+    const files = request.into ?? [];
     let degraded = false;
     let applied: AppliedQuality = { applied: null, applicable: true };
     const end = (outcome: RunOutcome): RunResult => ({ outcome, files, quality: applied });

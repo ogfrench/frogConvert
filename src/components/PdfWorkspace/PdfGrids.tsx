@@ -27,10 +27,15 @@ function Thumb({ className, src, alt, rotation = 0, loading = !src }: {
     useLayoutEffect(() => {
         angle.current += ((rotation - angle.current) % 360 + 540) % 360 - 180;
         const img = host.current!.querySelector("img");
-        if (img) img.style.transform = angle.current % 360 ? `rotate(${angle.current}deg)` : "";
+        // Written in full: dropping it at 360 would spin the page back.
+        if (img) img.style.transform = angle.current ? `rotate(${angle.current}deg)` : "";
     }, [rotation]);
     useLayoutEffect(() => {
-        if (src) setThumb(host.current!, src, { alt, rotation: angle.current });
+        if (!src) return;
+        // Replacing a thumbnail already on screen would skip its turn.
+        const shown = host.current!.querySelector("img")?.getAttribute("src");
+        if (shown === src) host.current!.classList.remove("ws-skeleton");
+        else setThumb(host.current!, src, { alt, rotation: angle.current });
     }, [src, alt]);
     return <div ref={host} className={`${className}${loading ? " ws-skeleton" : ""}`} />;
 }

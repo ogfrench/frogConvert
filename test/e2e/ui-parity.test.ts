@@ -339,6 +339,25 @@ describe.skipIf(!requested || !distBuilt())("UI parity (opt-in: FROG_E2E_PARITY=
         }
     }, 120_000);
 
+    // The CSS arrives as several files; the wrong layer order lets Tailwind's
+    // defaults replace the app's own font and type scale.
+    it("styles: the app's design tokens win over Tailwind's defaults", async () => {
+        const { page } = await newTrackedPage(browser);
+        try {
+            for (const route of ["/convert", "/compress", "/pdf", "/docs/index.html"]) {
+                await page.goto(`${server.base}${route}`, { waitUntil: "networkidle2" });
+                const tokens = await page.evaluate(() => {
+                    const css = getComputedStyle(document.documentElement);
+                    return [css.getPropertyValue("--font-sans"), css.getPropertyValue("--text-sm").trim()];
+                });
+                expect(tokens[0], route).toContain("Inter Variable");
+                expect(tokens[1], route).toBe(".75rem");
+            }
+        } finally {
+            await page.close();
+        }
+    }, 120_000);
+
     it("navigation: mode menu, URL, back button and deep links agree", async () => {
         const { page, logs, violations } = await newTrackedPage(browser);
         await page.goto(`${server.base}/convert`, { waitUntil: "networkidle2" });

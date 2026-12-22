@@ -1,6 +1,6 @@
 /* Layer order for the whole app. The hand-written stylesheets live in `app`, so
    a utility class on a component can override them. */
-@layer theme, app, components, utilities;
+@layer properties, theme, app, components, utilities;
 
 /* No preflight: these stylesheets already set their own element defaults. */
 @import 'tailwindcss/theme.css' layer(theme);
