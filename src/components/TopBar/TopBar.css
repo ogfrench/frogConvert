@@ -487,11 +487,16 @@
 }
 
 .app-mode-item:hover,
-.app-mode-item:focus-visible,
+.app-mode-item:focus-visible:not([data-by-pointer] *),
 .quality-item:hover,
-.quality-item:focus-visible {
+.quality-item:focus-visible:not([data-by-pointer] *) {
   background-color: var(--accent);
   color: var(--foreground);
+}
+
+[data-by-pointer] :focus-visible,
+[data-by-pointer]:focus-visible {
+  outline: none;
 }
 
 .app-mode-item[aria-current="true"],
