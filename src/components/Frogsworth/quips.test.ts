@@ -1,12 +1,12 @@
 /**
- * Unit tests for FrogsworthWidget.ts - pick() quip selection logic.
- * Run with: bun run test src/components/Frogsworth/FrogsworthWidget.test.ts
+ * Unit tests for quips.ts - pick() quip selection logic.
+ * Run with: bun run test src/components/Frogsworth/quips.test.ts
  *
  * These tests verify the quip selection logic without needing a DOM.
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { pick, FORMAT_QUIPS } from "./FrogsworthWidget.ts";
+import { pick, FORMAT_QUIPS } from "./quips.ts";
 
 const VALID_FACES = new Set(["idle", "thinking", "happy", "excited", "smug", "hungry"]);
 

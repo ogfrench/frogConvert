@@ -1,15 +1,13 @@
-import "./FrogsworthWidget.css";
-
 type PdfTool = "merge" | "organize" | "watermark";
-type Context = {
+export type Context = {
   from: string | null;
   to: string | null;
   page?: "convert" | "pdf-editor" | "compress";
   pdfTool?: PdfTool;
 };
-type Face = "idle" | "thinking" | "happy" | "excited" | "smug" | "hungry";
+export type Face = "idle" | "thinking" | "happy" | "excited" | "smug" | "hungry";
 
-const KAOMOJI: Record<Face, string> = {
+export const KAOMOJI: Record<Face, string> = {
   idle: "₍𝄐-𝄐₎",
   thinking: "₍𝄐^𝄐₎",
   happy: "₍𝄐⩌𝄐₎",
@@ -20,7 +18,6 @@ const KAOMOJI: Record<Face, string> = {
 
 type Quip = string | [string, Face];
 const q = (text: string, face: Face): [string, Face] => [text, face];
-const delay = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const rand = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 const resolve = (quip: Quip): { text: string; face: Face } =>
   typeof quip === "string" ? { text: quip, face: "idle" } : { text: quip[0], face: quip[1] };
@@ -801,161 +798,4 @@ export function pick(
   const fmtQuips = (f && FORMAT_QUIPS[f]) ?? (t && FORMAT_QUIPS[t]);
   if (fmtQuips) return resolve(pickFrom(fmtQuips, exclude));
   return resolve(pickFrom(GENERIC_QUIPS, exclude));
-}
-
-class FrogsworthWidget {
-  private el: HTMLElement;
-  private face: HTMLElement;
-  private bubble: HTMLElement;
-  private dismissTimer: ReturnType<typeof setTimeout> | null = null;
-  private idleTimer: ReturnType<typeof setTimeout> | null = null;
-  private busy = false;
-  private dragging = false;
-  private dragCount = 0;
-  private lastQuip: string | null = null;
-  private getContext: () => Context;
-  private _mq: MediaQueryList | null = null;
-  private _mqListener: ((e: MediaQueryListEvent) => void) | null = null;
-  private _onDragEnter: (e: DragEvent) => void;
-  private _onDragLeave: (e: DragEvent) => void;
-  private _onDrop: () => void;
-
-  constructor(getContext: () => Context) {
-    this.getContext = getContext;
-
-    this.el = document.createElement("div");
-    this.el.className = "frogsworth-widget";
-    this.el.setAttribute("role", "button");
-    this.el.setAttribute("aria-label", "Ask Frogsworth");
-    this.el.setAttribute("tabindex", "0");
-    this.el.innerHTML = `
-      <div class="frogsworth-bubble" aria-live="polite"></div>
-      <div class="frogsworth-face" aria-hidden="true">${KAOMOJI.idle}</div>
-    `;
-    this.face = this.el.querySelector(".frogsworth-face")!;
-    this.bubble = this.el.querySelector(".frogsworth-bubble")!;
-    this.el.addEventListener("click", () => this.onClick());
-    this.el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        this.onClick();
-      }
-    });
-    this._onDragEnter = (e) => {
-      if (!(e.dataTransfer?.types ?? []).includes("Files")) return;
-      if (++this.dragCount === 1 && !this.busy) { this.dragging = true; this.setState("hungry"); }
-    };
-    this._onDragLeave = (e) => {
-      if (!(e.dataTransfer?.types ?? []).includes("Files")) return;
-      this.dragCount = Math.max(0, this.dragCount - 1);
-      if (this.dragCount === 0 && !this.busy) { this.dragging = false; this.setState("idle"); }
-    };
-    this._onDrop = () => {
-      this.dragCount = 0;
-      if (!this.busy) { this.dragging = false; this.setState("idle"); }
-    };
-    window.addEventListener("dragenter", this._onDragEnter);
-    window.addEventListener("dragleave", this._onDragLeave);
-    window.addEventListener("drop", this._onDrop);
-    this.scheduleIdle(true);
-    const slot = document.getElementById("frogsworth-slot");
-    this._mq = window.matchMedia("(max-width: 1100px), (max-height: 350px)");
-    const updatePlacement = (mobile: boolean) => {
-      if (mobile && slot) slot.appendChild(this.el);
-      else document.body.appendChild(this.el);
-    };
-    updatePlacement(this._mq.matches);
-    this._mqListener = (e) => updatePlacement(e.matches);
-    this._mq.addEventListener("change", this._mqListener);
-  }
-
-  private scheduleIdle(firstRun = false): void {
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => {
-      this.idleTimer = null;
-      if (this.busy || this.dragging) { this.scheduleIdle(); return; }
-      const { from, to, page, pdfTool } = this.getContext();
-      this.run(from, to, page, pdfTool);
-    }, firstRun ? 15_000 : 30_000);
-  }
-
-  private onClick(): void {
-    if (this.busy) return;
-    this.scheduleIdle();
-    const { from, to, page, pdfTool } = this.getContext();
-    this.run(from, to, page, pdfTool);
-  }
-
-  private async run(from: string | null, to: string | null, page?: string, pdfTool?: PdfTool): Promise<void> {
-    if (this.dismissTimer) { clearTimeout(this.dismissTimer); this.dismissTimer = null; }
-    this.busy = true;
-
-    this.setState("thinking");
-    this.bubble.textContent = "...";
-    this.bubble.classList.add("visible");
-
-    await delay(900);
-
-    const { text, face } = pick(from, to, this.lastQuip, page, pdfTool);
-    this.lastQuip = text;
-    this.bubble.classList.remove("frogsworth-reveal");
-    void this.bubble.offsetWidth;
-    this.bubble.textContent = `> ${text}`;
-    this.bubble.setAttribute("aria-label", text); // omit the visual ">" prefix for screen readers
-    this.bubble.classList.add("frogsworth-reveal");
-    this.setState(face);
-    this.dismissTimer = setTimeout(() => this.hideBubble(), 5_000);
-    this.busy = false;
-  }
-
-  private setState(state: Face): void {
-    this.face.textContent = KAOMOJI[state];
-    this.el.dataset.state = state;
-  }
-
-  private hideBubble(): void {
-    if (this.dismissTimer) { clearTimeout(this.dismissTimer); this.dismissTimer = null; }
-    this.bubble.classList.remove("frogsworth-reveal");
-    void this.bubble.offsetWidth;
-    this.bubble.classList.remove("visible");
-    setTimeout(() => this.setState("idle"), 400);
-    this.busy = false;
-    this.scheduleIdle();
-  }
-
-  destroy(): void {
-    if (this._mq && this._mqListener) {
-      this._mq.removeEventListener("change", this._mqListener);
-    }
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    if (this.dismissTimer) clearTimeout(this.dismissTimer);
-    window.removeEventListener("dragenter", this._onDragEnter);
-    window.removeEventListener("dragleave", this._onDragLeave);
-    window.removeEventListener("drop", this._onDrop);
-    this.el.remove();
-  }
-
-}
-
-let initialized = false;
-let instance: FrogsworthWidget | null = null;
-export function initFrogsworth(getContext: () => Context): void {
-  if (initialized) return;
-  initialized = true;
-  instance = new FrogsworthWidget(getContext);
-}
-
-/**
- * Tear the widget down: its idle timer, its window listeners, its element.
- *
- * The page never needs this - Frogsworth lives as long as the tab does - but
- * the instance used to be constructed and dropped on the floor, which made
- * `destroy()` unreachable and left a 15-second timer and three window
- * listeners with no owner. Anything that mounts the widget and then throws the
- * document away (every test that touches it) had no way to clean up.
- */
-export function destroyFrogsworth(): void {
-  instance?.destroy();
-  instance = null;
-  initialized = false;
 }

@@ -6,4 +6,3 @@ export * from "./UploadZone/UploadZone.ts";
 export * from "./FormatModal/FormatModal.ts";
 export * from "./FilesModal/FilesModal.tsx";
 export * from "./Popup/Popup.tsx";
-export * from "./CustomCursor/CustomCursor.ts";

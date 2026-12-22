@@ -16,7 +16,7 @@
 //    filtered. The per-pair copy below is the thing that makes each page
 //    worth having.
 //
-// The jokey lines in FrogsworthWidget's PAIR_QUIPS were the seed for which
+// The jokey lines in Frogsworth's PAIR_QUIPS were the seed for which
 // pairs are covered, and several contain real facts, but they are written in
 // a deliberately flippant lowercase voice and are not reused verbatim.
 //

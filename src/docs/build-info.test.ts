@@ -1,44 +1,47 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { DocsApp } from './DocsApp.tsx';
+import { docsBuild } from './docsView.ts';
+import { buildInfo } from './build-info.ts';
 
-function setupBuildInfoDOM() {
-  document.body.innerHTML = `
-    <span class="logo-text"></span>
-    <div id="build-time"></div>
-    <div id="build-sha">
-      <a id="commit-link" href="#">...</a>
-    </div>
-  `;
-}
+// A touch device, so the page has no custom cursor.
+vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
 
-type BuildInfoModule = typeof import('./build-info.ts');
-let mod: BuildInfoModule;
+let root: Root;
 
-beforeEach(async () => {
-  setupBuildInfoDOM();
-  mod = await import('./build-info.ts');
+beforeEach(() => {
+  document.body.innerHTML = '';
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  flushSync(() => root.render(createElement(DocsApp, { onSelect: vi.fn() })));
 });
+afterEach(() => flushSync(() => root.unmount()));
+
+const show = (opts: Parameters<typeof buildInfo>[0]) =>
+  flushSync(() => docsBuild.set({ docs: [], info: buildInfo(opts) }));
 
 // ── Tests ─────────────────────────────────────────────────────────────────
 
-describe('initBuildInfo', () => {
+describe('build info', () => {
   it('sets document title to "Docs | <appName>"', () => {
-    mod.initBuildInfo({ appName: 'TestApp' });
+    show({ appName: 'TestApp' });
     expect(document.title).toBe('Docs | TestApp');
   });
 
   it('falls back to "frogConvert" when VITE_APP_NAME is not set', () => {
-    mod.initBuildInfo({ appName: '' });
+    show({ appName: '' });
     expect(document.title).toBe('Docs | frogConvert');
   });
 
   it('sets .logo-text to the app name', () => {
-    mod.initBuildInfo({ appName: 'MyApp' });
+    show({ appName: 'MyApp' });
     expect(document.querySelector('.logo-text')?.textContent).toBe('MyApp');
   });
 
   it('formats and displays the build time', () => {
     const iso = '2025-06-15T12:00:00.000Z';
-    mod.initBuildInfo({ buildTime: iso });
+    show({ buildTime: iso });
     const text = document.getElementById('build-time')?.textContent ?? '';
     // Just check it's a non-empty human-readable string (locale-dependent)
     expect(text.length).toBeGreaterThan(0);
@@ -46,14 +49,14 @@ describe('initBuildInfo', () => {
   });
 
   it('shows a link to the GitHub commit when SHA is a real hash', () => {
-    mod.initBuildInfo({ commitSha: 'abc1234def' });
+    show({ commitSha: 'abc1234def' });
     const link = document.getElementById('commit-link') as HTMLAnchorElement;
     expect(link.href).toContain('abc1234def');
     expect(link.textContent).toBe('abc1234def');
   });
 
   it('adds "disabled" class and prevents click when SHA is "dev"', () => {
-    mod.initBuildInfo({ commitSha: 'dev' });
+    show({ commitSha: 'dev' });
     const link = document.getElementById('commit-link') as HTMLAnchorElement;
     expect(link.classList.contains('disabled')).toBe(true);
     // Simulate click - should not navigate
@@ -63,7 +66,7 @@ describe('initBuildInfo', () => {
   });
 
   it('falls back to "dev" when VITE_COMMIT_SHA is not set', () => {
-    mod.initBuildInfo({ commitSha: '' });
+    show({ commitSha: '' });
     const link = document.getElementById('commit-link') as HTMLAnchorElement;
     expect(link.classList.contains('disabled')).toBe(true);
   });
@@ -73,7 +76,7 @@ describe('initBuildInfo', () => {
     (stamp) => {
       // VITE_COMMIT_SHA is passed through verbatim unless it is a full 40-char
       // SHA, so a self-hoster or a CI passing a tag lands here.
-      mod.initBuildInfo({ commitSha: stamp });
+      show({ commitSha: stamp });
       const link = document.getElementById('commit-link') as HTMLAnchorElement;
       expect(link.textContent).toBe(stamp);
       expect(link.getAttribute('href')).toBeNull();
@@ -84,7 +87,7 @@ describe('initBuildInfo', () => {
   it.each(['b44f3ec', 'abc1234def', 'b44f3ec1a2b3c4d5e6f7089a1b2c3d4e5f607182'])(
     'links %j, which GitHub can resolve',
     (sha) => {
-      mod.initBuildInfo({ commitSha: sha });
+      show({ commitSha: sha });
       const link = document.getElementById('commit-link') as HTMLAnchorElement;
       expect(link.href).toBe(`https://github.com/ogfrench/frogConvert/commit/${sha}`);
       expect(link.classList.contains('disabled')).toBe(false);

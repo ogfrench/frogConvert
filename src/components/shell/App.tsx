@@ -7,6 +7,9 @@ import { ConfettiButton } from "./ConfettiButton.tsx";
 import { ConvertSurface } from "../ConvertCard/ConvertSurface.tsx";
 import { CompressSurface } from "../CompressWorkspace/CompressSurface.tsx";
 import { PdfSurface } from "../PdfWorkspace/PdfSurface.tsx";
+import { CustomCursor } from "../CustomCursor/CustomCursor.tsx";
+import { Frogsworth } from "../Frogsworth/Frogsworth.tsx";
+import { frogContext } from "./frogContext.ts";
 import { Footer } from "../Footer/Footer.tsx";
 import { TopBar, type TopBarProps } from "../TopBar/TopBar.tsx";
 
@@ -39,9 +42,10 @@ export function App({ onConvert, ...topBar }: AppProps) {
             <ConvertSurface hidden={mode !== "converter"} onConvert={onConvert} />
             <PdfSurface hidden={mode !== "pdf-editor"} />
             <CompressSurface hidden={mode !== "compress"} />
-            <div id="frogsworth-slot" />
+            <Frogsworth getContext={frogContext} />
             <Footer />
             <ConfettiButton />
+            <CustomCursor />
         </>
     );
 }

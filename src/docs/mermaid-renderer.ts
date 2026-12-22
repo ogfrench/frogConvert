@@ -1,4 +1,4 @@
-import { isDark } from './theme.ts';
+import { themeStore } from '../components/TopBar/theme.ts';
 
 type MermaidApi = (typeof import('mermaid'))['default'];
 
@@ -23,7 +23,7 @@ function loadMermaid(): Promise<MermaidApi> {
 let mermaidTheme: string | null = null;
 
 function ensureMermaid(mermaid: MermaidApi) {
-  const theme = isDark() ? 'dark' : 'default';
+  const theme = themeStore.get() ? 'dark' : 'default';
   if (mermaidTheme === theme) return;
   mermaidTheme = theme;
   const darkVars = { edgeLabelBackground: '#4a4a5a', labelTextColor: '#e2e8f0' };

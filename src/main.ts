@@ -6,7 +6,6 @@ import { mountApp } from "./components/shell/mountApp.tsx";
 import { applyMode } from "./components/TopBar/formatMode.ts";
 import { initTheme } from "./components/TopBar/theme.ts";
 import { appModeStore, APP_MODES } from "./components/shell/appMode.ts";
-import { initFrogsworth } from "./components/Frogsworth/FrogsworthWidget.ts";
 import type { FormatHandler } from "./core/FormatHandler/FormatHandler.js";
 import handlers, { loadBackgroundHandlers } from "./handlers";
 type PdfWorkspaceModule = typeof import("./components/PdfWorkspace/PdfWorkspace.ts");
@@ -58,7 +57,6 @@ import {
   updateCategoryText,
   clearFormatSelection,
   updateConvertView,
-  initCustomCursor,
   currentFiles,
   activeCategory,
   selectedFromIndex,
@@ -156,7 +154,6 @@ mountApp(document.getElementById("app")!, {
   onFormatModeChanged: () => renderFormatOptions(allOptionsRef.value, activeCategory.value),
   onConvert: () => void convert(),
 });
-initCustomCursor();
 
 initFormatModal(allOptionsRef.value, selectToFormat);
 
@@ -595,31 +592,6 @@ if (typeof document !== 'undefined') {
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => { void flushConvertOnHide(); });
 }
-
-initFrogsworth(() => {
-  // Both read the same source. Asking the DOM for one and the state variable
-  // for the other invites them to disagree, and inline styles are only correct
-  // after the first setAppMode() anyway.
-  const onPdf = appModeStore.get() === "pdf-editor";
-  const onCompress = appModeStore.get() === "compress";
-  // The converter's format selection is meaningless on the other surfaces, and
-  // pick() prefers format quips whenever from/to are set - so clear them or the
-  // frog talks about PNG while you're compressing.
-  const from = !onPdf && !onCompress && selectedFromIndex.value !== null
-    ? allOptionsRef.value[selectedFromIndex.value].format.format
-    : null;
-  const to = !onPdf && !onCompress && selectedToIndex.value !== null
-    ? allOptionsRef.value[selectedToIndex.value].format.format
-    : null;
-  return {
-    from,
-    to,
-    page: onCompress ? "compress" as const
-      : onPdf ? "pdf-editor" as const
-      : "convert" as const,
-    pdfTool: onPdf ? _pdfWsModule?.getActiveTool() : undefined,
-  };
-});
 
 import { registerPWA } from "./pwa/registerSW";
 import { initShareTargetAndLaunchQueue } from "./pwa/shareTarget";

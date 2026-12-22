@@ -1,19 +1,11 @@
-import { useSyncExternalStore } from "react";
 import { clsx } from "clsx";
 import { triggerConfetti } from "../../effects/Confetti/Confetti.ts";
+import { useSmallScreen } from "../lib/useSmallScreen.ts";
 import { Button } from "../ui/button.tsx";
-
-const SMALL_SCREEN = "(max-width: 1100px), (max-height: 350px)";
-
-function subscribe(onChange: () => void): () => void {
-    const query = window.matchMedia(SMALL_SCREEN);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-}
 
 /** Floats in the corner, or sits under the footer where a corner would cover the page. */
 export function ConfettiButton() {
-    const below = useSyncExternalStore(subscribe, () => window.matchMedia(SMALL_SCREEN).matches, () => false);
+    const below = useSmallScreen();
     return (
         <Button variant="plain" id="footer-confetti-btn" className={clsx(below && "confetti-below-footer")}
             title="Party time!" aria-label="Launch confetti!" onClick={() => triggerConfetti()}>
