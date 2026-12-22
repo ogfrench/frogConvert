@@ -59,7 +59,8 @@ function DialogView({ dialog: d, open }: { dialog: OpenDialog; open: boolean }) 
                         target.focus();
                     }}
                     // Focus goes back in closeDialog, before the exit animation.
-                    onCloseAutoFocus={e => e.preventDefault()}
+                    // Radix calls this once the content has left the screen.
+                    onCloseAutoFocus={e => { e.preventDefault(); forget(d.run); }}
                     onEscapeKeyDown={e => { e.preventDefault(); dismissTopDialog("escape"); }}
                     onInteractOutside={e => e.preventDefault()}>
                     <ErrorBoundary>{d.view}</ErrorBoundary>
@@ -68,6 +69,15 @@ function DialogView({ dialog: d, open }: { dialog: OpenDialog; open: boolean }) 
         </Dialog>
     );
 }
+
+/** A dialog that has finished closing is let go: its view can hold whole output files. */
+function forget(run: number): void {
+    const { stack, leaving } = store.get();
+    if (leaving.some(d => d.run === run)) store.set({ stack, leaving: leaving.filter(d => d.run !== run) });
+}
+
+/** How many dialogs the host still holds, open or closing. */
+export const heldDialogs = (): number => store.get().stack.length + store.get().leaving.length;
 
 function commit(stack: OpenDialog[], leaving: OpenDialog[]): void {
     if (!layer) {

@@ -5,7 +5,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createElement } from "react";
-import { closeDialog, dismissTopDialog, isDialogOpen, openDialog, updateTopDialog, type DialogOptions } from "./dialogs.tsx";
+import { closeDialog, dismissTopDialog, heldDialogs, isDialogOpen, openDialog, updateTopDialog, type DialogOptions } from "./dialogs.tsx";
 
 const open = (id: string, options: Partial<DialogOptions> = {}) =>
     openDialog(id, { view: createElement("button", null, `in ${id}`), ...options });
@@ -327,5 +327,34 @@ describe("backdrop dismissal", () => {
         // Exactly one close, from the modal that is actually open.
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(looksOpen("m2")).toBe(false);
+    });
+});
+
+describe("closed dialogs", () => {
+    const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+    const big = (name: string) => createElement("p", { "data-bytes": new Uint8Array(1 << 20).length }, name);
+
+    it("are dropped once they have left, so their content can be collected", async () => {
+        await settle();
+        const before = heldDialogs();
+        openDialog("retain-a", { view: big("a") });
+        openDialog("retain-b", { view: big("b") });
+        closeDialog("retain-b");
+        closeDialog("retain-a");
+        await settle();
+        expect(heldDialogs()).toBe(before);
+    });
+
+    it("do not take a newer opening of the same dialog with them", async () => {
+        await settle();
+        const before = heldDialogs();
+        openDialog("retain-a", { view: big("first") });
+        closeDialog("retain-a");
+        openDialog("retain-a", { view: big("second") });
+        await settle();
+        expect(heldDialogs()).toBe(before + 1);
+        expect(document.getElementById("retain-a")?.textContent).toBe("second");
+        closeDialog("retain-a");
+        await settle();
     });
 });
