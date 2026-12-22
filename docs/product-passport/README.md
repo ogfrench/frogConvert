@@ -52,10 +52,11 @@ The PDF-merge pilot above remains valid as a navigation aid. The other executabl
 
 | User outcome | Canonical implementation | Focused proof |
 | --- | --- | --- |
-| Convert: pick files, choose a format, run, stop, download | `src/conversion/actions.ts` (flow), `runConversion.ts` (UI-free loop), `ConvertDialogs.tsx`, `cancellation.ts` (live dialog, imperative) | `src/conversion/*.test.ts`, `test/e2e/ui-parity.test.ts`, `test/e2e/conversion-matrix.test.ts` |
+| Convert: pick files, choose a format, run, stop, download | `src/conversion/actions.ts` (flow), `runConversion.ts` (UI-free loop), `ConvertDialogs.tsx`, `cancellation.ts` (stop state), `JobDialog` (its live dialog) | `src/conversion/*.test.ts`, `test/e2e/ui-parity.test.ts`, `test/e2e/conversion-matrix.test.ts` |
 | Compress files | `src/components/CompressWorkspace/` | its DOM tests, `ui-parity.test.ts` |
-| Edit PDFs | `src/components/PdfWorkspace/` (`pdfSession.ts` state, `PdfPanels.tsx`, `PdfGrids.tsx`, `PdfWorkspace.ts` orchestration) | `PdfWorkspace*.test.ts`, `ui-parity.test.ts` |
-| Shared dialogs, focus and Escape | `src/components/Popup/`, `src/components/utils/ModalManager.ts` | `Popup.dom.test.ts`, `ui-parity.test.ts` |
-| Generated pages and docs app | `src/seo/`, `src/docs/` | `src/seo/pages.test.ts`, `src/docs/*.test.ts` |
+| Edit PDFs | `src/components/PdfWorkspace/` (`pdfSession.ts` state, `PdfPanels.tsx`, `PdfGrids.tsx`, `PdfEditor.tsx`, `PdfWorkspace.ts` orchestration) | `PdfWorkspace*.test.ts`, `ui-parity.test.ts` |
+| Page shell, prerendered then hydrated | `src/components/shell/App.tsx`, `src/components/prerender.tsx`, `src/components/ui/` (shadcn/Radix controls) | `test/e2e/ui-parity.test.ts` |
+| Shared dialogs, focus and Escape | `src/components/Dialog/dialogs.tsx`, `src/components/Popup/` | `dialogs.test.ts`, `Popup.dom.test.ts`, `ui-parity.test.ts` |
+| Generated pages, 404 page and docs app | `src/seo/`, `src/docs/` | `src/seo/*.test.ts`, `src/docs/*.test.ts` |
 
 **This review:** source/test/workflow inspected; no test, real conversion, packaged-host or release execution occurred.

@@ -11,12 +11,21 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Changed
-- The interface is now built with React: top bar, footer, file and format lists, Compress, the PDF editor, dialogs, the docs sidebar and the generated landing pages. Engines and conversion behavior are unchanged. It looks the same, and the app page downloads about 70 KB (gzipped) more JavaScript.
+- The whole interface is now built with React: the app page, all dialogs and menus, the PDF editor, the docs page, the 404 page and the generated landing pages. Buttons, inputs, tabs, menus and dialogs are shadcn/ui components on Radix. Engines and conversion behavior are unchanged, and it looks the same.
 
 ### Fixed
 - Tab now stays inside an open dialog instead of moving to the page behind it.
 - The PDF page range field keeps focus while you type, and a range typed in the mobile tray is saved with the session.
 - Pressing Enter or Space on a page's rotate or delete button no longer also selects the page.
+- Closing or replacing a dialog now ends its timers and listeners.
+- After an error message was closed with Escape, later errors no longer stay hidden.
+- In Compress, pressing Enter or Space on Manage, Replace or Clear no longer opens the file picker.
+- The second attempt at the Office engine download can now be stopped.
+- The drop highlight in the files dialog no longer stays on after a drop.
+- PDF editor from the keyboard: cards in Merge can be selected with Enter or Space, and Move keeps focus on the page you moved.
+- Page previews in the PDF editor are drawn as they come near the screen instead of all at once.
+- Screen readers now hear which category tab and which PDF pages are selected, and whether the format list is open.
+- Opening the docs no longer saves your system's theme as your choice for the app, and choosing two documents quickly no longer shows the first one last.
 
 ## [3.5.14] - 2026-12-21
 

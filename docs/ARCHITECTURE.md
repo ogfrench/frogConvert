@@ -132,7 +132,7 @@ Some handlers are pure compute (run in a background thread). Others need browser
 
 frogConvert ships a second workspace alongside the converter: an in-browser **PDF editor**. Unlike the conversion pipeline, which originates from the [Convert to it!](https://github.com/p2r3/convert) fork, the PDF Workspace is **frogConvert-original**; it is not present in the upstream project. It is a parallel subsystem and **does not route through TraversionGraph or FormatHandlers**. If you are extending the converter, ignore it. If you are extending the editor, ignore the handler authoring guide.
 
-**App-mode toggle.** [src/main.ts](../src/main.ts) and [src/router.ts](../src/router.ts) maintain an "app mode" state - `converter`, `pdf-editor` or `compress` - that swaps which workspace section is visible in [index.html](../index.html). The converter workspace is `#convert-card`, the editor is `#pdf-workspace`, and Compress is `#compress-card`.
+**App-mode toggle.** [src/main.ts](../src/main.ts) and [src/router.ts](../src/router.ts) maintain an "app mode" state - `converter`, `pdf-editor` or `compress` - that swaps which workspace section [App.tsx](../src/components/shell/App.tsx) shows. The converter workspace is `#convert-card`, the editor is `#pdf-workspace`, and Compress is `#compress-card`.
 
 **Four operations**, each isolated in `src/tools/`, plus two shared helpers:
 
@@ -147,7 +147,7 @@ frogConvert ships a second workspace alongside the converter: an in-browser **PD
 
 **Every operation loads its source through `loadEditablePdf`, not `PDFDocument.load`.** The flag the tools used to pass, `ignoreEncryption: true`, suppresses the error on an encrypted PDF without supplying a password: the document loads, reports a correct page count, and its content streams stay encrypted. Copy those pages into a new document and what lands is a page of the right size with nothing on it. Measured on a merge of a password-protected file with a 4-page document: all 5 pages present, pages 2-5 carrying 3,930 / 3,953 / 3,953 / 2,635 characters, page 1 carrying **zero**, with no error anywhere. Measuring a PDF is a different job and still uses the flag deliberately, since page count reads fine through encryption and `core/compression/pdfIntegrity.ts` needs exactly that to catch the compression side of the same defect.
 
-**Orchestrator.** [src/components/PdfWorkspace/PdfWorkspace.ts](../src/components/PdfWorkspace/PdfWorkspace.ts) owns the editor UI: tab switching (Merge / Organize / Watermark), drag-and-drop reorder via `sortablejs`, rotation accumulation, watermark live-preview, and download wiring.
+**Orchestrator.** [src/components/PdfWorkspace/PdfWorkspace.ts](../src/components/PdfWorkspace/PdfWorkspace.ts) holds what every control does and repaints [PdfEditor.tsx](../src/components/PdfWorkspace/PdfEditor.tsx) from the session. Drag-and-drop reorder is `gridDrag.ts` (`sortablejs`); the watermark preview is drawn on canvases by `watermarkPreview.ts`.
 
 **Dependency split.** `pdf-lib` is the **write path** (creates new PDFs). `pdfjs-dist` is the **render path** (only used for thumbnails and the watermark preview). Keep them separate; do not import `pdfjs-dist` in tool files.
 
@@ -326,7 +326,8 @@ frogConvert/
 │   │   └── route-search.worker.ts ← Runs pathfinding off the main thread
 │   ├── components/         ← UI only: FormatModal, FilesModal, PdfWorkspace,
 │   │                         CompressWorkspace,
-│   │                         Toast, TopBar, UploadZone, Frogsworth, store, utils, …
+│   │                         Dialog, Popup, Toast, TopBar, UploadZone, Frogsworth,
+│   │                         shell (App), ui (shadcn/Radix), store, utils, …
 │   ├── conversion/         ← Conversion-flow orchestration (actions, cancellation, downloads)
 │   ├── constants/          ← UI constants (breakpoints, limits, defaults)
 │   ├── mcp/                ← MCP server for AI agents (Node.js, stdio)
@@ -356,7 +357,7 @@ Unit tests are **colocated** under `src/**/*.test.ts` (next to the code they cov
 
 ## UI and state
 
-The UI is React 19 on plain TypeScript engines. There is no single root: each surface renders its own views into containers that `index.html` provides, so non-React code (imperative canvases, the live progress dialog) can sit beside them. See [CONTRIBUTING.md § UI and state management](CONTRIBUTING.md#2-ui-and-state-management-principles).
+The UI is React 19 on plain TypeScript engines. The page is one `App`, rendered into `index.html` by the build and hydrated. Dialogs, on Radix, have a root of their own so that any code can open one. Canvas drawing and drags stay imperative inside elements React renders. See [CONTRIBUTING.md § UI and state management](CONTRIBUTING.md#2-ui-and-state-management-principles).
 
 Shared state lives in `store.ts`. Values the React views need to follow are observable boxes; the rest are plain objects:
 

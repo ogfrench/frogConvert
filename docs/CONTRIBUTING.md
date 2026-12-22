@@ -51,34 +51,32 @@ The codebase is a TypeScript Vite project with a React UI. Full responsibilities
 The UI is React 19. Engines, handlers, tools and workers are plain TypeScript and never import React.
 
 ### How React is mounted
-There is no single application root. Each surface keeps its container in `index.html` and renders into it with `paint(container, <View/>)` from [src/components/lib/paint.ts](../src/components/lib/paint.ts), which renders synchronously so the calling code can read the DOM right after. Three rules follow from that:
+[App](../src/components/shell/App.tsx) is the whole page. The build renders it into `index.html` ([prerender.tsx](../src/components/prerender.tsx)), so first paint does not wait for JavaScript, and `main.ts` hydrates it with `mountApp()`. Its first render must therefore not depend on the browser: a value read from storage goes into a store with a separate `prerendered` value.
 
-- A container given to `paint` belongs to React. Do not write into it from elsewhere.
-- Elements that other code fills (thumbnails, the dancing frog, the print button) are rendered childless and filled through a `ref`.
+Dialogs and the toast have a root of their own, so any code can open one. The docs page is [DocsApp](../src/docs/DocsApp.tsx), prerendered and hydrated the same way. The generated landing pages and the 404 page ([NotFoundPage.tsx](../src/seo/NotFoundPage.tsx)) are rendered to static HTML and load no React.
+
+- A workspace whose code loads later fills its place through a store: Compress through a [slot](../src/components/lib/slot.ts), the PDF editor through [pdfShell](../src/components/PdfWorkspace/pdfShell.ts).
+- An element that other code draws in (a canvas) is rendered childless and reached through a `ref`.
 - SortableJS moves DOM nodes itself, so a drop handler puts the node back first and then updates state.
 
-The footer and top bar are also rendered to static HTML at build time ([src/components/prerender.tsx](../src/components/prerender.tsx)), so first paint does not wait for JavaScript. The generated landing pages are React rendered to static HTML and ship no script.
-
 ### State
-Shared values live in `src/components/store/store.ts`. Those a React view must follow are observable boxes, read with [useStore](../src/components/useStore.ts); the rest are plain `{ value }` objects whose writer repaints. Both are read and written through `.value`:
+Shared values live in `src/components/store/store.ts`. Those a React view must follow are observable boxes, read with [useStore](../src/components/lib/useStore.ts); the rest are plain `{ value }` objects whose writer repaints. Both are read and written through `.value`.
 
-```typescript
-export const currentFiles: { value: File[] } = { value: [] };
-```
+The PDF editor keeps its files, pages, selection, history and watermark settings in [pdfSession.ts](../src/components/PdfWorkspace/pdfSession.ts) as plain data. `PdfWorkspace.ts` calls `repaint()` after changing it.
 
-The PDF editor keeps its files, pages, selection, history and watermark settings in [pdfSession.ts](../src/components/PdfWorkspace/pdfSession.ts).
+Do not read state back from the DOM. If a view and other code need the same value, it belongs in a store.
 
-### UI references
-Avoid `document.querySelector` inside components. Use the centralized `ui` object in `store.ts` which caches all primary DOM references.
+### Controls
+Use the primitives in [src/components/ui/](../src/components/ui/): `Button`, `Input`, `Tabs`, `DropdownMenu`, `Dialog`. They are shadcn/ui components on Radix, styled with the app's classes and tokens. `Button` with `variant="plain"` takes its look from its own class or container. The PDF editor's sliders, color picker, page cards and phone tray are its own.
 
-### Popups and modals
-- **`Popup.ts`** exposes `showPopup(content, persistent?)` (content is a React element, DOM nodes or a trusted HTML string), `hidePopup()`, `showAlertPopup(title, html)`, `createPopupButton(text, class, onClick)`, and specialised helpers (`showSizeWarningPopup`, `showFileTypeMismatchPopup`). Open/close is delegated to `ModalManager`.
-- **`utils/ModalManager.ts`** owns modal lifecycle: stacks open modals, toggles the `open` class, sets `aria-hidden`, handles keyboard escape (non-persistent modals), keeps Tab inside the top modal, and calls `updateScrollLock()`. Managed modals are `#format-modal`, `#files-modal`, `#popup`.
-- **Visibility contract.** Modals are shown/hidden via the `open` CSS class, never `style.display`. A modal is open iff it has `classList.contains("open")`.
+### Popups and dialogs
+- **[Dialog/dialogs.tsx](../src/components/Dialog/dialogs.tsx)** keeps the stack of open dialogs and renders each on Radix Dialog, which supplies the focus trap, Escape, outside clicks and hiding the page from screen readers. `openDialog(id, { view, ... })` takes a React element; `closeDialog(id)` returns focus to what opened it. `persistent` and `onEscape` decide what Escape and a tap outside do.
+- **[Popup/Popup.tsx](../src/components/Popup/Popup.tsx)** is the one-at-a-time message dialog on top of it: `showPopup(<View/>)`, `hidePopup()`, `showAlertPopup()` and specialised helpers. A closed dialog is unmounted, so `#popup` exists only while it is open.
+- **Phone menu.** [PhoneMenu](../src/components/TopBar/PhoneMenu.tsx) is a Radix dialog too, open from its own state.
 - **Spinners.** Active conversions use the gooey spinner (`loader-gooey`); short blocking operations like cancellation use `loader-spinner`.
-- **Stopping and partial downloads.** `isCancelled` and related state machine live in `src/conversion/cancellation.ts`. If a batch is stopped, `showPartialDownloadPopup()` offers a download of finished files. User-facing copy says **stop / stopping / stopped** everywhere - the button, the interstitial, the finished state and the per-file row labels. The internal identifiers still say `cancel` (`isCancelled`, `cancelButton`, `reason: "cancelled"`); only the strings changed. Don't reintroduce "Cancel" in visible copy - it reads as *dismiss this dialog*, which is the opposite of abandoning work in flight.
-- **Scroll locking.** `updateScrollLock()` in `store.ts` checks all five open-surface conditions - the format modal, the files modal, the top-bar menu, the popup, and the PDF workspace tray and toggles `.scroll-lock` on `<html>`. Called automatically by `ModalManager`.
-- **Browser HTML-to-PDF export.** `src/conversion/htmlPdfExport.ts` intercepts only single-file HTML/HTM → PDF in the web UI. It prepares a sandboxed print frame with `preparePrintPage()` before the user presses the final print button, so `print()` runs directly in the click callback. `printableDocument()` uses `{ blockNetwork: true }` to inject a strict no-network CSP *before* the browser print frame parses any relative assets. Shared desktop and MCP/REST printing must not acquire that restriction. On closing or switching to the explicit image fallback, dispose of the frame. Do not route Office, Markdown, image, batch, Electron, or MCP/REST conversions through this popup; and never report that browser printing saved a file, because the app cannot observe that outcome.
+- **Stopping and partial downloads.** `isCancelled` and related state machine live in `src/conversion/cancellation.ts`. If a batch is stopped, `showPartialDownloadPopup()` offers a download of finished files. User-facing copy says **stop / stopping / stopped** everywhere - the button, the interstitial, the finished state and the per-file row labels. The internal identifiers still say `cancel` (`isCancelled`, `reason: "cancelled"`); only the strings changed. Don't reintroduce "Cancel" in visible copy - it reads as *dismiss this dialog*, which is the opposite of abandoning work in flight.
+- **Scroll locking.** [setScrollLock(holder, locked)](../src/components/lib/scrollLock.ts) keeps the set of open surfaces that hold the page still and toggles `.scroll-lock` on `<html>`. Release it in the effect cleanup that took it.
+- **Browser HTML-to-PDF export.** `src/conversion/htmlPdfExport.tsx` intercepts only single-file HTML/HTM → PDF in the web UI. It prepares a sandboxed print frame with `preparePrintPage()` before the user presses the final print button, so `print()` runs directly in the click callback. `printableDocument()` uses `{ blockNetwork: true }` to inject a strict no-network CSP *before* the browser print frame parses any relative assets. Shared desktop and MCP/REST printing must not acquire that restriction. On closing or switching to the explicit image fallback, dispose of the frame. Do not route Office, Markdown, image, batch, Electron, or MCP/REST conversions through this popup; and never report that browser printing saved a file, because the app cannot observe that outcome.
 
 ---
 
@@ -90,7 +88,7 @@ The `@runtimewired` tag in `knip.jsonc` excludes individual exports that Knip ca
 |---|---|
 | Compress `backToFiles` | Internal only; retained without export for the workspace button. |
 | Compress `ingestExternalFiles` | Retained and tagged; share-target files arrive through `getCompressWorkspace()`. |
-| PDF `getActiveTool` | Retained and tagged; the lazy module handle supplies session state in `main.ts`. |
+| PDF `getActiveTool` | Removed; Frogsworth reads the open tab from `pdfShell`. |
 | PDF `ingestExternalFiles` | Retained and tagged; share-target files arrive through `getPdfWorkspace()`. |
 | PDF `selectPdfTool` | Removed; no caller or dynamic wiring uses it, and tab handlers switch tools directly. |
 | PDF `initPdfWorkspace` | Retained and tagged; `main.ts` initializes the lazy workspace on entry. |

@@ -91,9 +91,9 @@ PRs that violate these are rejected.
 ## Style and small conventions
 
 - **TypeScript**, strict mode. No implicit `any`.
-- **React 19 + Vite** for UI. Components are `.tsx` under [src/components/](src/components/) and [src/conversion/](src/conversion/); Tailwind 4 is available without its reset, and existing CSS stays in `@layer app`.
-- **Stays imperative:** canvases and thumbnails, the live conversion progress dialog ([src/conversion/cancellation.ts](src/conversion/cancellation.ts)), the browser print flow and decorative effects. React never renders into a node that other code fills.
-- **No new frameworks** (router, state, drag and drop) without prior discussion. shadcn/ui components are not in use yet.
+- **React 19 + Vite** for UI. Components are `.tsx` under [src/components/](src/components/) and [src/conversion/](src/conversion/). Generic controls come from [src/components/ui/](src/components/ui/): shadcn/ui on Radix, styled with the app's own classes. Tailwind 4 is available without its reset, and existing CSS stays in `@layer app`.
+- **Stays imperative:** canvas drawing, SortableJS drags, the background parallax, the hidden print frame, and highlight.js and mermaid in the docs. React never renders into a node that other code fills.
+- **No new frameworks** (router, state, drag and drop) without prior discussion. Radix owns dialog, menu, focus and Escape handling.
 - **Comments**: default to none. Only add one when the *why* is non-obvious (a hidden constraint, a browser quirk, a workaround). Do not narrate *what* the code does.
 - **No em dashes** in user-facing copy (project convention).
 - **Frogsworth quips**: casual and friendly, but no "Ribbit!"-style mascot catchphrases.
