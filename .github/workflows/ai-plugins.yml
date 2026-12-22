@@ -39,7 +39,7 @@ jobs:
           submodules: recursive
       - name: Install pinned Bun via npm
         run: |
-          npm install -g bun@1.4.4
+          npm install -g bun@1.5.0
           bun --version
       - name: Install dependencies for native build
         run: bun install --frozen-lockfile --ignore-scripts
@@ -96,7 +96,7 @@ jobs:
         run: python -m unittest discover -s tests -p test_ai_plugins.py
       - name: Install pinned Bun
         run: |
-          npm install -g bun@1.4.4
+          npm install -g bun@1.5.0
           bun --version
       - name: Install locked dependencies
         run: bun install --frozen-lockfile --ignore-scripts

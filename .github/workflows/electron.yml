@@ -20,7 +20,7 @@ concurrency:
 env:
   # Pinned, so a Bun release cannot change what a release build is made with.
   # Keep in step with ci.yml.
-  BUN_VERSION: "1.4.4"
+  BUN_VERSION: "1.5.0"
 
 jobs:
   # Fails a release before anything is published: the tag must match
