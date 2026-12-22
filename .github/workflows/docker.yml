@@ -1,57 +1,330 @@
 name: Publish Docker Image
+run-name: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name == 'CI' && format('Latest Docker image {0}', github.event.workflow_run.head_sha) || github.event_name == 'workflow_run' && format('Promote Docker image {0}', github.event.workflow_run.head_sha) || github.event_name == 'workflow_dispatch' && format('Recover Docker image {0}', github.sha) || 'Check Docker publication' }}
 
 on:
-  push:
-    branches: ["master"]
-    tags: ["*"]
-    # Maintenance-only changes must not rebuild/publish the live GHCR latest image.
-    # Tag pushes remain explicit release events (GitHub does not path-filter tags).
-    paths-ignore:
-      - ".claude/**"
-      - "AGENTS.md"
-      - "CLAUDE.md"
+  pull_request:
+    paths:
       - ".github/workflows/docker.yml"
+      - "test/dockerPublication.test.ts"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["CI", "Build Electron Distributions"]
+    types: [completed]
+    branches: [master]
 
 permissions:
   contents: read
-  packages: write
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: frogconvert-image-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master' && format('ignored-{0}', github.run_id) || github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_repository.full_name != github.repository || github.event.workflow_run.head_branch != 'master' || (github.event.workflow_run.name == 'CI' && github.event.workflow_run.event != 'push')) && format('ignored-{0}', github.run_id) || github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Build Electron Distributions' && github.event.workflow_run.head_sha || 'latest' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  publish:
+  package_metadata:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      packages: read
     steps:
+      - name: Probe package metadata without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate --slurp "users/ogfrench/packages/container/frogconvert/versions?per_page=100" |
+            jq -e '[ .[][] | select((.metadata.container.tags // []) | index("latest") != null) | .name ] | length == 1 and (.[0] | type == "string" and test("^sha256:[0-9a-f]{64}$"))' >/dev/null
+
+  preflight:
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'master' && (github.event.workflow_run.name != 'CI' || github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      alias: ${{ steps.source.outputs.alias }}
+      digest: ${{ steps.verify.outputs.digest }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      RUN_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+      RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+      RUN_EVENT: ${{ github.event.workflow_run.event }}
+      RUN_NAME: ${{ github.event.workflow_run.name }}
+      RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - id: source
+        name: Require accepted source and exact master CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == ogfrench/frogConvert && "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          master=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')
+          [[ "$master" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch)
+              [[ "$GITHUB_REF" == refs/heads/master && "$SOURCE_SHA" == "$master" ]] || exit 1
+              alias=latest
+              ;;
+            workflow_run)
+              [[ "$RUN_REPO" == "$GITHUB_REPOSITORY" && "$RUN_CONCLUSION" == success ]] || exit 1
+              [[ "$RUN_EVENT" == workflow_dispatch || "$RUN_EVENT" == push ]] || exit 1
+              [[ "$RUN_BRANCH" == master ]] || exit 1
+              if [[ "$RUN_NAME" == CI ]]; then
+                [[ "$RUN_EVENT" == push && "$SOURCE_SHA" == "$master" && "$RUN_ID" =~ ^[1-9][0-9]*$ && "$RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || exit 1
+                alias=latest
+              elif [[ "$RUN_NAME" == "Build Electron Distributions" ]]; then
+                ancestor=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SOURCE_SHA...$master?per_page=1" --jq '.merge_base_commit.sha')
+                [[ "$ancestor" == "$SOURCE_SHA" ]] || exit 1
+                version=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$SOURCE_SHA" --jq '.content' | base64 --decode | jq -er '.version | strings')
+                [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+                alias="v$version"
+                published=$(gh release view "$alias" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName --jq '[.isDraft,.tagName] | join(" ")')
+                [[ "$published" == "false $alias" ]] || exit 1
+                object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$alias" --jq '.object | [.type,.sha] | join(" ")')
+                read -r type sha <<< "$object"
+                for depth in 1 2 3 4 5; do
+                  [[ "$type" == tag ]] || break
+                  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+                  object=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq '.object | [.type,.sha] | join(" ")')
+                  read -r type sha <<< "$object"
+                done
+                [[ "$type" == commit && "$sha" == "$SOURCE_SHA" ]] || exit 1
+              else
+                exit 1
+              fi
+              ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$RUN_NAME" == CI ]]; then
+            workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml" --jq '.id')
+            [[ "$workflow_id" =~ ^[1-9][0-9]*$ ]] || exit 1
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+              jq -e --arg sha "$SOURCE_SHA" --arg repo "$GITHUB_REPOSITORY_ID" --arg id "$RUN_ID" --arg attempt "$RUN_ATTEMPT" --arg workflow "$workflow_id" '
+                (.id|tostring) == $id and (.workflow_id|tostring) == $workflow and
+                .name == "CI" and .path == ".github/workflows/ci.yml" and
+                (.run_attempt|tostring) == $attempt and .head_sha == $sha and .head_branch == "master" and
+                .event == "push" and .status == "completed" and .conclusion == "success" and
+                (.repository.id|tostring) == $repo and (.head_repository.id|tostring) == $repo' >/dev/null
+            marker=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" |
+              jq -er --arg sha "$SOURCE_SHA" --arg run "$RUN_ID" --arg attempt "$RUN_ATTEMPT" '
+                [.[].jobs[] | select(.name == "build")] |
+                select(length == 1 and .[0].status == "completed" and .[0].conclusion == "success" and
+                  .[0].head_sha == $sha and (.[0].run_id|tostring) == $run and (.[0].run_attempt|tostring) == $attempt) |
+                [.[0].steps[] | select(.name == "Docker publication scope approved")] |
+                select(length == 1 and .[0].status == "completed") | .[0].conclusion |
+                select(. == "success" or . == "skipped")')
+            if [[ "$marker" == skipped ]]; then
+              echo "No verified Docker-relevant changes; no publication."
+              exit 0
+            fi
+          else
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SOURCE_SHA&event=push&branch=master&per_page=1" --jq '.workflow_runs[0] | if . == null then "none" else [.head_sha,.head_branch,.event,.status,(.conclusion // "pending")] | join(" ") end')
+            [[ "$run" == "$SOURCE_SHA master push completed success" ]] || exit 1
+          fi
+          printf 'sha=%s\nalias=%s\n' "$SOURCE_SHA" "$alias" >> "$GITHUB_OUTPUT"
+      - id: image
+        if: startsWith(steps.source.outputs.alias, 'v')
+        name: Locate exact-source successful image build
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 40); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/docker.yml/runs?head_sha=$SOURCE_SHA&branch=master&per_page=100" | jq -er --arg sha "$SOURCE_SHA" '.workflow_runs | map(select(.head_sha == $sha and (.event == "push" or .event == "workflow_dispatch" or (.event == "workflow_run" and .display_title == ("Latest Docker image " + $sha))) and .head_branch == "master"))')
+            ids=$(jq -r '.[] | select(.status == "completed" and .conclusion == "success") | .id' <<< "$runs")
+            for run_id in $ids; do
+              [[ "$run_id" =~ ^[1-9][0-9]*$ ]] || exit 1
+              published=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" |
+                jq -er --arg run "$run_id" --arg sha "$SOURCE_SHA" '
+                  [.[].jobs[] | select(.name == "publish_latest")] | select(length == 1 and
+                    (.[0].run_id|tostring) == $run and .[0].head_sha == $sha and .[0].status == "completed") |
+                    .[0].conclusion | select(. == "success" or . == "skipped")')
+              if [[ "$published" == success ]]; then
+                echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done
+            jq -e 'any(.[]; .status | test("^(queued|in_progress|requested|waiting|pending)$"))' <<< "$runs" >/dev/null ||
+              { echo "::error::No successful exact-source image publication. Do not rebuild on release."; exit 1; }
+            sleep 15
+          done
+          echo "::error::Timed out waiting for exact-source image publication."
+          exit 1
+      - id: artifact
+        if: startsWith(steps.source.outputs.alias, 'v')
+        name: Bind exact image proof artifact
+        env:
+          IMAGE_RUN_ID: ${{ steps.image.outputs.run_id }}
+        run: |
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$IMAGE_RUN_ID/artifacts?name=docker-image-$SOURCE_SHA&per_page=100" |
+            jq -er --arg name "docker-image-$SOURCE_SHA" --arg run "$IMAGE_RUN_ID" --arg sha "$SOURCE_SHA" --arg repo "$GITHUB_REPOSITORY_ID" '
+              select(.total_count == 1 and (.artifacts|length) == 1) | .artifacts[0] |
+              select(.name == $name and .expired == false and (.id|tostring|test("^[1-9][0-9]*$")) and
+                (.digest|type == "string" and test("^sha256:[0-9a-f]{64}$")) and
+                .size_in_bytes > 0 and .size_in_bytes <= 65536 and
+                (.workflow_run.id|tostring) == $run and .workflow_run.head_sha == $sha and .workflow_run.head_branch == "master" and
+                (.workflow_run.repository_id|tostring) == $repo and (.workflow_run.head_repository_id|tostring) == $repo) |
+              [.id,.digest] | @tsv')
+          read -r artifact_id digest <<< "$artifact"
+          printf 'artifact_id=%s\ndigest=%s\n' "$artifact_id" "$digest" >> "$GITHUB_OUTPUT"
+
+      - if: startsWith(steps.source.outputs.alias, 'v')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.artifact.outputs.artifact_id }}
+          path: image-proof
+          digest-mismatch: error
+          run-id: ${{ steps.image.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - if: startsWith(steps.source.outputs.alias, 'v')
+        name: Require only the regular proof file
+        run: |
+          [[ -d image-proof && ! -L image-proof && -f image-proof/image.json && ! -L image-proof/image.json ]] || exit 1
+          mapfile -d '' -t entries < <(find image-proof -mindepth 1 -print0)
+          [[ "${#entries[@]}" -eq 1 && "${entries[0]}" == image-proof/image.json && "$(wc -c < image-proof/image.json)" -le 4096 ]] || exit 1
+      - id: verify
+        if: startsWith(steps.source.outputs.alias, 'v')
+        name: Validate exact-run image digest record
+        env:
+          IMAGE_RUN_ID: ${{ steps.image.outputs.run_id }}
+        run: |
+          jq -e --arg sha "$SOURCE_SHA" --arg run "$IMAGE_RUN_ID" '.source_sha == $sha and .workflow_run == $run and (.digest | type == "string" and test("^sha256:[0-9a-f]{64}$"))' image-proof/image.json >/dev/null
+          printf 'digest=%s\n' "$(jq -er .digest image-proof/image.json)" >> "$GITHUB_OUTPUT"
+
+  publish_latest:
+    needs: preflight
+    if: needs.preflight.outputs.alias == 'latest'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SOURCE_SHA: ${{ needs.preflight.outputs.sha }}
+    steps:
+      - name: Require current master and unused SHA alias
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          master=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')
+          [[ "$master" == "$SOURCE_SHA" ]] || { echo "::error::Master moved; dispatch current master if needed."; exit 1; }
+          versions=$(gh api --paginate --slurp "users/ogfrench/packages/container/frogconvert/versions?per_page=100")
+          digest_for() {
+            jq -er --arg tag "$1" '
+              if type != "array" or any(.[]; type != "array") then error("invalid versions response") else
+                [ .[][] | select((.metadata.container.tags // []) | index($tag) != null) | .name ]
+                | if length == 0 then "absent"
+                  elif length == 1 and (.[0] | type == "string" and test("^sha256:[0-9a-f]{64}$")) then .[0]
+                  else error("ambiguous or invalid digest") end
+              end' <<< "$versions"
+          }
+          [[ "$(digest_for "sha-$SOURCE_SHA")" == absent ]] || { echo "::error::SHA image already exists; refusing rebuild/overwrite."; exit 1; }
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ needs.preflight.outputs.sha }}
+          persist-credentials: false
           submodules: recursive
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
-            type=ref,event=tag
-
-      - name: Build and push image
+            type=raw,value=latest
+            type=raw,value=sha-${{ needs.preflight.outputs.sha }}
+      - name: Build and push image once
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           build-args: |
-            VITE_COMMIT_SHA=${{ github.sha }}
+            VITE_COMMIT_SHA=${{ needs.preflight.outputs.sha }}
           file: docker/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+      - name: Record exact-source image digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          mkdir -p image-proof
+          jq -n --arg sha "$SOURCE_SHA" --arg run "$GITHUB_RUN_ID" --arg digest "$DIGEST" '{source_sha:$sha,workflow_run:$run,digest:$digest}' > image-proof/image.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker-image-${{ needs.preflight.outputs.sha }}
+          path: image-proof/image.json
+          retention-days: 30
+          if-no-files-found: error
+
+  promote_release:
+    needs: preflight
+    if: startsWith(needs.preflight.outputs.alias, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: ${{ needs.preflight.outputs.sha }}
+      SOURCE_DIGEST: ${{ needs.preflight.outputs.digest }}
+      ALIAS: ${{ needs.preflight.outputs.alias }}
+      IMAGE: ghcr.io/ogfrench/frogconvert
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Promote the recorded digest without rebuilding or overwriting
+        run: |
+          set -euo pipefail
+          [[ "$ALIAS" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$SOURCE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          versions=$(gh api --paginate --slurp "users/ogfrench/packages/container/frogconvert/versions?per_page=100")
+          digest_for() {
+            jq -er --arg tag "$1" '
+              if type != "array" or any(.[]; type != "array") then error("invalid versions response") else
+                [ .[][] | select((.metadata.container.tags // []) | index($tag) != null) | .name ]
+                | if length == 0 then "absent"
+                  elif length == 1 and (.[0] | type == "string" and test("^sha256:[0-9a-f]{64}$")) then .[0]
+                  else error("ambiguous or invalid digest") end
+              end' <<< "$versions"
+          }
+          source=$(digest_for "sha-$SOURCE_SHA")
+          [[ "$source" == "$SOURCE_DIGEST" ]] || { echo "::error::SHA image missing or digest mismatch."; exit 1; }
+          existing=$(digest_for "$ALIAS")
+          case "$existing" in
+            "$SOURCE_DIGEST") echo "already published"; exit 0 ;;
+            absent)
+              docker buildx imagetools create --prefer-index=false --tag "$IMAGE:$ALIAS" "$IMAGE@$SOURCE_DIGEST"
+              for attempt in 1 2 3 4 5; do
+                versions=$(gh api --paginate --slurp "users/ogfrench/packages/container/frogconvert/versions?per_page=100")
+                existing=$(digest_for "$ALIAS")
+                [[ "$existing" == "$SOURCE_DIGEST" ]] && exit 0
+                [[ "$existing" == absent ]] || { echo "::error::Published alias digest mismatch."; exit 1; }
+                sleep 5
+              done
+              echo "::error::Alias digest did not become visible."
+              exit 1
+              ;;
+            *) echo "::error::Refusing to overwrite an existing version alias."; exit 1 ;;
+          esac

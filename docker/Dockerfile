@@ -1,6 +1,8 @@
-FROM oven/bun:1 AS build
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS build
 
 WORKDIR /app
+
+RUN test "$(bun --version)" = "1.5.0"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium \

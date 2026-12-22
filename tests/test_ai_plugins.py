@@ -1,7 +1,9 @@
 import hashlib
 import json
+import os
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from zipfile import ZipFile
@@ -14,6 +16,35 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("build_ai_plugins", ROOT / "scripts/build-ai-plugins.py")
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
+
+
+def packaging_bash():
+    if os.name != "nt":
+        return shutil.which("bash")
+
+    git = shutil.which("git")
+    if not git:
+        raise RuntimeError("Git for Windows is required for the installer acceptance test")
+    exec_path = Path(subprocess.check_output([git, "--exec-path"], text=True).strip()).resolve()
+    if exec_path.name != "git-core" or exec_path.parent.name != "libexec":
+        raise RuntimeError(f"Unexpected Git for Windows exec path: {exec_path}")
+    git_root = exec_path.parents[2]
+    candidates = (git_root / "usr/bin/bash.exe", git_root / "bin/bash.exe")
+    requested = os.environ.get("FROG_GATE_BASH")
+    if requested:
+        candidate = Path(requested)
+        if candidate.suffix.lower() != ".exe":
+            candidate = candidate.with_suffix(".exe")
+        if not candidate.is_absolute() or candidate.resolve() not in {path.resolve() for path in candidates}:
+            raise RuntimeError(f"Installer acceptance shell is not Git Bash: {requested}")
+        if not candidate.is_file():
+            raise RuntimeError(f"Git Bash is missing: {candidate}")
+        return str(candidate.resolve())
+
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate.resolve())
+    raise RuntimeError(f"No Git Bash executable found under {git_root}")
 
 
 class PluginPackagingTest(unittest.TestCase):
@@ -37,6 +68,56 @@ class PluginPackagingTest(unittest.TestCase):
         self.assertIn("SHA256SUMS-AI-PLUGINS.txt", workflow)
         self.assertIn("frogconvert-claude-workspace-v$version.zip", workflow)
         self.assertIn("files: installers/*", workflow)
+
+    def test_desktop_installers_are_verified_before_plugin_archives(self):
+        workflow = (ROOT / ".github/workflows/electron.yml").read_text(encoding="utf-8")
+        installer_upload = workflow.split("name: Upload Artifacts", 1)[1].split("build-ai-plugins:", 1)[0]
+        self.assertIn("if-no-files-found: error", installer_upload)
+        self.assertLess(workflow.index("name: One installer per platform"),
+                        workflow.index("name: Download exact-commit native plugin archives"))
+        self.assertIn("path: desktop-builds", workflow)
+        self.assertIn("merge-multiple: false", workflow)
+        block = workflow.split("      - name: One installer per platform\n", 1)[1]
+        script = textwrap.dedent(block.split("        run: |\n", 1)[1].split("\n      - name:", 1)[0])
+        bash = packaging_bash()
+        if not bash:
+            self.skipTest("Bash is required to exercise the installer acceptance step")
+        print(f"Installer acceptance shell: {bash}")
+        platform_files = {
+            "linux": "frogConvert-3.5.14.AppImage",
+            "win": "frogConvert Setup 3.5.14.exe",
+            "mac": "frogConvert-3.5.14-arm64-mac.zip",
+        }
+        for scenario in ("complete", "missing-mac", "empty-mac"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as root:
+                root = Path(root)
+                for platform, filename in platform_files.items():
+                    directory = root / "desktop-builds" / f"convert-desktop-{platform}"
+                    directory.mkdir(parents=True)
+                    if platform == "mac" and scenario == "missing-mac":
+                        continue
+                    data = b"" if platform == "mac" and scenario == "empty-mac" else b"installer"
+                    (directory / filename).write_bytes(data)
+                plugin_dir = root / "plugin-builds"
+                plugin_dir.mkdir()
+                (plugin_dir / "frogconvert-claude-macos-arm64-v3.5.14.zip").write_bytes(b"plugin")
+                result = subprocess.run([bash, "-e", "-c", script], cwd=root,
+                                        capture_output=True, text=True)
+                if scenario == "complete":
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(
+                        {file.name for file in (root / "installers").iterdir()},
+                        set(platform_files.values()),
+                    )
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("installer for mac", result.stdout)
+
+    @unittest.skipUnless(os.name == "nt", "Windows-specific executable selection")
+    def test_windows_packaging_shell_rejects_non_git_executable(self):
+        with patch.dict(os.environ, {"FROG_GATE_BASH": sys.executable}):
+            with self.assertRaisesRegex(RuntimeError, "not Git Bash"):
+                packaging_bash()
 
     def test_expensive_native_preview_is_manual_only(self):
         workflow = (ROOT / ".github/workflows/ai-plugins.yml").read_text(encoding="utf-8")

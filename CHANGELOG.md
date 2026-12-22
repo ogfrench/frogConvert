@@ -32,6 +32,7 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 ## [3.5.14] - 2026-12-21
 
 ### Security
+- Align Bun 1.5.0 across CI, build and native packaging configurations, incorporating the upstream security fixes without changing Electron's embedded Node runtime.
 - Pin http-cache-semantics 4.3.0, parse5 8.1.1 and plist 5.0.1 through package overrides (GHSA-f27v-pv5m-c5g6, GHSA-wp8c-jm64-5g84, GHSA-rwwr-mcmf-whxp). All three are build or test dependencies.
 
 ### Fixed

@@ -4,6 +4,7 @@
 
 # Vite/Rollup exceeds Node's default ~2 GiB heap while bundling the app.
 [build.environment]
+  BUN_VERSION = "1.5.0"
   NODE_OPTIONS = "--max-old-space-size=4096"
 
 # Explicit 404 for reserved prefixes — avoids the SPA fallback masking
