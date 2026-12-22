@@ -11,6 +11,7 @@ import tsconfigPaths from "vite-tsconfig-paths";
 import { execSync, spawn } from "child_process";
 
 import { generateSeoPages } from "./src/seo/generate.ts";
+import { notFoundHtml } from "./src/seo/NotFoundPage.tsx";
 
 /**
  * Auto-spawn the API server (src/api/index.ts) as a child process on dev
@@ -189,6 +190,22 @@ function prerenderPlugin() {
         });
         return html.replace(/<!--prerender:([\w-]+)-->/g, (_, name) => module.prerender(name));
       },
+    },
+  };
+}
+
+// public/404.html, rendered from src/seo/NotFoundPage.tsx instead of copied.
+function notFoundPlugin() {
+  return {
+    name: 'not-found-page',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: '404.html', source: notFoundHtml() });
+    },
+    configureServer(server) {
+      server.middlewares.use('/404.html', (_req, res) => {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(notFoundHtml());
+      });
     },
   };
 }
@@ -384,6 +401,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     prerenderPlugin(),
+    notFoundPlugin(),
     collectShellChunks(),
     !isDesktopBuild && bootRecoveryPlugin(),
     {
