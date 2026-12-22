@@ -14,7 +14,6 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 - The whole interface is now built with React: the app page, all dialogs and menus, the PDF editor, the docs page, the 404 page and the generated landing pages. Buttons, inputs, tabs, menus and dialogs are shadcn/ui components on Radix. Engines and conversion behavior are unchanged, and it looks the same.
 
 ### Fixed
-
 - A screen that fails to draw now says so and offers a reload, and a file picked before Compress has finished loading is no longer dropped.
 - Tab now stays inside an open dialog instead of moving to the page behind it.
 - The PDF page range field keeps focus while you type, and a range typed in the mobile tray is saved with the session.
