@@ -7,6 +7,7 @@ import { FORMAT_MODE_LABELS, chooseFormatMode } from "./formatMode.ts";
 import { QUALITY_BINDINGS, chooseQuality } from "./quality.ts";
 import { themeStore, setTheme } from "./theme.ts";
 import { useMenus } from "./useMenus.ts";
+import { TopMenu, TopMenuItem } from "./TopMenu.tsx";
 import { useMobileMenu } from "./useMobileMenu.ts";
 import Icon, { FILTER, MOON, THEME_SUN, PILL_SUN, SLIDERS, SHUFFLE, DOCUMENT, SHRINK } from "./icons.tsx";
 
@@ -80,65 +81,69 @@ export function TopBar({ onPickAppMode, onFormatModeChanged }: TopBarProps) {
                 <div id="top-controls-menu" role="dialog" aria-modal="true" aria-label="Settings menu"
                     className={appMode === "converter" ? undefined : "not-converter"}>
                     <div id="format-mode-picker">
-                        <button id="mode-toggle" title={`Formats offered: ${formatLabel}`} aria-haspopup="menu"
-                            aria-expanded={menus.open === "format"} aria-controls="format-mode-menu"
-                            aria-label={`Format filter: ${formatLabel}. Change`} onClick={() => menus.toggle("format")}>
-                            <Icon className="top-control-icon" size={16}>{FILTER}</Icon>
-                            <span id="mode-toggle-text">{formatLabel}</span>
-                        </button>
-                        <div id="format-mode-menu" role="menu" aria-label="Format filter" hidden={menus.open !== "format"}
-                            onKeyDown={menus.onMenuKeyDown("format")}>
+                        <TopMenu id="format-mode-menu" label="Format filter" open={menus.open === "format"} onOpenChange={menus.setMenu("format")}
+                            trigger={
+                                <button id="mode-toggle" title={`Formats offered: ${formatLabel}`} aria-controls="format-mode-menu"
+                                    aria-label={`Format filter: ${formatLabel}. Change`}>
+                                    <Icon className="top-control-icon" size={16}>{FILTER}</Icon>
+                                    <span id="mode-toggle-text">{formatLabel}</span>
+                                </button>
+                            }>
                             <p className="quality-menu-title">Formats offered</p>
                             {FORMAT_MODES.map(m => (
-                                <button key={m.value} className="quality-item" role="menuitem" data-value={m.value} tabIndex={-1}
-                                    aria-current={m.value === format} onClick={() => { menus.close("format"); pickFormat(m.value); }}>
-                                    <span className="quality-item-label">{FORMAT_MODE_LABELS[m.value]}</span>
-                                    <span className="quality-item-blurb">{m.blurb}</span>
-                                </button>
+                                <TopMenuItem key={m.value} onSelect={() => pickFormat(m.value)}>
+                                    <button className="quality-item" data-value={m.value} aria-current={m.value === format}>
+                                        <span className="quality-item-label">{FORMAT_MODE_LABELS[m.value]}</span>
+                                        <span className="quality-item-blurb">{m.blurb}</span>
+                                    </button>
+                                </TopMenuItem>
                             ))}
-                        </div>
+                        </TopMenu>
                     </div>
                     <button id="theme-toggle" title="Toggle theme" aria-label="Toggle colour theme" onClick={() => setTheme(!dark)}>
                         <Icon className="top-control-icon" size={16} aria-hidden="true">{dark ? THEME_SUN : MOON}</Icon>
                     </button>
                     <div id="quality-picker">
-                        <button id="quality-toggle"
-                            title={binding.hint ? `${binding.title}: ${levelLabel}\n${binding.hint}` : `${binding.title}: ${levelLabel}`}
-                            aria-haspopup="menu" aria-expanded={menus.open === "quality"} aria-controls="quality-menu"
-                            aria-label={`${binding.title}: ${levelLabel}. Change`} onClick={() => menus.toggle("quality")}>
-                            <Icon className="top-control-icon" size={16}>{SLIDERS}</Icon>
-                        </button>
-                        <div id="quality-menu" role="menu" aria-label={binding.title} hidden={menus.open !== "quality"}
-                            onKeyDown={menus.onMenuKeyDown("quality")}>
+                        <TopMenu id="quality-menu" label={binding.title} open={menus.open === "quality"} onOpenChange={menus.setMenu("quality")}
+                            trigger={
+                                <button id="quality-toggle"
+                                    title={binding.hint ? `${binding.title}: ${levelLabel}\n${binding.hint}` : `${binding.title}: ${levelLabel}`}
+                                    aria-controls="quality-menu" aria-label={`${binding.title}: ${levelLabel}. Change`}>
+                                    <Icon className="top-control-icon" size={16}>{SLIDERS}</Icon>
+                                </button>
+                            }>
                             <p className="quality-menu-title" id="quality-menu-title">{binding.title}</p>
                             {binding.choices.map(c => (
-                                <button key={c.value} type="button" className="quality-item" role="menuitem" data-value={c.value} tabIndex={-1}
-                                    aria-current={c.value === level} onClick={() => { menus.close("quality"); pickLevel(c.value); }}>
-                                    <span className="quality-item-label">{c.label}</span>
-                                    <span className="quality-item-blurb">{c.blurb}</span>
-                                </button>
+                                <TopMenuItem key={c.value} onSelect={() => pickLevel(c.value)}>
+                                    <button type="button" className="quality-item" data-value={c.value} aria-current={c.value === level}>
+                                        <span className="quality-item-label">{c.label}</span>
+                                        <span className="quality-item-blurb">{c.blurb}</span>
+                                    </button>
+                                </TopMenuItem>
                             ))}
-                        </div>
+                        </TopMenu>
                     </div>
                     <div id="app-mode-picker">
                         {/* The trigger shows where you are; the menu shows where you can go. */}
-                        <button id="app-mode-toggle" title={appLabel} aria-haspopup="menu" aria-expanded={menus.open === "app"}
-                            aria-controls="app-mode-menu" aria-label={`App mode: ${appLabel}. Change app mode`} onClick={() => menus.toggle("app")}>
-                            {APP_MODES.map(m => (
-                                <Icon key={m} className="top-control-icon" id={APP_MODE_INFO[m].iconId} size={16}
-                                    style={m === appMode ? undefined : { display: "none" }}>{APP_MODE_INFO[m].icon}</Icon>
-                            ))}
-                        </button>
-                        <div id="app-mode-menu" role="menu" aria-label="App mode" hidden={menus.open !== "app"}
-                            onKeyDown={menus.onMenuKeyDown("app")}>
-                            {APP_MODES.map(m => (
-                                <button key={m} className="app-mode-item" role="menuitem" data-value={m} tabIndex={-1}
-                                    aria-current={m === appMode} onClick={() => { menus.close("app"); onPickAppMode(m); }}>
-                                    <Icon>{APP_MODE_INFO[m].icon}</Icon>
-                                    <span>{APP_MODE_INFO[m].label}</span>
+                        <TopMenu id="app-mode-menu" label="App mode" open={menus.open === "app"} onOpenChange={menus.setMenu("app")}
+                            trigger={
+                                <button id="app-mode-toggle" title={appLabel} aria-controls="app-mode-menu"
+                                    aria-label={`App mode: ${appLabel}. Change app mode`}>
+                                    {APP_MODES.map(m => (
+                                        <Icon key={m} className="top-control-icon" id={APP_MODE_INFO[m].iconId} size={16}
+                                            style={m === appMode ? undefined : { display: "none" }}>{APP_MODE_INFO[m].icon}</Icon>
+                                    ))}
                                 </button>
+                            }>
+                            {APP_MODES.map(m => (
+                                <TopMenuItem key={m} onSelect={() => onPickAppMode(m)}>
+                                    <button className="app-mode-item" data-value={m} aria-current={m === appMode}>
+                                        <Icon>{APP_MODE_INFO[m].icon}</Icon>
+                                        <span>{APP_MODE_INFO[m].label}</span>
+                                    </button>
+                                </TopMenuItem>
                             ))}
-                        </div>
+                        </TopMenu>
                     </div>
                     {/* Mobile menu content */}
                     <span className="menu-list-label">Theme</span>

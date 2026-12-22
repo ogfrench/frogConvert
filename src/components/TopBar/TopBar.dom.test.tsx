@@ -33,59 +33,72 @@ beforeEach(() => {
 afterEach(() => act(() => root.unmount()));
 
 const byId = (id: string) => document.getElementById(id)!;
-const menu = () => byId("format-mode-menu");
 const toggle = () => byId("mode-toggle") as HTMLButtonElement;
 const rows = () => [...document.querySelectorAll<HTMLElement>("#format-mode-menu .quality-item")];
-const click = (el: HTMLElement) => act(() => el.click());
-const press = (el: Element | Document, key: string) =>
-    act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
+// Commit first, then wait a tick: Radix returns focus from a timer it starts on unmount.
+const settle = async (fn: () => void) => {
+    act(fn);
+    await act(() => new Promise<void>(r => setTimeout(r)));
+};
+const click = (el: HTMLElement) => settle(() => el.click());
+// The menu triggers open on pointer down, as native menus do.
+const pointer = (el: HTMLElement) => settle(() => {
+    el.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+});
+// Rows exist only while their menu is open.
+const hidden = (id: string) => !document.getElementById(id);
+const press = (el: Element | Document, key: string) => settle(() => {
+    el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+});
 
 describe("format filter dropdown", () => {
-    it("starts closed and opens on click", () => {
-        expect(menu().hidden).toBe(true);
+    it("starts closed and opens on click", async () => {
+        expect(hidden("format-mode-menu")).toBe(true);
         expect(toggle().getAttribute("aria-expanded")).toBe("false");
-        click(toggle());
-        expect(menu().hidden).toBe(false);
+        await pointer(toggle());
+        expect(hidden("format-mode-menu")).toBe(false);
         expect(toggle().getAttribute("aria-expanded")).toBe("true");
     });
 
-    it("marks the active mode rather than leaving it to be guessed", () => {
+    it("marks the active mode rather than leaving it to be guessed", async () => {
+        await pointer(toggle());
         const current = rows().filter(r => r.getAttribute("aria-current") === "true");
         expect(current).toHaveLength(1);
         expect(current[0].dataset.value).toBe("core");
     });
 
-    it("applies a pick, closes, and moves the mark", () => {
-        click(toggle());
-        click(rows().find(r => r.dataset.value === "all")!);
+    it("applies a pick, closes, and moves the mark", async () => {
+        await pointer(toggle());
+        await click(rows().find(r => r.dataset.value === "all")!);
         expect(formatMode.value).toBe("all");
-        expect(menu().hidden).toBe(true);
+        expect(hidden("format-mode-menu")).toBe(true);
         expect(byId("mode-toggle-text").textContent).toBe("All Formats");
+        await pointer(toggle());
         expect(rows().filter(r => r.getAttribute("aria-current") === "true")[0].dataset.value).toBe("all");
         expect(onModeChanged).toHaveBeenCalled();
     });
 
-    it("does not repaint the format list when the pick is the current mode", () => {
-        click(toggle());
-        click(rows().find(r => r.dataset.value === "core")!);
+    it("does not repaint the format list when the pick is the current mode", async () => {
+        await pointer(toggle());
+        await click(rows().find(r => r.dataset.value === "core")!);
         expect(onModeChanged).not.toHaveBeenCalled();
-        expect(menu().hidden).toBe(true);
+        expect(hidden("format-mode-menu")).toBe(true);
     });
 
-    it("closes on Escape and hands focus back to the trigger", () => {
-        click(toggle());
-        press(document, "Escape");
-        expect(menu().hidden).toBe(true);
+    it("closes on Escape and hands focus back to the trigger", async () => {
+        await pointer(toggle());
+        await press(document, "Escape");
+        expect(hidden("format-mode-menu")).toBe(true);
         expect(document.activeElement).toBe(toggle());
     });
 
-    it("closes on a click outside the picker", () => {
-        click(toggle());
-        click(document.body);
-        expect(menu().hidden).toBe(true);
+    it("closes on a click outside the picker", async () => {
+        await pointer(toggle());
+        await pointer(document.body);
+        expect(hidden("format-mode-menu")).toBe(true);
     });
 
-    it("keeps the button label, title and aria-label saying the same thing", () => {
+    it("keeps the button label, title and aria-label saying the same thing", async () => {
         for (const mode of ["core", "plus", "all"] as const) {
             act(() => applyMode(mode));
             const label = FORMAT_MODE_LABELS[mode];
@@ -97,31 +110,31 @@ describe("format filter dropdown", () => {
 });
 
 describe("top bar menus together", () => {
-    it("never shows two menus at once", () => {
-        click(toggle());
-        click(byId("quality-toggle"));
-        expect(menu().hidden).toBe(true);
-        expect(byId("quality-menu").hidden).toBe(false);
-        click(byId("app-mode-toggle"));
-        expect(byId("quality-menu").hidden).toBe(true);
-        expect(byId("app-mode-menu").hidden).toBe(false);
+    it("never shows two menus at once", async () => {
+        await pointer(toggle());
+        await pointer(byId("quality-toggle"));
+        expect(hidden("format-mode-menu")).toBe(true);
+        expect(hidden("quality-menu")).toBe(false);
+        await pointer(byId("app-mode-toggle"));
+        expect(hidden("quality-menu")).toBe(true);
+        expect(hidden("app-mode-menu")).toBe(false);
     });
 
-    it("moves through a menu with the arrow keys, wrapping", () => {
-        click(byId("app-mode-toggle"));
+    it("moves through a menu with the arrow keys, wrapping", async () => {
+        await pointer(byId("app-mode-toggle"));
         const focused = () => (document.activeElement as HTMLElement).dataset.value;
         expect(focused()).toBe("converter");
-        press(document.activeElement!, "ArrowUp");
+        await press(document.activeElement!, "ArrowUp");
         expect(focused()).toBe("compress");
-        press(document.activeElement!, "ArrowDown");
+        await press(document.activeElement!, "ArrowDown");
         expect(focused()).toBe("converter");
     });
 
-    it("reports a workspace pick and closes", () => {
-        click(byId("app-mode-toggle"));
-        click(document.querySelector<HTMLElement>('#app-mode-menu [data-value="compress"]')!);
+    it("reports a workspace pick and closes", async () => {
+        await pointer(byId("app-mode-toggle"));
+        await click(document.querySelector<HTMLElement>('#app-mode-menu [data-value="compress"]')!);
         expect(onPickAppMode).toHaveBeenCalledWith("compress");
-        expect(byId("app-mode-menu").hidden).toBe(true);
+        expect(hidden("app-mode-menu")).toBe(true);
         expect(document.activeElement).toBe(byId("app-mode-toggle"));
     });
 });
