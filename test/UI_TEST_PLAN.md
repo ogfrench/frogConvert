@@ -66,7 +66,7 @@ Run sections 1 to 8 at **1280 px light**. Then repeat the lines marked **[R]** a
 - [ ] V05 Several files: zip or separate downloads; count and names correct.
 - [ ] V06 One good plus one corrupt file: partial-success result.
 - [ ] V07 All failing: clear error, app usable afterwards.
-- [ ] V08 Stop during a large batch or video by button: files stay, convert again works. Then try Escape and report whether it stops (the author's run could not confirm it in either build).
+- [ ] V08 Stop during a large batch or video, by button and by Escape. Files stay; convert again works.
 - [ ] V09 Double-click Convert starts one job.
 - [ ] V10 One conversion per family: DOCX, PPTX, XLSX to PDF; MD and CSV to another; MP3 to WAV; MP4 to WEBM and GIF; HTML "Save PDF"; `hostile.html` runs no script.
 - [ ] V11 First Office conversion: engine download message, then "engines ready" and Dismiss.
@@ -110,7 +110,7 @@ Run sections 1 to 8 at **1280 px light**. Then repeat the lines marked **[R]** a
 ## 8. PDF editor: Watermark
 
 - [ ] W01 [R] Preview shows the mark; wide and tall pages are not stretched.
-- [ ] W02 Text: default, empty, emoji and non-Latin, 500 characters.
+- [ ] W02 Text: default, empty, 500 characters; emoji and non-Latin disable Export and say why.
 - [ ] W03 Customize: size, colour picker and hex, opacity, rotation, repeat. Typed and slider values agree.
 - [ ] W04 Page selection: all, some, range.
 - [ ] W05 Export PDF; open it and compare with the preview.
