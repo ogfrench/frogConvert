@@ -77,12 +77,13 @@ const converterSource: FilesModalSource = {
 let active: FilesModalSource = converterSource;
 
 const DIALOG = "files-modal";
+const namesOf = (files: File[]) => files.map(f => f.name);
 const showError = (error: string) => filesStore.set({ ...filesStore.get(), error });
 const closeFilesModal = () => closeDialog(DIALOG);
 
 export function openFilesModal(source: FilesModalSource = converterSource) {
   active = source;
-  filesStore.set({ files: source.get(), error: "" });
+  filesStore.set({ names: namesOf(source.get()), error: "" });
   openDialog(DIALOG, {
     view: <FilesView backLabel={source.backLabel} onClose={closeFilesModal} onDismissError={() => showError("")}
       onReplace={replaceFileAtIndex} onRemove={removeFileAtIndex}
@@ -112,7 +113,7 @@ function pickFiles({ multiple }: { multiple: boolean }, onPick: (files: File[]) 
 }
 
 function applyFilesUpdate() {
-  filesStore.set({ ...filesStore.get(), files: active.get() });
+  filesStore.set({ ...filesStore.get(), names: namesOf(active.get()) });
   active.changed();
 }
 

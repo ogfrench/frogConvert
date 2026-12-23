@@ -422,4 +422,50 @@ describe.skipIf(!requested || !distBuilt())("UI parity (opt-in: FROG_E2E_PARITY=
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         await page.close();
     }, 120_000);
+
+    /** Each surface keeps its own buttons in the document, so click the one on screen. */
+    async function clickShown(page: Page, selector: string) {
+        await page.waitForFunction(s => [...document.querySelectorAll(s)].some(e => e.checkVisibility()), {}, selector);
+        for (const el of await page.$$(selector)) if (await el.isVisible()) return el.click();
+    }
+
+    /** Names of the File objects the page can still reach, after forced collection. */
+    async function liveFiles(page: Page): Promise<string[]> {
+        const cdp = await page.createCDPSession();
+        await cdp.send("HeapProfiler.collectGarbage");
+        const proto = await cdp.send("Runtime.evaluate", { expression: "File.prototype" });
+        const found = await cdp.send("Runtime.queryObjects", { prototypeObjectId: proto.result.objectId! });
+        const names = await cdp.send("Runtime.callFunctionOn", {
+            objectId: found.objects.objectId,
+            functionDeclaration: "function () { return this.filter(f => f !== File.prototype).map(f => f.name); }",
+            returnByValue: true,
+        });
+        await cdp.detach();
+        return names.result.value as string[];
+    }
+
+    for (const [route, input] of [["convert", "#file-input"], ["compress", "#compress-file-input"]]) {
+        for (const how of ["the card", "the file manager"]) {
+            it(`${route}: files cleared from ${how} are released`, async () => {
+                // Its own profile: a session saved by an earlier case would open a resume prompt.
+                const context = await browser.createBrowserContext();
+                const page = await context.newPage();
+                await page.setViewport({ width: 1280, height: 800 }); // the card's Clear is desktop only
+                await page.goto(`${server.base}/${route}`, { waitUntil: "networkidle2" });
+                const png = path.join(RES, "colors_50x50.png");
+                await (await page.waitForSelector(input))!.uploadFile(png);
+                await page.waitForSelector('[aria-label="Clear all files"]');
+                expect(await liveFiles(page)).not.toHaveLength(0);
+                await sleep(600);
+                if (how === "the card") await clickShown(page, '[aria-label="Clear all files"]');
+                else {
+                    await clickShown(page, '[aria-label="Manage files"]');
+                    await clickShown(page, "#files-remove-all");
+                }
+                await sleep(1500);
+                expect(await liveFiles(page)).toEqual([]);
+                await context.close();
+            }, 60_000);
+        }
+    }
 });

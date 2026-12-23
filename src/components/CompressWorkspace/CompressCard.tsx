@@ -4,7 +4,8 @@ import { Button } from "../ui/button.tsx";
 import { UploadAction, UploadField } from "../UploadZone/UploadField.tsx";
 
 export interface CompressCardProps {
-    files: File[];
+    /** Name and size only, so no render can keep a cleared File alive. */
+    files: { name: string; size: number }[];
     levelLabel: string;
     onPick: () => void;
     onDrop: (files: File[]) => void;

@@ -618,7 +618,7 @@ function render() {
   // Neither "running" nor "done" has a view of its own: both are modals over
   // the card, so the batch is exactly where it was when either closes.
   fillSlot(compressCard, createElement(CompressCard, {
-    files: files.map(e => e.file),
+    files: files.map(e => ({ name: e.file.name, size: e.file.size })),
     levelLabel: COMPRESS_LEVELS.find(l => l.value === compressLevel.value)?.label ?? "Automatic",
     onPick: () => openPicker(),
     onDrop: handleFiles,

@@ -9,20 +9,21 @@ import { DialogTitle } from "../ui/dialog.tsx";
 import { shortenFileName } from "../utils/index.ts";
 import { RefreshCwIcon, XIcon } from "../icons.tsx";
 
-export const filesStore = createStore<{ files: File[]; error: string }>({ files: [], error: "" });
+/** Names only: a File held by a store or by React's last render outlives "Clear all". */
+export const filesStore = createStore<{ names: string[]; error: string }>({ names: [], error: "" });
 
 interface RowsProps {
-    files: File[];
+    names: string[];
     /** Index of the first row in the whole list. */
     start: number;
     onReplace: (index: number) => void;
     onRemove: (index: number) => void;
 }
 
-function Rows({ files, start, onReplace, onRemove }: RowsProps) {
-    return files.map((file, offset) => (
+function Rows({ names, start, onReplace, onRemove }: RowsProps) {
+    return names.map((name, offset) => (
         <div className="file-row" role="listitem" key={start + offset}>
-            <span className="file-row-name truncate" title={file.name}>{shortenFileName(file.name, 28)}</span>
+            <span className="file-row-name truncate" title={name}>{shortenFileName(name, 28)}</span>
             <div className="file-row-actions">
                 <Button variant="icon" className="file-row-btn" title="Replace this file" onClick={() => onReplace(start + offset)}><RefreshCwIcon /></Button>
                 <Button variant="icon" className="file-row-btn" title="Remove this file" onClick={() => onRemove(start + offset)}><XIcon /></Button>
@@ -85,12 +86,12 @@ export interface FilesViewProps {
 }
 
 export function FilesView(p: FilesViewProps) {
-    const { files, error } = useStore(filesStore);
+    const { names, error } = useStore(filesStore);
     const [wantedPage, setPage] = useState(0);
     const list = useSteadyHeight();
     const dragging = useFileDrag();
     const touch = useTouchUi();
-    const totalPages = Math.max(1, Math.ceil(files.length / FILES_PER_PAGE));
+    const totalPages = Math.max(1, Math.ceil(names.length / FILES_PER_PAGE));
     const page = Math.min(wantedPage, totalPages - 1);
     const start = page * FILES_PER_PAGE;
 
@@ -100,7 +101,7 @@ export function FilesView(p: FilesViewProps) {
     return (
         <>
             <div className="files-modal-header modal-header">
-                <DialogTitle>{files.length === 0 ? "Your files" : `Your ${files.length === 1 ? "file" : "files"} (${files.length})`}</DialogTitle>
+                <DialogTitle>{names.length === 0 ? "Your files" : `Your ${names.length === 1 ? "file" : "files"} (${names.length})`}</DialogTitle>
                 <Button variant="close" size="lg" className="files-modal-close modal-close-btn" id="files-modal-close"
                     title="Close" aria-label="Close file manager" onClick={p.onClose}>&times;</Button>
             </div>
@@ -109,7 +110,7 @@ export function FilesView(p: FilesViewProps) {
                 <Button variant="plain" id="files-remove-all" onClick={p.onClear}>Clear</Button>
             </div>
             <div ref={list} id="files-list" role="list" aria-label="Queued files">
-                <Rows files={files.slice(start, start + FILES_PER_PAGE)} start={start} onReplace={p.onReplace} onRemove={p.onRemove} />
+                <Rows names={names.slice(start, start + FILES_PER_PAGE)} start={start} onReplace={p.onReplace} onRemove={p.onRemove} />
             </div>
             <div id="files-pagination" aria-label="File list pages">
                 <Pager page={page} totalPages={totalPages} onPage={setPage} />
