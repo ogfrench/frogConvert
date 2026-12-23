@@ -155,7 +155,9 @@ function collectShellChunks() {
         for (const imported of chunk.imports) visit(imported);
       };
       for (const chunk of Object.values(bundle)) {
-        if (chunk.type === 'chunk' && chunk.isEntry) visit(chunk.fileName);
+        // Compress loads on demand, but a first visit to it offline must work.
+        const workspace = /\/CompressWorkspace\.ts$/.test(chunk.facadeModuleId ?? '');
+        if (chunk.type === 'chunk' && (chunk.isEntry || workspace)) visit(chunk.fileName);
       }
     },
   };

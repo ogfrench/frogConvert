@@ -10,7 +10,7 @@ const hasFiles = (e: DragEvent) => (e.dataTransfer?.types ?? []).includes("Files
 /** A frog that comments on what you are doing, when asked or when nothing happens for a while. */
 function FrogsworthWidget({ getContext }: { getContext: () => Context }) {
     const [face, setFace] = useState<Face>("idle");
-    const [bubble, setBubble] = useState({ text: "", label: undefined as string | undefined, visible: false, reveal: false });
+    const [bubble, setBubble] = useState({ text: "", label: undefined as string | undefined, visible: false, reveal: false, asked: false });
     const talk = useRef(() => { });
 
     useEffect(() => {
@@ -27,17 +27,18 @@ function FrogsworthWidget({ getContext }: { getContext: () => Context }) {
                 else say();
             }, ms);
         };
-        const say = () => {
+        // Read out only when asked for: an idle quip would talk over the task.
+        const say = (asked = false) => {
             busy = true;
             setFace("thinking");
-            setBubble(b => ({ ...b, text: "...", visible: true, reveal: false }));
+            setBubble(b => ({ ...b, text: "...", visible: true, reveal: false, asked }));
             clearTimeout(step);
             step = setTimeout(() => {
                 const { from, to, page, pdfTool } = getContext();
                 const quip = pick(from, to, lastQuip, page, pdfTool);
                 lastQuip = quip.text;
                 // The label leaves out the visual ">" for screen readers.
-                setBubble({ text: `> ${quip.text}`, label: quip.text, visible: true, reveal: true });
+                setBubble({ text: `> ${quip.text}`, label: quip.text, visible: true, reveal: true, asked });
                 setFace(quip.face);
                 busy = false;
                 step = setTimeout(() => {
@@ -50,7 +51,7 @@ function FrogsworthWidget({ getContext }: { getContext: () => Context }) {
         talk.current = () => {
             if (busy) return;
             waitToTalk(30_000);
-            say();
+            say(true);
         };
 
         const onDragEnter = (e: DragEvent) => {
@@ -87,7 +88,7 @@ function FrogsworthWidget({ getContext }: { getContext: () => Context }) {
         <div className="frogsworth-widget" role="button" aria-label="Ask Frogsworth" tabIndex={0} data-state={face}
             onClick={() => talk.current()} onKeyDown={onKeyDown}>
             <div className={clsx("frogsworth-bubble", bubble.visible && "visible", bubble.reveal && "frogsworth-reveal")}
-                aria-live="polite" aria-label={bubble.label}>{bubble.text}</div>
+                aria-live={bubble.asked ? "polite" : "off"} aria-label={bubble.label}>{bubble.text}</div>
             <div className="frogsworth-face" aria-hidden="true">{KAOMOJI[face]}</div>
         </div>
     );

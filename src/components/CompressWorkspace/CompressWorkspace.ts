@@ -1,7 +1,7 @@
 import "./CompressWorkspace.css";
 import { createElement } from "react";
 import { showToast } from "../Toast/Toast.tsx";
-import { formatBytes, shortenFileName } from "../utils/index.ts";
+import { announce, formatBytes, shortenFileName } from "../utils/index.ts";
 import { isOffline, OFFLINE_MESSAGE } from "../../core/userText/userErrors.ts";
 import {
   ABSOLUTE_MAX_FILES,
@@ -142,6 +142,26 @@ export function isLikelyCompressible(file: File): boolean {
   return mime.startsWith("image/") || mime.startsWith("audio/") || mime.startsWith("video/");
 }
 
+const SIGNATURES: Record<string, readonly number[]> = {
+  "image/png": [0x89, 0x50, 0x4e, 0x47],
+  "image/jpeg": [0xff, 0xd8, 0xff],
+};
+
+/**
+ * Whether a PNG or JPEG does not start like one. Checked here, from four bytes,
+ * because a tiny damaged file is otherwise reported as already compressed.
+ */
+async function isDamaged(file: File | undefined): Promise<boolean> {
+  const signature = file && SIGNATURES[file.type];
+  if (!file || !signature) return false;
+  try {
+    const head = new Uint8Array(await file.slice(0, signature.length).arrayBuffer());
+    return signature.some((b, i) => head[i] !== b);
+  } catch {
+    return false; // Unreadable: the batch reports that itself.
+  }
+}
+
 export function handleFiles(incoming: File[], replaceExisting = false) {
   if (!incoming.length) return;
 
@@ -235,6 +255,7 @@ export function handleFiles(incoming: File[], replaceExisting = false) {
 
   if (replacing) files = [];
   for (const file of withinBudget) files.push({ id: nextId++, file });
+  announce(`Added ${withinBudget.length === 1 ? withinBudget[0].name : `${withinBudget.length} files`}.`);
   // A PDF in the batch means the 16 MB engine is on the critical path of the
   // Compress button. Start fetching it while the user is still adding files.
   if (withinBudget.some(isPdf)) preloadGhostscript();
@@ -407,11 +428,19 @@ export async function runCompression() {
       isCancelled: () => isCancelled,
     });
 
-    batch.forEach((outcome, k) => { outcomes[recognizedAt[k]] = outcome; });
+    for (const [k, outcome] of batch.entries()) {
+      const at = recognizedAt[k];
+      const damaged = outcome.reason === "already-minimal" && await isDamaged(files[at]?.file);
+      outcomes[at] = damaged ? { ...outcome, reason: "failed" } : outcome;
+    }
     results = outcomes.filter((o): o is CompressOutcome => o !== null);
     // Any real saving is worth the confetti. The only silent result is the
     // one where nothing got smaller at all.
     celebrate = results.some(r => r.shrunk);
+    // An engine that never downloaded fails file by file, not by throwing.
+    if (isOffline() && results.some(r => r.reason === "failed" || r.reason === "unsupported")) {
+      showToast(OFFLINE_MESSAGE, "error", 12000);
+    }
   } catch (e) {
     console.error("[compress] batch threw", e);
     // Offline outranks the generic message: PDFs here need a ~16 MB engine

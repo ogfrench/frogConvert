@@ -106,15 +106,17 @@ const FileCard = memo(function FileCard({ file, badge, selected, thumb, away, ac
     const onCard = (e: { target: EventTarget }) => !(e.target as HTMLElement).closest(".ws-file-remove");
     return (
         <div className={clsx("ws-file-card", selected && "ws-file-selected", away && "ws-multi-drag-hidden")}
-            data-file-id={file.id} role="button" tabIndex={0} aria-label={file.name} aria-pressed={selected} onContextMenu={noMenu}
-            onClick={e => { if (onCard(e)) actions.toggle(file); }}
-            onKeyDown={e => { if (!isActivation(e) || !onCard(e)) return; e.preventDefault(); actions.toggle(file); }}>
+            data-file-id={file.id} onContextMenu={noMenu}
+            onClick={e => { if (onCard(e)) actions.toggle(file); }}>
+            <div className="ws-file-hit" role="button" tabIndex={0} aria-label={file.name} aria-pressed={selected}
+                onKeyDown={e => { if (!isActivation(e)) return; e.preventDefault(); actions.toggle(file); }}>
             <span className="ws-file-check floating-card-surface" aria-hidden="true"><CheckIcon size="0.75rem" /></span>
             <div className="ws-file-thumb-wrap"><Thumb className="ws-file-thumb" src={thumb} /></div>
             {badge && <span className="ws-file-badge floating-card-surface">{badge}</span>}
             <div className="ws-file-info">
                 <span className="ws-file-name" title={file.name}>{file.name}</span>
                 <span className="ws-file-meta">{file.pageCount} page{file.pageCount !== 1 ? "s" : ""} · {formatBytes(file.size)}</span>
+            </div>
             </div>
             <Button variant="icon" className="ws-hover-reveal ws-file-remove floating-card-surface" aria-label="Remove"
                 onClick={() => actions.remove(file)}><XIcon /></Button>

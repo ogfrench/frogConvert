@@ -94,6 +94,7 @@
 }
 
 #popup button.type-filter-row {
+  font-family: inherit;
   display: flex;
   justify-content: space-between;
   align-items: center;
