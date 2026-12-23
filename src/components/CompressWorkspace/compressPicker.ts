@@ -13,7 +13,7 @@ export const ALL_ACCEPT = "image/*,audio/*,video/*,application/pdf,.pdf";
 /**
  * Whether the next successful pick replaces the batch instead of adding to it.
  *
- * One input serves the drop zone, the category pills and the replace button, and
+ * One input serves the drop zone and the replace button, and
  * a dismissed picker fires no event at all - so a flag set at click time would
  * survive that and turn the next drop-zone pick into a replace. Every caller
  * goes through `openPicker`, which rewrites the flag on each open, so the last
@@ -21,11 +21,16 @@ export const ALL_ACCEPT = "image/*,audio/*,video/*,application/pdf,.pdf";
  */
 let replaceOnPick = false;
 
+/** The family chosen with the pills; "" is everything. */
+let kind = "";
+
+export const narrowPicker = (accept: string) => { kind = accept; };
+
 export function openPicker(accept = "", replace = false) {
   const input = compressInput.current;
   if (!input) return;
   replaceOnPick = replace;
-  input.accept = accept || ALL_ACCEPT;
+  input.accept = accept || kind || ALL_ACCEPT;
   input.click();
 }
 

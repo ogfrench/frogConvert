@@ -27,12 +27,19 @@ export function LevelDialog({ levels, current, onPick }: {
     );
 }
 
+/** Only a batch that got something smaller was "compressed". */
+function dialogTitle(results: CompressOutcome[]): string {
+    const many = results.length > 1;
+    if (results.some(r => r.reason === "cancelled")) return "Stopped";
+    if (results.some(r => r.shrunk)) return many ? "Files compressed! \u{1F389}" : "File compressed! \u{1F389}";
+    if (results.every(r => r.reason === "failed")) return many ? "Couldn't compress these files" : "Couldn't compress this file";
+    return "Nothing got smaller";
+}
+
 export function ResultsDialog({ results, downloadable, onDownload, onDone }: {
     results: CompressOutcome[]; downloadable: number; onDownload: () => Promise<unknown> | void; onDone: () => void;
 }) {
-    const title = results.some(r => r.reason === "cancelled")
-        ? "Stopped"
-        : results.length > 1 ? "Files compressed! \u{1F389}" : "File compressed! \u{1F389}";
+    const title = dialogTitle(results);
     return (
         <>
             <DialogTitle>{title}</DialogTitle>

@@ -295,10 +295,39 @@ describe('CompressWorkspace - running a batch', () => {
     compressBatchMock.mockResolvedValue([
       outcome({ shrunk: false, reason: 'already-minimal', bytes: new Uint8Array(1000) }),
     ]);
-    ws.handleFiles([fakeFile('a.png', 'image/png')]);
+    ws.handleFiles([new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'a.png', { type: 'image/png' })]);
     await ws.runCompression();
     expect(document.querySelector('.cw-res-note')?.textContent).toContain('already compressed');
     expect(document.querySelector('#popup .cw-results-headline')?.textContent).toMatch(/didn't get any smaller/);
+  });
+
+  it('announces added files and hands the keyboard to the zone buttons', () => {
+    ws.initCompressWorkspace();
+    ws.handleFiles([fakeFile('a.png', 'image/png')]);
+    expect(document.getElementById('a11y-announcer')?.textContent).toContain('Added a.png.');
+    const zone = document.querySelector('.upload-zone.has-file');
+    expect(zone?.getAttribute('role')).toBe('group');
+    expect(zone?.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('says why nothing compressed when the engine could not be fetched offline', async () => {
+    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    compressBatchMock.mockResolvedValue([outcome({ shrunk: false, reason: 'failed' })]);
+    ws.handleFiles([fakeFile('a.png', 'image/png')]);
+    await ws.runCompression();
+    offline.mockRestore();
+    expect(showToastMock).toHaveBeenCalledWith(expect.stringMatching(/offline/i), 'error', expect.any(Number));
+  });
+
+  it('does not call a damaged PNG compressed or already compressed', async () => {
+    compressBatchMock.mockResolvedValue([
+      outcome({ shrunk: false, reason: 'already-minimal', bytes: new Uint8Array(0) }),
+    ]);
+    ws.handleFiles([new File(['not a png'], 'a.png', { type: 'image/png' })]);
+    await ws.runCompression();
+    expect(document.querySelector('.cw-res-note')?.textContent).toContain('failed');
+    expect(document.querySelector('#popup')?.textContent).toContain("Couldn't compress this file");
+    expect(document.querySelector('#popup')?.textContent).not.toContain('compressed!');
   });
 
   it('downloads a single result directly and a batch as a zip', async () => {
@@ -815,23 +844,30 @@ describe('CompressWorkspace - category pills', () => {
       .toEqual(['Any', 'Image', 'Audio', 'Video', 'PDF']);
   });
 
-  it('narrows the picker to the family you tapped', () => {
-    // A pill that looks like a control and does nothing is worse than no pill.
+  const tap = (name: string) => flushSync(() => tabs().find(t => t.textContent!.trim() === name)!.click());
+  const browse = () => flushSync(() => document.querySelector<HTMLElement>('.upload-zone')!.click());
+
+  it('narrows the next browse without opening the picker itself', () => {
+    ws.initCompressWorkspace();
     const input = document.querySelector<HTMLInputElement>('#compress-file-input')!;
     input.click = vi.fn();
 
-    tabs().find(t => t.textContent!.trim() === 'PDF')!.click();
+    tap('PDF');
+    expect(input.click).not.toHaveBeenCalled();
+
+    browse();
     expect(input.accept).toBe('application/pdf,.pdf');
-    expect(input.click).toHaveBeenCalled();
+    expect(input.click).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to everything for "Any" rather than an empty filter', () => {
-    // accept="" would mean "no restriction" to the browser, which is right,
-    // but being explicit keeps the picker's own type list meaningful.
+  it('browses everything again after "Any"', () => {
+    ws.initCompressWorkspace();
     const input = document.querySelector<HTMLInputElement>('#compress-file-input')!;
     input.click = vi.fn();
 
-    tabs().find(t => t.textContent!.trim() === 'Any')!.click();
+    tap('PDF');
+    tap('Any');
+    browse();
     expect(input.accept).toMatch(/image\/\*/);
     expect(input.accept).toMatch(/application\/pdf/);
   });

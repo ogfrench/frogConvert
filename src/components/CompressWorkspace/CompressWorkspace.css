@@ -97,6 +97,7 @@
 }
 
 .cw-level-option {
+  font-family: inherit;
   display: flex;
   flex-direction: column;
   align-items: flex-start;

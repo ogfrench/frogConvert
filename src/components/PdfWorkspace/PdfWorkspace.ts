@@ -995,6 +995,7 @@ async function handleFiles(rawFiles: File[], replaceExisting = false) {
 
   session.files.push(...accepted);
   markDirty('files');
+  if (accepted.length) announce(`Added ${accepted.length === 1 ? accepted[0].name : `${accepted.length} files`}.`);
 
   // Single delta path: onFilesMutated does the surgical pages append + the
   // watermark/organize/file-selection updates against the prev knownFileIds
