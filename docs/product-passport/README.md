@@ -52,7 +52,7 @@ The PDF-merge pilot above remains valid as a navigation aid. The other executabl
 
 | User outcome | Canonical implementation | Focused proof |
 | --- | --- | --- |
-| Convert: pick files, choose a format, run, stop, download | `src/conversion/actions.ts` (flow), `runConversion.ts` (UI-free loop), `ConvertDialogs.tsx`, `cancellation.ts` (stop state), `JobDialog` (its live dialog) | `src/conversion/*.test.ts`, `test/e2e/ui-parity.test.ts`, `test/e2e/conversion-matrix.test.ts` |
+| Convert: pick files, choose a format, run, stop, download | `src/conversion/actions.ts` (flow), `runConversion.ts` (UI-free loop), `ConvertDialogs.tsx`, `cancellation.ts` (stop state), `JobDialog` (its live dialog) | `src/conversion/*.test.ts`, `test/e2e/ui-parity.test.ts`, `test/e2e/convert-matrix.test.ts` |
 | Compress files | `src/components/CompressWorkspace/` | its DOM tests, `ui-parity.test.ts` |
 | Edit PDFs | `src/components/PdfWorkspace/` (`pdfSession.ts` state, `PdfPanels.tsx`, `PdfGrids.tsx`, `PdfEditor.tsx`, `PdfWorkspace.ts` orchestration) | `PdfWorkspace*.test.ts`, `ui-parity.test.ts` |
 | Page shell, prerendered then hydrated | `src/components/shell/App.tsx`, `src/components/prerender.tsx`, `src/components/ui/` (shadcn/Radix controls) | `test/e2e/ui-parity.test.ts` |
