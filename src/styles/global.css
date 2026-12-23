@@ -46,16 +46,16 @@
 :root {
   /* Colors */
   --background: #ffffff;
-  --foreground: #0a0a0a;
-  --card: #fdfdfd;
-  --card-foreground: #0a0a0a;
-  --primary: #0a0a0a;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --primary: #18181b;
   --primary-foreground: #fafafa;
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
   --muted: #f4f4f5;
-  --muted-foreground: #5f5f6a;
-  --accent: #e4e4e7;
+  --muted-foreground: #71717a;
+  --accent: #f4f4f5;
   --accent-foreground: #18181b;
   --destructive: #ef4444;
   --destructive-foreground: #fafafa;
@@ -208,23 +208,23 @@
 
 /* --- Design Tokens: Dark Theme --- */
 .dark {
-  --background: #000000;
+  --background: #09090b;
   --foreground: #fafafa;
-  --card: #141414;
+  --card: #18181b;
   --card-foreground: #fafafa;
   --primary: #fafafa;
-  --primary-foreground: #0a0a0a;
+  --primary-foreground: #18181b;
   --secondary: #27272a;
   --secondary-foreground: #fafafa;
   --muted: #27272a;
   --muted-foreground: #a1a1aa;
-  --accent: #3f3f46;
+  --accent: #27272a;
   --accent-foreground: #fafafa;
   --destructive: #dc2626;
   --destructive-foreground: #fafafa;
   --border: #27272a;
   --input: #27272a;
-  --ring: #52525b;
+  --ring: #71717a;
   --focus-ring: #6bcf7f;
   --input-surface: #18181b;
   --top-bar-bg: rgba(10, 10, 10, 0.75);
