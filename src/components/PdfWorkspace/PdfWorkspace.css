@@ -646,6 +646,8 @@
   display: block;
   width: 100%;
   height: 100%;
+  /* Letterbox like the img thumbnails, so a wide page is not pulled tall. */
+  object-fit: contain;
 }
 
 .ws-page-badge {

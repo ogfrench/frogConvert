@@ -181,6 +181,8 @@ describe.skipIf(!requested || !distBuilt())("UI parity (opt-in: FROG_E2E_PARITY=
         await page.keyboard.press("Backspace");
         await page.type(".ws-wm-range-input", "2");
         await sleep(300);
+        // The canvas has the page's proportions and its box does not.
+        expect(await page.$eval(".ws-wm-page-card canvas", c => getComputedStyle(c).objectFit)).toBe("contain");
         await clickByText(page, "Export PDF");
         const { texts } = await exported(page, dir);
         expect(texts.map(t => t.includes("SECRET"))).toEqual([false, true, false]);
