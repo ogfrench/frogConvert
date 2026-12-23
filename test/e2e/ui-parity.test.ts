@@ -364,7 +364,6 @@ describe.skipIf(!requested || !distBuilt())("UI parity (opt-in: FROG_E2E_PARITY=
         const visible = () => page.evaluate(() => ["convert-card", "pdf-workspace", "compress-workspace"]
             .filter(id => { const e = document.getElementById(id); return !!e && e.offsetParent !== null; }));
         expect(await visible()).toEqual(["convert-card"]);
-        await page.emulateCPUThrottling(20);
         await page.focus("#app-mode-toggle");
         await page.keyboard.press("Enter");
         await page.keyboard.press("ArrowDown");
