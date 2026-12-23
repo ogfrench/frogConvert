@@ -9,6 +9,12 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.6.2
+
+- **Colors:** light and dark themes now use the standard shadcn zinc palette. In dark mode the background is near-black instead of pure black, and cards sit one shade above it.
+
+---
+
 ## What's new in 3.6.1
 
 - **WebP in Safari and other WebKit browsers:** converting to WebP no longer saves a PNG named `.webp`.
