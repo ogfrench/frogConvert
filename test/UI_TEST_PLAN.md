@@ -23,7 +23,7 @@ Run sections 1 to 8 at **1280 px light**. Then repeat the lines marked **[R]** a
 ## 1. Top bar, footer, navigation
 
 - [ ] N01 [R] Logo goes home; skip link appears on first Tab and jumps to content.
-- [ ] N02 [R] Mode menu: Converter, PDF Editor, Compress each switch; URL and page title change.
+- [ ] N02 [R] Mode menu: Converter, PDF Editor, Compress each switch; URL and headline change (the tab title stays, as in the old build).
 - [ ] N03 Browser Back and Forward after mode switches land on the right mode with its files.
 - [ ] N04 [R] Theme toggle switches, survives reload, no flash of the wrong theme on load.
 - [ ] N05 Format filter: Core, Core+, All. Each changes which categories and formats show; choice survives reload.
@@ -31,7 +31,7 @@ Run sections 1 to 8 at **1280 px light**. Then repeat the lines marked **[R]** a
 - [ ] N07 [R] Phone menu (below 800 px): opens, every row works, Escape and outside tap close it.
 - [ ] N08 Footer links (view docs, frogQuiz) and "Launch confetti!".
 - [ ] N09 Floating frog: quips appear; it never covers a button you need.
-- [ ] N10 Unknown URL shows the 404 page and its links work.
+- [ ] N10 Unknown URL opens the Converter, as in the old build.
 
 ## 2. Converter: getting files in
 
