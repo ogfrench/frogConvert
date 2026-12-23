@@ -10,6 +10,10 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+- Converting to WebP in Safari and other WebKit browsers no longer saves a PNG named `.webp`; another engine writes a real WebP.
+- Delete, Escape and undo keys no longer act on the PDF editor while another screen is shown.
+
 ## [3.6.0] - 2026-12-23
 
 ### Changed

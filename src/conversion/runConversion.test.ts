@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { runConversion, type RunDeps, type RunRequest } from "./runConversion.ts";
+import { UnsupportedOutputError } from "../core/FormatHandler/UnsupportedOutputError.ts";
 import type { ConvertPathNode, FileData, FileFormat, FormatHandler } from "../core/FormatHandler/FormatHandler.ts";
 
 /** Routing, retry and stop rules, with handlers that run on the main thread. */
@@ -83,6 +84,14 @@ describe("runConversion", () => {
         expect(view.retrying).toHaveBeenCalledTimes(1);
         // Dead ends are cleared for the first search only.
         expect(graph.clearDeadEndPaths).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not spend the retry on an engine this browser cannot serve", async () => {
+        const unsupported = handler("broken", vi.fn(async () => { throw new UnsupportedOutputError("no"); }));
+        const result = await runConversion(request([file("1.a")]),
+            deps([route(unsupported)], [route(failing())], [route(handler("good"))]));
+        expect(result.outcome).toEqual({ kind: "converted", degraded: false });
+        expect(view.retrying).toHaveBeenCalledTimes(1);
     });
 
     it("reports the engine's error when the retry finds nothing", async () => {

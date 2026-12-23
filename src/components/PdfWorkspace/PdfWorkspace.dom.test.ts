@@ -62,6 +62,7 @@ beforeEach(() => {
   __testing.reset();
   __testing.setActiveTool('organize');
   __testing.setInitialized(true);
+  __testing.setShown(true);
   renderPageThumbnailMock.mockResolvedValue('');
 });
 
@@ -98,6 +99,13 @@ describe('PdfWorkspace keyboard + undo', () => {
     __testing.seed([srcPage(1, 1), srcPage(1, 2)], [sf(1, 2)], [0, 1]);
     __testing.handleKeydown(keydown({ key: 'Escape' }));
     expect(__testing.getSelected().size).toBe(0);
+  });
+
+  it('Keydown is ignored while another screen is shown', () => {
+    __testing.seed([srcPage(1, 1), srcPage(1, 2)], [sf(1, 2)], [0]);
+    __testing.setShown(false);
+    __testing.handleKeydown(keydown({ key: 'Delete' }));
+    expect(__testing.getPages().length).toBe(2);
   });
 
   it('Keydown is ignored when focus is in an input', () => {

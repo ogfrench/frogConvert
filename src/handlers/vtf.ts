@@ -1,5 +1,6 @@
 import CommonFormats from '../core/CommonFormats/CommonFormats.ts';
 import type { FileData, FileFormat, FormatHandler } from "../core/FormatHandler/FormatHandler.ts";
+import { canvasEncode } from "./canvasEncode.ts";
 
 const TEXTUREFLAGS_ENVMAP = 0x00004000;
 const RESOURCE_HIGH_RES_IMAGE = 0x30;
@@ -844,12 +845,7 @@ class vtfHandler implements FormatHandler {
       const imageData = new ImageData(new Uint8ClampedArray(decoded.pixels), decoded.width, decoded.height);
       this.#ctx.putImageData(imageData, 0, 0);
 
-      const bytes: Uint8Array = await new Promise((resolve, reject) => {
-        this.#canvas!.toBlob((blob) => {
-          if (!blob) return reject("Canvas output failed");
-          blob.arrayBuffer().then(buf => resolve(new Uint8Array(buf)));
-        }, outputFormat.mime);
-      });
+      const bytes: Uint8Array = await canvasEncode(this.#canvas, outputFormat.mime);
       const name = inputFile.name.split(".").slice(0, -1).join(".") + "." + outputFormat.extension;
       outputFiles.push({ bytes, name });
     }

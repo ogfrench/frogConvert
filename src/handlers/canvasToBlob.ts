@@ -5,6 +5,7 @@ import { presetFor } from "../core/FormatHandler/qualityPresets.ts";
 import { planImage } from "../core/compression/plan.ts";
 import { imageToText, rgbaToGrayscale } from "./image-to-txt/src/convert.ts";
 import { encodeCanvasPalettePng } from "../tools/palettePng.ts";
+import { canvasEncode } from "./canvasEncode.ts";
 
 /** Inputs that are document-like (text/vector), palette-PNG compresses them well. */
 const DOCUMENT_LIKE_INPUTS = new Set(["text", "svg"]);
@@ -137,12 +138,7 @@ class canvasToBlobHandler implements FormatHandler {
         });
         const isLossy = !outputFormat.lossless && (outputFormat.format === "jpeg" || outputFormat.format === "webp");
         const quality = isLossy ? plan.imgQuality / 100 : undefined;
-        bytes = await new Promise((resolve, reject) => {
-          this.#canvas!.toBlob((blob) => {
-            if (!blob) return reject("Canvas output failed");
-            blob.arrayBuffer().then(buf => resolve(new Uint8Array(buf)));
-          }, outputFormat.mime, quality);
-        });
+        bytes = await canvasEncode(this.#canvas, outputFormat.mime, quality);
       }
 
       const name = inputFile.name.replace(/\.[^.]+$/, '') + "." + outputFormat.extension;

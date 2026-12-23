@@ -1,6 +1,7 @@
 import CommonFormats from '../core/CommonFormats/CommonFormats.ts';
 import type { FileData, FileFormat, FormatHandler } from "../core/FormatHandler/FormatHandler.ts";
 import { createWebGLRenderer } from "./_webgl.ts";
+import { canvasEncode } from "./canvasEncode.ts";
 
 // Removed static static imports of three, GLTFLoader, OBJLoader
 
@@ -114,12 +115,7 @@ class threejsHandler implements FormatHandler {
       try {
         renderer.render(scene, camera);
 
-        const bytes: Uint8Array = await new Promise((resolve, reject) => {
-          this.renderer.domElement.toBlob((blob: Blob | null) => {
-            if (!blob) return reject("Canvas output failed");
-            blob.arrayBuffer().then((buf: ArrayBuffer) => resolve(new Uint8Array(buf)));
-          }, outputFormat.mime);
-        });
+        const bytes: Uint8Array = await canvasEncode(this.renderer.domElement, outputFormat.mime);
         const name = inputFile.name.split(".").slice(0, -1).join(".") + "." + outputFormat.extension;
         outputFiles.push({ bytes, name });
       } finally {

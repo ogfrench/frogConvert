@@ -442,7 +442,7 @@ export function initPdfWorkspace() {
 }
 
 function handleGlobalKeydown(e: KeyboardEvent) {
-  if (!initialized || session.activeTool !== 'organize') return;
+  if (!shown || !initialized || session.activeTool !== 'organize') return;
   // An empty grid still answers Ctrl+Z when deleting every page emptied it.
   if (!session.pages.length && !history.length) return;
   const t = e.target as HTMLElement | null;
@@ -1633,6 +1633,7 @@ export const __testing = {
   },
   setActiveTool(t: Tool) { session.activeTool = t; },
   setInitialized(v: boolean) { initialized = v; },
+  setShown(v: boolean) { shown = v; },
   /** Show the seeded state in the page around the editor, which the test has rendered. */
   show() { shown = true; showTool(); },
   // Watermark seams

@@ -3,6 +3,7 @@ import type { FileData, FileFormat, FormatHandler } from "../core/FormatHandler/
 import Meyda from "meyda";
 import CommonFormats from '../core/CommonFormats/CommonFormats.ts';
 import { WaveFile } from "wavefile";
+import { canvasEncode } from "./canvasEncode.ts";
 
 class meydaHandler implements FormatHandler {
 
@@ -224,12 +225,7 @@ class meydaHandler implements FormatHandler {
           }
         }
 
-        const bytes: Uint8Array = await new Promise((resolve, reject) => {
-          this.#canvas!.toBlob((blob) => {
-            if (!blob) return reject("Canvas output failed.");
-            blob.arrayBuffer().then(buf => resolve(new Uint8Array(buf)));
-          }, outputFormat.mime);
-        });
+        const bytes: Uint8Array = await canvasEncode(this.#canvas, outputFormat.mime);
         const name = inputFile.name.split(".")[0] + "." + outputFormat.extension;
         outputFiles.push({ bytes, name });
 

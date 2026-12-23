@@ -1,6 +1,7 @@
 import pako from "pako";
 import CommonFormats from '../core/CommonFormats/CommonFormats.ts';
 import type { FileData, FileFormat, FormatHandler } from "../core/FormatHandler/FormatHandler.ts";
+import { canvasEncode } from "./canvasEncode.ts";
 
 const ASEPRITE_HEADER_MAGIC = 0xA5E0;
 const ASEPRITE_FRAME_MAGIC = 0xF1FA;
@@ -467,12 +468,7 @@ class asepriteHandler implements FormatHandler {
         const imageData = new ImageData(imagePixels, frame.width, frame.height);
         this.#ctx.putImageData(imageData, 0, 0);
 
-        const bytes = await new Promise<Uint8Array>((resolve, reject) => {
-          this.#canvas!.toBlob(blob => {
-            if (!blob) return reject("Canvas failed to encode output image.");
-            blob.arrayBuffer().then(buf => resolve(new Uint8Array(buf)));
-          }, outputFormat.mime);
-        });
+        const bytes = await canvasEncode(this.#canvas!, outputFormat.mime);
 
         const name = multiFrame
           ? `${baseName}_frame_${i + 1}.${outputFormat.extension}`

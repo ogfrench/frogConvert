@@ -9,6 +9,7 @@ import type {
     ConvertPathNode, FileData, FileFormat, FormatHandler, ProgressEvent, QualityPreset,
 } from "../core/FormatHandler/FormatHandler.ts";
 import type { TraversionGraph } from "../core/TraversionGraph/TraversionGraph.ts";
+import { UnsupportedOutputError } from "../core/FormatHandler/UnsupportedOutputError.ts";
 import { hopQualityArgs, resolveAutoQuality } from "../core/compression/hopQuality.ts";
 import { toUserErrorInfo, type UserErrorInfo } from "../core/userText/userErrors.ts";
 import { routeQualityNotice } from "../core/userText/routeQuality.ts";
@@ -176,7 +177,12 @@ interface Attempt {
     files: FileData[] | null;
     error: UserErrorInfo | null;
     quality: AppliedQuality;
+    /** The engine cannot serve this browser; see UnsupportedOutputError. */
+    unsupported?: boolean;
 }
+
+/** Enough to pass every engine that could claim one format. */
+const MAX_UNSUPPORTED_SKIPS = 8;
 
 async function attemptPath(
     deps: RunDeps,
@@ -229,7 +235,7 @@ async function attemptPath(
             if (deps.isCancelled()) return stopped;
             console.error(handler.name, `${path[i].format.format} → ${path[i + 1].format.format}`, e);
             deps.graph.addDeadEndPath(path.slice(0, i + 2));
-            return { files: null, error: toUserErrorInfo(e), quality: applied };
+            return { files: null, error: toUserErrorInfo(e), quality: applied, unsupported: e instanceof UnsupportedOutputError };
         }
     }
 
@@ -262,6 +268,15 @@ export async function runConversion(request: RunRequest, deps: RunDeps): Promise
         };
 
         let attempt = await run(path);
+        for (let skips = 0; attempt.unsupported && !requiredHandler && skips < MAX_UNSUPPORTED_SKIPS; skips++) {
+            if (deps.isCancelled()) break;
+            const next = await findPath(deps, from, to, true);
+            if (!next) break;
+            if (rejects?.(next)) return end({ kind: "rejected" });
+            path = next;
+            deps.view.routeChosen(canStopMidFile(path));
+            attempt = await run(path);
+        }
         if (!attempt.files) {
             if (deps.isCancelled()) break;
             if (requiredHandler) return end({ kind: "requiredRouteFailed", error: attempt.error });
