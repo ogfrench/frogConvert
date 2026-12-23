@@ -8,8 +8,8 @@
   a repo list, a file name, a branch or an example. Read your own diff for the names
   themselves. If you automate it, keep the list outside the repo, refuse to check without
   it, and never echo a match into a public log. *(2026-10-11-names-are-private-data)*
-- **One function builds every client payload, and it strips solutions for every type.**
-  Grep for every sender and route them through it.
+- **For quizzes and assessments, use one client-payload builder that strips solutions for
+  every type.** Grep for every sender and route them through it.
   *(2026-10-11-strip-solutions-from-client-payloads)*
 - **Do not reuse credentials as record keys; use a separate identifier or a keyed
   digest.** Prefer an independent ID. If stable linkage is necessary, use HMAC with a key

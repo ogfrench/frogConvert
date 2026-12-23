@@ -15,7 +15,9 @@ const prompt = event.prompt ?? "";
 if (prompt.length < 12 || prompt.trimStart().startsWith("/") || isAutomated(prompt)) process.exit(0);
 
 const plan = route({ text: prompt, ...probe(event.cwd ?? process.cwd()) });
-const line = `route: tier=${plan.tier} model=${plan.model} context=${plan.context} verify=${plan.verify}${plan.skill ? ` skill=${plan.skill}` : ""}${plan.escalateTo ? ` escalate=${plan.escalateTo}` : ""} (${plan.reasons.join("; ")})`;
-console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: line } }));
+if (plan.skill) {
+  const hint = `route: skill=${plan.skill}; use the named skill when applicable.`;
+  console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: hint } }));
+}
 
 appendRoute(entryFor(plan, prompt, event.cwd ?? process.cwd()));

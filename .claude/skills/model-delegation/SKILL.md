@@ -66,8 +66,8 @@ a permanent orchestration tier or pretend the host can spawn agents.
 ## When delegation is justified
 
 - Pick the cheapest **currently available** model that passes the test cases.
-  Account models and effort settings change; inspect `/model` instead of
-  assuming fixed Haiku/Sonnet/Opus capabilities.
+  Account models and effort settings change; inspect the host's available models
+  and actual evaluation results rather than assuming fixed capabilities.
 - Hand off a bounded brief: owner, base SHA, outcome, writable paths, decisions,
   allowed commands, non-goals, proof, budget, stop condition and report format.
 - Keep independent reviews read-only and restrict commands. The
@@ -96,6 +96,3 @@ a permanent orchestration tier or pretend the host can spawn agents.
 - Specialists wait for each other's output or edit the same resources.
 - The simplified loop matches quality with lower latency and fewer failures.
 - Two corrections fail to fix the delegation. Re-scope or take the work back.
-
-Source: https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop
-Research and evaluation plan: `docs/claude-practices-2026-10.md`.

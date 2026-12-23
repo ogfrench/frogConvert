@@ -41,6 +41,22 @@ ordinary allowed and denied behavior in owned tests with synthetic data. Report
 untested assumptions and what the tests cannot establish. Do not generate exploit
 payloads, run live scans, or automate offensive validation.
 
-Inspiration: Cloudflare's [security-audit-skill README](https://github.com/cloudflare/security-audit-skill/blob/8304034de403082b389a20eeef0e19ad4bc2078c/README.md)
-describes threat-model baselines and independent finding review. This reference
-adapts those process ideas only; no upstream skill, code or automation is included.
+## Repository and supply-chain baseline
+
+Apply the existing controls consistently before adding new tools.
+
+- Protect default branches with pull requests, required existing checks, and
+  blocked force pushes/deletion. Do not introduce bypasses to fix failing CI.
+- Verify actual GitHub App installations, deploy-token scope and environment
+  restrictions against the intended repositories and operations. Keep write and
+  release credentials out of untrusted PR builds; validate trusted revisions
+  before executing code with production credentials.
+- Pin external Actions to full commit SHAs. Use frozen dependency installs and
+  review lockfile changes and install scripts. Group routine updates with a
+  short cooldown where supported; do not delay security fixes.
+- Reuse secret scans, dependency audits and artifact checks before publication.
+  Investigate real findings; record narrowly justified exceptions explicitly,
+  never disable a gate merely to obtain a passing run.
+- Verify the runtime actually deployed or packaged, not just its build version.
+  Check actionable advisories and control drift regularly; know how to revoke
+  credentials and recover a known-good deployment or backup.

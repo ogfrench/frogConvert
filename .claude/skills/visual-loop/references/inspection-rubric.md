@@ -28,5 +28,3 @@ one is not a pass on the other. Prioritize:
 For each material finding include the target, observable evidence, user impact, proposed correction and how to verify it. Show a full view and a readable 1:1 crop when detail matters. Fix clear defects without manufacturing multiple design options; show meaningful alternatives only when a real creative decision is unresolved. Re-render after changes and inspect the result.
 
 Do not turn "AI slop" heuristics into bans. A divider can orient the reader, columns can support comparison, and an image can carry evidence. Keep these, intentional repetition, brand gradients and typography when they do real work. Do not auto-install design plugins or copy third-party rules into a client workspace to conduct a review.
-
-References to consult selectively: https://craft.gustavofior.com/ (published entries only), https://github.com/emilkowalski/skills, https://goodpractices.design/articles/accessible-components. These are context, not higher authority than the project design system.

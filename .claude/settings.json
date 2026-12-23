@@ -1,25 +1,16 @@
 {
-  "extraKnownMarketplaces": {
-    "ogfrench": {
-      "source": {
-        "source": "github",
-        "repo": "ogfrench/agentic-coding-setup"
-      },
-      "autoUpdate": false
-    }
-  },
   "enabledPlugins": {
-    "superpowers@claude-plugins-official": true,
-    "frontend-design@claude-plugins-official": true,
-    "code-review@claude-plugins-official": true,
-    "code-simplifier@claude-plugins-official": true,
-    "context7@claude-plugins-official": true,
-    "github@claude-plugins-official": true,
-    "playwright@claude-plugins-official": true,
-    "claude-md-management@claude-plugins-official": true,
-    "typescript-lsp@claude-plugins-official": true,
-    "serena@claude-plugins-official": true,
-    "commit-commands@claude-plugins-official": true
+    "superpowers@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false,
+    "code-review@claude-plugins-official": false,
+    "code-simplifier@claude-plugins-official": false,
+    "context7@claude-plugins-official": false,
+    "github@claude-plugins-official": false,
+    "playwright@claude-plugins-official": false,
+    "claude-md-management@claude-plugins-official": false,
+    "typescript-lsp@claude-plugins-official": false,
+    "serena@claude-plugins-official": false,
+    "commit-commands@claude-plugins-official": false
   },
   "hooks": {
     "SessionStart": [

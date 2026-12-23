@@ -12,9 +12,8 @@ description: >-
 learning (raw) -> practice (curated) -> promoted (skill, agent, hook, command, plugin...) -> retired
 ```
 
-The record lives in `ogfrench/fpe-agentic-workflow`: raw notes in `learnings/`, curated
-practices in the `best-practices` skill, and the promotion ladder in that repo's
-`CLAUDE.md`. **That repo is public, and this is a hard rule:** no client names or real
+In `ogfrench/fpe-agentic-workflow`, raw notes live in `learnings/`, curated practices in
+`best-practices`, and the promotion ladder in canonical agent instructions. **Public repo privacy rule:** no client names or real
 brands, nothing from a private repo (not even its name), no employer-confidential work, no
 secrets, hostnames, IPs, emails or people. Write the lesson so it stands on its own. In a
 private repo, `source` is "a private project" and the evidence names no file, commit or
@@ -35,12 +34,11 @@ before adding prose. Extend existing guidance before creating another document.
 A user-specified code-style default is policy, not empirical defect evidence.
 
 **Abstract before promoting:** name the invariant across source, transformation
-and output. Extend an existing
-owning skill and its regressions when possible. Add a specialist only for distinct
-recurring tasks with routing evidence.
+and output. Extend an existing owning skill and its regressions when possible; add a
+specialist only for distinct recurring tasks with routing evidence.
 
 **Worth a learning:** costly errors, classes of bugs, tool quirks, user corrections,
-and disproved assumptions. Keep repo-specific facts in `CLAUDE.md`; do not duplicate practices.
+and disproved assumptions. Keep repo-specific facts in canonical project instructions; do not duplicate practices.
 
 1. Write it with the template in `learnings/README.md`: a one-line lesson, then What
    happened, Why, Do instead, Evidence. One idea per file, `status: raw`. In the repo,
@@ -49,7 +47,7 @@ and disproved assumptions. Keep repo-specific facts in `CLAUDE.md`; do not dupli
 2. **Where:**
    - If the lesson cannot be told without a client, a private repo or a person, it is
      private. Write it to the user's private notes repo if one is attached to the session
-     (same template), else to the current repo's `CLAUDE.md` if it only holds there, else
+     (same template), else to the current repo's canonical agent instructions if it only holds there, else
      ask the user. It never goes to `fpe-agentic-workflow` until it is rewritten without names.
    - If `fpe-agentic-workflow` is cloned or can be attached to the session, run
      `git config core.hooksPath .githooks` in it, add `learnings/YYYY-MM-DD-slug.md`,
@@ -69,7 +67,6 @@ and disproved assumptions. Keep repo-specific facts in `CLAUDE.md`; do not dupli
    then the reason as the body. Keep the card under 150 tokens.
 3. Run `node scripts/build-kb.mjs`. It rewrites the topic files, bundles and index. Never edit those.
 4. Set the learning to `status: practice` with the topic file in `promoted_to`.
-5. A learning that only holds in one repo goes to that repo's `CLAUDE.md` instead.
 
 ## Evaluate and prune before promotion
 
@@ -82,7 +79,7 @@ Replay consequential incidents using the [feedback-driven improvement procedure]
 
 ## Promote
 
-Use the ladder in the repo's `CLAUDE.md`, and pick the lightest form that works:
+Use the ladder in the repo's canonical agent instructions, and pick the lightest form that works:
 
 - **Skill:** a procedure with steps, triggered by a kind of task.
 - **Hook:** must always hold, and a script can check it.
@@ -95,7 +92,7 @@ Then add the files where the README's Layout table says, and a node in `kb/tools
 skill, agent, plugin or MCP server. Update the plugin's `plugin.json`,
 `.claude-plugin/marketplace.json` and the README's Plugins table if a plugin is new. Set the
 learning to `status: promoted` and list every path in `promoted_to`. Check with
-`node --test` and `claude plugin validate . --strict` before opening the PR.
+`node --test` and applicable package validation before opening the PR; for a Claude plugin, run `claude plugin validate . --strict` where that host is available.
 
 ## Harvest
 

@@ -1,7 +1,7 @@
 ---
 id: no-whole-row-writes
 type: practice
-summary: No whole-row writes from a stale read.
+summary: For shared persisted records, do not write an entire row from a stale read.
 concern: data
 stack: [any]
 severity: must
