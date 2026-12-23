@@ -21,7 +21,7 @@ export function ConvertSurface({ hidden, onConvert }: { hidden?: boolean; onConv
                 hidden={hidden} onPick={selectCategoryTab} />
             <ConvertCard hidden={hidden} onConvert={onConvert} />
             <p id="description" className="page-description entrance d6" style={hidden ? { display: "none" } : undefined}>
-                Convert between 70+ formats, or compress them, right here in your browser. Your files never leave your device.
+                Convert between 70+ formats, right here in your browser. Your files never leave your device.
             </p>
         </>
     );
