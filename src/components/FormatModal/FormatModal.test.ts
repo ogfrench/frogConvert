@@ -4,11 +4,33 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { CATEGORY_LABELS, ui, isLoadingHandlers, allOptionsRef, currentFiles, formatMode, activeCategory, reachableIdentifiers, selectedFromIndex, isLoadingPhase2 } from "../store/store.ts";
+import { CATEGORY_LABELS, isLoadingHandlers, allOptionsRef, currentFiles, formatMode, activeCategory, reachableIdentifiers, selectedFromIndex, isLoadingPhase2 } from "../store/store.ts";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { FormatList } from "./FormatPicker.tsx";
 import { formatToIdentifier } from "../../core/TraversionGraph/TraversionGraph.ts";
 import type { FileFormat, FormatHandler } from "../../core/FormatHandler/FormatHandler.ts";
-import { prepareOfficePdfConversion, updateConvertButtonState, renderFormatOptions, filterFormats } from "./FormatModal.ts";
+import { prepareOfficePdfConversion } from "./officeNotice.ts";
+import { ConvertCard } from "../ConvertCard/ConvertCard.tsx";
+import { updateConvertButtonState, renderFormatOptions, filterFormats } from "./FormatModal.ts";
 import { COMPRESS_THESE_EVENT } from "../../constants/ui.ts";
+
+/** The parts of the card the assertions below read. */
+const ui = {
+    get convertButton() { return document.querySelector<HTMLButtonElement>("#convert-button")!; },
+    get libreofficeNotice() { return document.querySelector<HTMLElement>("#libreoffice-notice")!; },
+};
+let card: Root;
+function showCard() {
+    document.body.innerHTML = `<div id="card"></div>`;
+    card = createRoot(document.getElementById("card")!);
+    flushSync(() => card.render(createElement(ConvertCard, { onConvert: () => { } })));
+}
+function removeCard() {
+    flushSync(() => card.unmount());
+    document.body.innerHTML = "";
+}
 
 
 // ---------------------------------------------------------------------------
@@ -115,19 +137,17 @@ describe("updateConvertButtonState logic", () => {
 
 describe("updateConvertButtonState (DOM)", () => {
     beforeEach(() => {
-        document.body.innerHTML = `<button id="convert-button"></button>`;
-        ui.convertButton = document.getElementById("convert-button") as HTMLButtonElement;
+        showCard();
         isLoadingHandlers.value = false;
     });
 
     afterEach(() => {
-        document.body.innerHTML = "";
+        removeCard();
         isLoadingHandlers.value = false;
-        (ui as any).convertButton = null;
     });
 
     it("removes 'disabled' and sets text to 'Convert' when both indices are non-null", () => {
-        ui.convertButton.classList.add("disabled");
+        updateConvertButtonState(null, null);
         updateConvertButtonState(0, 1);
         expect(ui.convertButton.classList.contains("disabled")).toBe(false);
         expect(ui.convertButton.textContent).toBe("Convert");
@@ -227,17 +247,15 @@ describe("updateConvertButtonState (same-format signpost)", () => {
     }
 
     beforeEach(() => {
-        document.body.innerHTML = `<button id="convert-button"></button>`;
-        ui.convertButton = document.getElementById("convert-button") as HTMLButtonElement;
+        showCard();
         isLoadingHandlers.value = false;
     });
 
     afterEach(() => {
-        document.body.innerHTML = "";
+        removeCard();
         isLoadingHandlers.value = false;
         allOptionsRef.value = [];
         (window as { supportedFormatCache?: Map<string, FileFormat[]> }).supportedFormatCache = new Map();
-        (ui as any).convertButton = null;
     });
 
     it("labels the same-format pick as a pass-through, not a conversion", () => {
@@ -375,14 +393,13 @@ describe("prepareOfficePdfConversion", () => {
     const setUA = (ua: string) => Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
 
     beforeEach(() => {
-        document.body.innerHTML = `<div id="libreoffice-notice" hidden></div>`;
-        ui.libreofficeNotice = document.getElementById("libreoffice-notice") as HTMLDivElement;
+        showCard();
         window.supportedFormatCache = new Map();
     });
 
     afterEach(() => {
         setUA(realUA);
-        document.body.innerHTML = "";
+        removeCard();
     });
 
     it("lets the desktop app without LibreOffice make the picture PDF its banner describes", async () => {
@@ -411,10 +428,13 @@ describe("format picker global search", () => {
     const handler = { name: "fake", ready: true, supportedFormats: formats } as FormatHandler;
     const items = formats.map(format => ({ format, handler }));
 
+    let root: Root;
+    const list = () => document.getElementById("format-options")!;
+
     beforeEach(() => {
-        document.body.innerHTML = '<input id="search" /><div id="format-options"></div>';
-        ui.formatSearch = document.getElementById("search") as HTMLInputElement;
-        ui.formatOptions = document.getElementById("format-options") as HTMLDivElement;
+        document.body.innerHTML = '<div id="format-options"></div>';
+        root = createRoot(list());
+        flushSync(() => root.render(createElement(FormatList, { onPick: () => {} })));
         allOptionsRef.value = items;
         formatMode.value = "core";
         activeCategory.value = "image";
@@ -422,6 +442,8 @@ describe("format picker global search", () => {
         isLoadingPhase2.value = false;
     });
     afterEach(() => {
+        root.unmount();
+        filterFormats("");
         document.body.innerHTML = "";
         formatMode.value = "core";
         activeCategory.value = "";
@@ -429,7 +451,7 @@ describe("format picker global search", () => {
         selectedFromIndex.value = null;
         allOptionsRef.value = [];
     });
-    const displayed = () => Array.from(ui.formatOptions.querySelectorAll<HTMLButtonElement>(".format-option"))
+    const displayed = () => Array.from(list().querySelectorAll<HTMLButtonElement>(".format-option"))
         .map(node => ({ name: node.firstChild?.textContent?.split(" - ")[0], tier: node.querySelector(".format-tier-tag")?.textContent }));
 
     it("finds Plus and All formats outside the active tier and category", () => {
@@ -454,16 +476,16 @@ describe("format picker global search", () => {
         expect(displayed()).toEqual([{ name: "XLSX", tier: "Core+" }]);
         filterFormats("does-not-exist");
         expect(displayed()).toEqual([]);
-        expect(ui.formatOptions.textContent).toContain("No matching formats.");
+        expect(list().textContent).toContain("No matching formats.");
     });
 
     it("describes unavailable search results without saying the source cannot be converted", () => {
         selectedFromIndex.value = 0;
         reachableIdentifiers.value = new Set([formatToIdentifier(formats[0])]);
         filterFormats("xlsx");
-        expect(ui.formatOptions.textContent).toContain("No matching formats are available from PNG.");
-        expect(ui.formatOptions.textContent).not.toContain("Conversions from PNG aren't available yet");
-        expect(ui.formatOptions.querySelector(".format-option")?.getAttribute("aria-disabled")).toBe("true");
+        expect(list().textContent).toContain("No matching formats are available from PNG.");
+        expect(list().textContent).not.toContain("Conversions from PNG aren't available yet");
+        expect(list().querySelector(".format-option")?.getAttribute("aria-disabled")).toBe("true");
     });
 });
 

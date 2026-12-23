@@ -88,6 +88,27 @@ export function isStaleChunkFailure(reason: unknown, online = true): boolean {
 }
 
 /**
+ * Whether the server still has the chunk this error names, or null when that
+ * cannot be told (Safari's message has no URL). A browser also aborts requests
+ * in flight while a new service worker takes over the page; the file is fine
+ * then, and a reload would throw away the user's work for nothing.
+ *
+ * HEAD, because the service worker answers only GETs for these from its cache.
+ */
+export async function chunkStillServed(reason: unknown, request: typeof fetch = fetch): Promise<boolean | null> {
+  const text = String((reason as { message?: string } | null | undefined)?.message ?? reason ?? "");
+  const url = /(?:https?:\/)?\/\S+\.(?:js|css)\b/.exec(text)?.[0];
+  if (!url) return null;
+  try {
+    const res = await request(url, { method: "HEAD", cache: "no-store" });
+    return res.ok && !(res.headers.get("content-type") ?? "").includes("text/html");
+  } catch {
+    // Unreachable, so a reload could not fetch the page either.
+    return true;
+  }
+}
+
+/**
  * Runtime caches that can hold a stale or poisoned copy of the shell, alongside
  * any Workbox precache (whose name is origin-derived, hence the prefix test).
  *
@@ -136,9 +157,8 @@ async function purgeShellCaches(): Promise<void> {
  * Listen for Vite's chunk-load failures and recover from the stale-shell case.
  *
  * `vite:preloadError` fires when a dynamically imported chunk cannot be
- * fetched. Calling preventDefault() marks it handled so it is not rethrown as
- * an unhandled rejection, which would otherwise put the generic error popup on
- * screen in front of a reload we are already performing.
+ * fetched. The event is left alone, so the import rejects and its caller
+ * handles a chunk that failed for a passing reason.
  */
 export function initStaleShellRecovery(): void {
   if (typeof window === "undefined") return;
@@ -156,18 +176,26 @@ export function initStaleShellRecovery(): void {
   (window as unknown as Record<string, unknown>)[BOOT_FLAG] = true;
 
   window.addEventListener("vite:preloadError", (event) => {
-    if (!isStaleChunkFailure(event.payload, navigator.onLine !== false)) return;
-
-    const storage = (() => {
-      try { return window.sessionStorage; } catch { return undefined; }
-    })();
-    if (!claimReloadAttempt(storage)) {
-      console.warn("[pwa] chunk load failed again within the cooldown, not reloading");
-      return;
-    }
-
-    event.preventDefault();
-    console.warn("[pwa] stale chunk detected, purging caches and reloading");
-    void purgeShellCaches().finally(() => location.reload());
+    void recoverFromStaleChunk(event.payload);
   });
+}
+
+async function recoverFromStaleChunk(reason: unknown): Promise<void> {
+  if (!isStaleChunkFailure(reason, navigator.onLine !== false)) return;
+  if (await chunkStillServed(reason)) {
+    console.warn("[pwa] chunk load failed but the server still has it, not reloading");
+    return;
+  }
+
+  const storage = (() => {
+    try { return window.sessionStorage; } catch { return undefined; }
+  })();
+  if (!claimReloadAttempt(storage)) {
+    console.warn("[pwa] chunk load failed again within the cooldown, not reloading");
+    return;
+  }
+
+  console.warn("[pwa] stale chunk detected, purging caches and reloading");
+  await purgeShellCaches();
+  location.reload();
 }

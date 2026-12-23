@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { ui } from "../components/store/store.ts";
-import { hidePopup } from "../components/Popup/Popup.ts";
+import { hidePopup } from "../components/Popup/Popup.tsx";
 import {
     isCancelled,
     showConversionInProgress,
@@ -18,72 +17,18 @@ import {
     completeCancellation,
     showPartialDownloadPopup,
 } from "./cancellation.ts";
-import { statusHTML } from "./progressStatus.ts";
+import { statusRows } from "./progressStatus.ts";
 
-vi.mock("../components/Popup/Popup.ts", () => ({
-    showPopup: vi.fn((content: string | Node | Node[]) => {
-        if (typeof content === "string") {
-            ui.popupBox.innerHTML = content;
-        } else {
-            ui.popupBox.innerHTML = "";
-            if (Array.isArray(content)) {
-                content.forEach(node => ui.popupBox.appendChild(node));
-            } else {
-                ui.popupBox.appendChild(content);
-            }
-        }
-        ui.popupBox.classList.add("open");
-        ui.popupBackground.classList.add("open");
-    }),
-    hidePopup: vi.fn(() => {
-        ui.popupBox.classList.remove("open");
-        ui.popupBackground.classList.remove("open");
-    }),
-    createPopupButton: vi.fn((text: string, className: string, onClick: () => void) => {
-        const btn = document.createElement("button");
-        btn.className = className;
-        btn.textContent = text;
-        btn.addEventListener("click", onClick);
-        return btn;
-    }),
-    replacePopup: vi.fn((content: Node[], persistent = false, onEscape?: () => void) => {
-        ui.popupBox.innerHTML = "";
-        content.forEach(node => ui.popupBox.appendChild(node));
-        ui.popupBox.classList.add("open");
-        ui.popupBackground.classList.add("open");
-    }),
-    showAlertPopup: vi.fn((title: string, messageHTML: string, buttonText: string = "Got it") => {
-        const h2 = document.createElement("h2");
-        h2.textContent = title;
-        const p = document.createElement("p");
-        p.innerHTML = messageHTML;
-        const btn = document.createElement("button");
-        btn.textContent = buttonText;
-        btn.addEventListener("click", () => {
-            ui.popupBox.classList.remove("open");
-            ui.popupBackground.classList.remove("open");
-        });
-        ui.popupBox.innerHTML = "";
-        ui.popupBox.appendChild(h2);
-        ui.popupBox.appendChild(p);
-        ui.popupBox.appendChild(btn);
-        ui.popupBox.classList.add("open");
-        ui.popupBackground.classList.add("open");
-    }),
-}));
+const popup = () => document.getElementById("popup")!;
+const popupIsOpen = () => !!document.getElementById("popup")?.classList.contains("open");
 
 describe("cancellation DOM bindings", () => {
     beforeEach(() => {
-        document.body.innerHTML = `
-            <div id="popup-bg"></div>
-            <div id="popup" class="card-base"></div>
-        `;
-        ui.popupBackground = document.getElementById("popup-bg") as HTMLDivElement;
-        ui.popupBox = document.getElementById("popup") as HTMLDivElement;
         resetCancellation();
     });
 
     afterEach(() => {
+        hidePopup();
         document.body.innerHTML = "";
         vi.restoreAllMocks();
         vi.useRealTimers();
@@ -108,28 +53,28 @@ describe("cancellation DOM bindings", () => {
 
     it("showConversionInProgress shows the modal and creates structure", () => {
         showConversionInProgress("Step 1...");
-        expect(ui.popupBox.classList.contains("open")).toBe(true);
-        expect(ui.popupBackground.classList.contains("open")).toBe(true);
-        expect(ui.popupBox.querySelector("h2")?.textContent).toBe("Converting...");
-        expect(ui.popupBox.querySelector(".loader-gooey, .loader-spinner")).not.toBeNull();
-        expect(ui.popupBox.querySelector("p")?.innerHTML).toBe("Step 1...");
-        expect(ui.popupBox.querySelector("#cancel-conversion-btn")).toBeNull();
+        expect(popupIsOpen()).toBe(true);
+        expect(document.getElementById("popup-bg")!.classList.contains("open")).toBe(true);
+        expect(popup().querySelector("h2")?.textContent).toBe("Converting...");
+        expect(popup().querySelector(".loader-gooey, .loader-spinner")).not.toBeNull();
+        expect(popup().querySelector("p")?.innerHTML).toBe("Step 1...");
+        expect(popup().querySelector("#cancel-conversion-btn")).toBeNull();
     });
 
     it("showConversionInProgress updates spinner in-place when popup is already open", () => {
         showConversionInProgress("Step 1...", "My Title");
         showConversionInProgress("Step 2...", "My Title");
-        expect(ui.popupBox.querySelectorAll(".loader-gooey, .loader-spinner").length).toBe(1);
-        expect(ui.popupBox.querySelector("p")?.innerHTML).toBe("Step 2...");
-        expect(ui.popupBox.querySelector("h2")?.textContent).toBe("My Title");
+        expect(popup().querySelectorAll(".loader-gooey, .loader-spinner").length).toBe(1);
+        expect(popup().querySelector("p")?.innerHTML).toBe("Step 2...");
+        expect(popup().querySelector("h2")?.textContent).toBe("My Title");
     });
 
     it("ensureCancelButton creates actions div and the button", () => {
         showConversionInProgress("Working...");
         ensureCancelButton();
-        const actions = ui.popupBox.querySelector(".popup-actions-footer");
+        const actions = popup().querySelector(".popup-actions-footer");
         expect(actions).not.toBeNull();
-        const cancelBtn = ui.popupBox.querySelector("#cancel-conversion-btn");
+        const cancelBtn = popup().querySelector("#cancel-conversion-btn");
         expect(cancelBtn).not.toBeNull();
         expect(cancelBtn?.textContent).toBe("Stop conversion");
     });
@@ -145,10 +90,10 @@ describe("cancellation DOM bindings", () => {
 
             setCancelEnabled(false);
 
-            const btn = ui.popupBox.querySelector<HTMLButtonElement>("#cancel-conversion-btn");
+            const btn = popup().querySelector<HTMLButtonElement>("#cancel-conversion-btn");
             expect(btn).not.toBeNull();
             expect(btn?.disabled).toBe(true);
-            expect(ui.popupBox.querySelector(".popup-actions-footer")).not.toBeNull();
+            expect(popup().querySelector(".popup-actions-footer")).not.toBeNull();
         });
 
         it("re-enables through ensureCancelButton, without a second button", () => {
@@ -158,14 +103,14 @@ describe("cancellation DOM bindings", () => {
 
             ensureCancelButton();
 
-            expect(ui.popupBox.querySelectorAll("#cancel-conversion-btn")).toHaveLength(1);
-            expect(ui.popupBox.querySelector<HTMLButtonElement>("#cancel-conversion-btn")?.disabled).toBe(false);
+            expect(popup().querySelectorAll("#cancel-conversion-btn")).toHaveLength(1);
+            expect(popup().querySelector<HTMLButtonElement>("#cancel-conversion-btn")?.disabled).toBe(false);
         });
 
         it("is a no-op before the button exists, so the warm-up can call it freely", () => {
             showConversionInProgress("Warming up the engines...");
             expect(() => setCancelEnabled(false)).not.toThrow();
-            expect(ui.popupBox.querySelector("#cancel-conversion-btn")).toBeNull();
+            expect(popup().querySelector("#cancel-conversion-btn")).toBeNull();
         });
 
         it("a disabled control cannot start a cancellation", () => {
@@ -173,7 +118,7 @@ describe("cancellation DOM bindings", () => {
             ensureCancelButton();
             setCancelEnabled(false);
 
-            ui.popupBox.querySelector<HTMLButtonElement>("#cancel-conversion-btn")?.click();
+            popup().querySelector<HTMLButtonElement>("#cancel-conversion-btn")?.click();
 
             expect(isCancelled).toBe(false);
         });
@@ -182,7 +127,7 @@ describe("cancellation DOM bindings", () => {
     describe("the soft-cancel row count, which is the modal's height", () => {
         // Same invariant as progressStatus.test.ts's "the row count, which is
         // the modal's height", for the one state that does not come from
-        // statusHTML. Measured in Chromium against the real stylesheets, the
+        // statusRows. Measured in Chromium against the real stylesheets, the
         // notice sits at 394.59px - identical to every running phase, at 1280,
         // 375 and 320px - and used to jump to 414.55px the moment the engine
         // reported its first detail, one beat after the user pressed Stop.
@@ -198,7 +143,7 @@ describe("cancellation DOM bindings", () => {
             showConversionInProgress("Converting file 2 of 3...");
             ensureCancelButton();
             triggerCancellation();
-            return ui.popupBox.querySelector("p")!;
+            return popup().querySelector("p")!;
         };
 
         it("reserves the live row before the engine has said anything", () => {
@@ -262,7 +207,7 @@ describe("cancellation DOM bindings", () => {
             showConversionInProgress("Working...");
             ensureCancelButton();
             triggerCancellation();
-            const p = ui.popupBox.querySelector("p")!;
+            const p = popup().querySelector("p")!;
 
             updateCancelProgress("Rasterising page 74 of 118");
 
@@ -284,9 +229,9 @@ describe("cancellation DOM bindings", () => {
 
             expect(isCancelled).toBe(true);
             expect(cb).toHaveBeenCalledOnce();
-            expect(ui.popupBox.querySelector("h2")?.textContent).toBe("Stopping conversion");
-            expect(ui.popupBox.querySelector("p")?.textContent).toBe("Stopping now...");
-            expect(ui.popupBox.querySelector("#cancel-conversion-btn")).toBeNull();
+            expect(popup().querySelector("h2")?.textContent).toBe("Stopping conversion");
+            expect(popup().querySelector("p")?.textContent).toBe("Stopping now...");
+            expect(popup().querySelector("#cancel-conversion-btn")).toBeNull();
             resetCancellation();
         });
 
@@ -315,18 +260,18 @@ describe("cancellation DOM bindings", () => {
             triggerCancellation();
 
             expect(isCancelled).toBe(true);
-            expect(ui.popupBox.querySelector("h2")?.textContent).toBe("Stopping conversion");
-            const pHtml = ui.popupBox.querySelector("p")?.innerHTML ?? "";
+            expect(popup().querySelector("h2")?.textContent).toBe("Stopping conversion");
+            const pHtml = popup().querySelector("p")?.innerHTML ?? "";
             expect(pHtml).toContain("Finishing file 2 of 3, then stopping.");
             expect(pHtml).toContain("this step can't be interrupted mid-file.");
             expect(pHtml).toContain("Refresh the page to stop right now.");
             // Disabled, not removed: unmounting it takes the whole footer - and
             // ~110px of modal - out from under the user in the same frame they
             // pressed Stop. Dead either way, but the box stays put.
-            const btn = ui.popupBox.querySelector<HTMLButtonElement>("#cancel-conversion-btn");
+            const btn = popup().querySelector<HTMLButtonElement>("#cancel-conversion-btn");
             expect(btn).not.toBeNull();
             expect(btn?.disabled).toBe(true);
-            expect(ui.popupBox.querySelector(".popup-actions-footer")).not.toBeNull();
+            expect(popup().querySelector(".popup-actions-footer")).not.toBeNull();
             resetCancellation();
         });
 
@@ -338,7 +283,7 @@ describe("cancellation DOM bindings", () => {
 
             triggerCancellation();
 
-            const pHtml = ui.popupBox.querySelector("p")?.innerHTML ?? "";
+            const pHtml = popup().querySelector("p")?.innerHTML ?? "";
             expect(pHtml).toContain("Finishing this file, then stopping.");
             resetCancellation();
         });
@@ -365,9 +310,9 @@ describe("cancellation DOM bindings", () => {
 
             triggerCancellation();
 
-            const cancelCopy = ui.popupBox.querySelector("p")?.innerHTML ?? "";
+            const cancelCopy = popup().querySelector("p")?.innerHTML ?? "";
             showConversionInProgress("Rendering page 4/12...");
-            expect(ui.popupBox.querySelector("p")?.innerHTML).toBe(cancelCopy);
+            expect(popup().querySelector("p")?.innerHTML).toBe(cancelCopy);
             resetCancellation();
         });
     });
@@ -389,16 +334,16 @@ describe("cancellation DOM bindings", () => {
             triggerCancellation();
 
             expect(cb).toHaveBeenCalledOnce();
-            expect(ui.popupBox.querySelector("p")?.textContent).toBe("Stopping now...");
+            expect(popup().querySelector("p")?.textContent).toBe("Stopping now...");
             resetCancellation();
         });
     });
 
     describe("completeCancellation", () => {
         it("is a no-op when not cancelling (cancelStartTime is null)", async () => {
-            ui.popupBox.classList.add("open");
+            showConversionInProgress("Working...");
             await completeCancellation();
-            expect(ui.popupBox.classList.contains("open")).toBe(true);
+            expect(popupIsOpen()).toBe(true);
         });
 
         it("is a no-op after resetCancellation()", async () => {
@@ -407,9 +352,9 @@ describe("cancellation DOM bindings", () => {
             ensureCancelButton();
             triggerCancellation();
             resetCancellation();
-            ui.popupBox.classList.add("open");
+            showConversionInProgress("Working...");
             await completeCancellation();
-            expect(ui.popupBox.classList.contains("open")).toBe(true);
+            expect(popupIsOpen()).toBe(true);
         });
 
         it("hides the popup after the minimum cancel duration", async () => {
@@ -423,7 +368,7 @@ describe("cancellation DOM bindings", () => {
             await vi.advanceTimersByTimeAsync(1300);
             await completion;
 
-            expect(vi.mocked(hidePopup)).toHaveBeenCalled();
+            expect(popupIsOpen()).toBe(false);
             resetCancellation();
         });
     });
@@ -433,11 +378,11 @@ describe("cancellation DOM bindings", () => {
             const onDownload = vi.fn();
             showPartialDownloadPopup(5, onDownload);
 
-            expect(ui.popupBox.querySelector("h2")?.textContent).toBe("Conversion stopped");
-            expect(ui.popupBox.querySelector("p")?.textContent).toBe("5 files were successfully converted before stopping.");
+            expect(popup().querySelector("h2")?.textContent).toBe("Conversion stopped");
+            expect(popup().querySelector("p")?.textContent).toBe("5 files were successfully converted before stopping.");
 
-            const downloadBtn = ui.popupBox.querySelector("#partial-download-btn") as HTMLButtonElement;
-            const doneBtn = ui.popupBox.querySelector("#partial-done-btn") as HTMLButtonElement;
+            const downloadBtn = popup().querySelector("#partial-download-btn") as HTMLButtonElement;
+            const doneBtn = popup().querySelector("#partial-done-btn") as HTMLButtonElement;
 
             expect(downloadBtn).not.toBeNull();
             expect(doneBtn).not.toBeNull();
@@ -448,20 +393,20 @@ describe("cancellation DOM bindings", () => {
             const onDownload = vi.fn();
             showPartialDownloadPopup(5, onDownload);
 
-            const downloadBtn = ui.popupBox.querySelector("#partial-download-btn") as HTMLButtonElement;
+            const downloadBtn = popup().querySelector("#partial-download-btn") as HTMLButtonElement;
             downloadBtn.click();
 
             expect(onDownload).toHaveBeenCalledOnce();
-            expect(ui.popupBox.classList.contains("open")).toBe(false);
+            expect(popupIsOpen()).toBe(false);
         });
 
         it("hides popup when 'Done' is clicked", () => {
             showPartialDownloadPopup(5, () => { });
 
-            const doneBtn = ui.popupBox.querySelector("#partial-done-btn") as HTMLButtonElement;
+            const doneBtn = popup().querySelector("#partial-done-btn") as HTMLButtonElement;
             doneBtn.click();
 
-            expect(ui.popupBox.classList.contains("open")).toBe(false);
+            expect(popupIsOpen()).toBe(false);
         });
     });
 
@@ -469,7 +414,7 @@ describe("cancellation DOM bindings", () => {
         showConversionInProgress("Working...");
         ensureCancelButton();
         removeCancelButton();
-        expect(ui.popupBox.querySelector(".popup-actions-footer")).toBeNull();
+        expect(popup().querySelector(".popup-actions-footer")).toBeNull();
     });
 
     describe("hard-cancel timeout", () => {
@@ -566,24 +511,19 @@ describe("the status rows changing without being rebuilt", () => {
     // all jsdom can see: the elements survive a change, and a row that empties
     // is hidden rather than cleared.
     beforeEach(() => {
-        document.body.innerHTML = `
-            <div id="popup-bg"></div>
-            <div id="popup" class="card-base"></div>
-        `;
-        ui.popupBackground = document.getElementById("popup-bg") as HTMLDivElement;
-        ui.popupBox = document.getElementById("popup") as HTMLDivElement;
         resetCancellation();
     });
 
     afterEach(() => {
+        hidePopup();
         document.body.innerHTML = "";
         vi.restoreAllMocks();
     });
 
     const block = (main: string, subtitle: string, live = "", clock = "") =>
-        statusHTML({ main, subtitle, live, clock });
+        statusRows({ main, subtitle, live, clock });
 
-    const row = (sel: string) => ui.popupBox.querySelector<HTMLElement>(sel)!;
+    const row = (sel: string) => popup().querySelector<HTMLElement>(sel)!;
 
     it("keeps the same elements across a phase change", () => {
         showConversionInProgress(block("Reading your file...", "clip.mp4"));
@@ -648,9 +588,9 @@ describe("the status rows changing without being rebuilt", () => {
         // #popup is aria-atomic, so a row rewritten on every tick re-announces
         // the whole modal. The reassurance is static for the life of the run.
         showConversionInProgress(block("Working", "a.pdf", "Page 1 of 9"));
-        const tail = ui.popupBox.querySelector("p")!.lastElementChild!.previousElementSibling!;
+        const tail = popup().querySelector("p")!.lastElementChild!.previousElementSibling!;
         showConversionInProgress(block("Working", "a.pdf", "Page 2 of 9"));
-        expect(ui.popupBox.querySelector("p")!.lastElementChild!.previousElementSibling).toBe(tail);
+        expect(popup().querySelector("p")!.lastElementChild!.previousElementSibling).toBe(tail);
     });
 
     it("still replaces the paragraph wholesale for plain copy", () => {
@@ -659,14 +599,14 @@ describe("the status rows changing without being rebuilt", () => {
         // notice. Those have no rows to patch.
         showConversionInProgress(block("Working", "a.pdf", "Page 1 of 9"));
         showConversionInProgress("Wrapping up...");
-        expect(ui.popupBox.querySelector("p")?.innerHTML).toBe("Wrapping up...");
-        expect(ui.popupBox.querySelector(".status-live")).toBeNull();
+        expect(popup().querySelector("p")?.innerHTML).toBe("Wrapping up...");
+        expect(popup().querySelector(".status-live")).toBeNull();
     });
 
     it("keeps the row count at four through a patch", () => {
         showConversionInProgress(block("Reading your file...", "clip.mp4"));
         showConversionInProgress(block("Compressing your file...", "clip.mp4", "Encoded 3.0s of 9.0s", " · 00:45"));
-        const p = ui.popupBox.querySelector("p")!;
+        const p = popup().querySelector("p")!;
         expect(p.innerHTML.split("<br>").length).toBe(4);
     });
 });

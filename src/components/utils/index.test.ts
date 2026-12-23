@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { ensureMinDuration, toUserErrorInfo, announce } from "./index.ts";
+import { ensureMinDuration, announce } from "./index.ts";
+import { toUserErrorInfo } from "../../core/userText/userErrors.ts";
 
 describe("ensureMinDuration", () => {
     it("waits if the elapsed time is less than the minimum duration", async () => {

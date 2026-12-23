@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { showToast, dismissToast } from "./Toast.ts";
+import { showToast, dismissToast } from "./Toast.tsx";
 
 describe("toast notifications", () => {
   beforeEach(() => {

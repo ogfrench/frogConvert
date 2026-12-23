@@ -1,7 +1,9 @@
 import { resolve, relative } from "path";
 import fs from "fs";
 import { createHash } from "crypto";
-import { defineConfig } from "vite";
+import { defineConfig, runnerImport } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { VitePWA } from "vite-plugin-pwa";
 import tsconfigPaths from "vite-tsconfig-paths";
@@ -9,6 +11,7 @@ import tsconfigPaths from "vite-tsconfig-paths";
 import { execSync, spawn } from "child_process";
 
 import { generateSeoPages } from "./src/seo/generate.ts";
+import { notFoundHtml } from "./src/seo/NotFoundPage.tsx";
 
 /**
  * Auto-spawn the API server (src/api/index.ts) as a child process on dev
@@ -112,7 +115,11 @@ const shellChunks = new Set();
  * than imported. Deliberately narrow: it must not match `import("./x.js")`,
  * which is how the lazily loaded handler chunks appear.
  */
-const WORKER_URL_RE = /new URL\(\s*["'`]\/(assets\/[A-Za-z0-9._-]+\.js)["'`]\s*,\s*import\.meta\.url\s*\)/g;
+// The optional empty-string prefix is how Vite 8 emits it: ``+import.meta.url.
+const WORKER_URL_RE = /new URL\(\s*["'`]\/(assets\/[A-Za-z0-9._-]+\.js)["'`]\s*,\s*(?:(?:``|""|'')\s*\+\s*)?import\.meta\.url\s*\)/g;
+
+/** A relative static import in a built chunk; `import("./x.js")` does not match. */
+const STATIC_IMPORT_RE = /(?:\bfrom|\bimport)\s*["'`]\.\/([A-Za-z0-9._-]+\.js)["'`]/g;
 
 /**
  * Absolute build output directory, captured from the resolved config rather
@@ -170,6 +177,43 @@ function collectShellChunks() {
  * it, so there is no stale shell to recover from - and the handler's purge and
  * reload would be a reload of a packaged app for no reason.
  */
+// Renders the React-owned parts of index.html into it, in dev and in the build,
+// so first paint does not wait for React. See src/components/prerender.tsx.
+function prerenderPlugin() {
+  return {
+    name: 'prerender-components',
+    transformIndexHtml: {
+      order: 'pre',
+      async handler(html) {
+        if (!html.includes('<!--prerender:')) return html;
+        const { module } = await runnerImport(resolve(__dirname, 'src/components/prerender.tsx'), {
+          configFile: false,
+          logLevel: 'error',
+          // Styles are bundled by the real build; vite cannot process them here.
+          plugins: [{ name: 'no-css', enforce: 'pre', resolveId: id => id.endsWith('.css') ? '\0no-css' : null, load: id => id === '\0no-css' ? '' : null }],
+        });
+        return html.replace(/<!--prerender:([\w-]+)-->/g, (_, name) => module.prerender(name));
+      },
+    },
+  };
+}
+
+// public/404.html, rendered from src/seo/NotFoundPage.tsx instead of copied.
+function notFoundPlugin() {
+  return {
+    name: 'not-found-page',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: '404.html', source: notFoundHtml() });
+    },
+    configureServer(server) {
+      server.middlewares.use('/404.html', (_req, res) => {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(notFoundHtml());
+      });
+    },
+  };
+}
+
 function bootRecoveryPlugin() {
   const source = fs.readFileSync(resolve(__dirname, 'src/pwa/bootRecovery.js'), 'utf8');
   return {
@@ -358,6 +402,10 @@ export default defineConfig({
     }
   },
   plugins: [
+    react(),
+    tailwindcss(),
+    prerenderPlugin(),
+    notFoundPlugin(),
     collectShellChunks(),
     !isDesktopBuild && bootRecoveryPlugin(),
     {
@@ -738,12 +786,23 @@ export default defineConfig({
              */
             const emitted = new Set(entries.map((entry) => entry.url));
             const shell = new Set(shellChunks);
+            // A worker is its own build, so shellChunks never sees what it
+            // imports; those are followed from the files on disk.
+            const workerFiles = new Set();
             for (const url of shell) {
               if (!url.endsWith('.js') || !emitted.has(url)) continue;
               const code = fs.readFileSync(resolve(resolvedOutDir, url), 'utf8');
               // Iterating a Set observes additions made during iteration, so a
               // worker that itself names a worker is picked up too.
-              for (const [, ref] of code.matchAll(WORKER_URL_RE)) shell.add(ref);
+              for (const [, ref] of code.matchAll(WORKER_URL_RE)) {
+                workerFiles.add(ref);
+                shell.add(ref);
+              }
+              if (!workerFiles.has(url)) continue;
+              for (const [, dep] of code.matchAll(STATIC_IMPORT_RE)) {
+                workerFiles.add(`assets/${dep}`);
+                shell.add(`assets/${dep}`);
+              }
             }
 
             /*

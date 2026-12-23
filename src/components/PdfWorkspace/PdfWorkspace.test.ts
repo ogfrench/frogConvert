@@ -6,7 +6,7 @@ vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
   getDocument: vi.fn(),
 }));
 
-import { parsePageRange, setToRangeString } from './PdfWorkspace.ts';
+import { parsePageRange, setToRangeString } from './pdfSession.ts';
 
 describe('parsePageRange', () => {
   it('parses a basic range "1-5"', () => {

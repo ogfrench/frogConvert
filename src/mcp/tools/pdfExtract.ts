@@ -3,7 +3,7 @@ import { z } from "zod";
 import { basename, join } from "path";
 import { extract } from "../../tools/pdfExtract.ts";
 import { resolveBytes, stripExt, enforceSandboxedPath, fileInputSchema, ValidationError, writeOutput } from "../core/fileInput.ts";
-import { toUserErrorText, appendSupportContact, FEEDBACK_CONTACT_TEXT } from "../../components/utils/index.ts";
+import { toUserErrorText, appendSupportContact, FEEDBACK_CONTACT_TEXT } from "../../core/userText/userErrors.ts";
 
 export function registerPdfExtractTool(server: McpServer) {
     server.tool(

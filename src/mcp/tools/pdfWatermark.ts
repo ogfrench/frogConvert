@@ -7,7 +7,7 @@ import {
   WatermarkValidationError,
 } from "../../tools/pdfWatermark.ts";
 import { resolveBytes, enforceSandboxedPath, fileInputSchema, ValidationError, writeOutput } from "../core/fileInput.ts";
-import { toUserErrorText, appendSupportContact, FEEDBACK_CONTACT_TEXT } from "../../components/utils/index.ts";
+import { toUserErrorText, appendSupportContact, FEEDBACK_CONTACT_TEXT } from "../../core/userText/userErrors.ts";
 
 export function registerPdfWatermarkTool(server: McpServer) {
   server.tool(

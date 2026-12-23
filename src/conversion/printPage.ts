@@ -75,38 +75,3 @@ export async function preparePrintPage(html: string, title: string): Promise<Pre
         throw error;
     }
 }
-
-// One result card offers printing at a time; a newer card replaces the frame.
-let cardPage: Promise<PreparedPrintPage | null> | null = null;
-
-/**
- * A result-card button that prints `html`. The page is prepared when the
- * button is made, so the click can call print() before any await.
- */
-export function createPrintButton(html: string, title: string, label: string): HTMLButtonElement {
-    void cardPage?.then(page => page?.dispose());
-    const pending = preparePrintPage(html, title).catch(error => {
-        console.error("[print] could not prepare print view:", error);
-        return null;
-    });
-    cardPage = pending;
-    let page: PreparedPrintPage | null = null;
-    void pending.then(p => { page = p; });
-
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "convert-notice-link";
-    button.textContent = label;
-    let waiting = false;
-    button.addEventListener("click", () => {
-        if (page) {
-            page.print();
-            return;
-        }
-        // Still preparing: print once ready. A phone may refuse this late call.
-        if (waiting) return;
-        waiting = true;
-        void pending.then(p => p?.print()).finally(() => { waiting = false; });
-    });
-    return button;
-}

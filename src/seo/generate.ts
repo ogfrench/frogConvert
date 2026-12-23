@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { FormatGraph, type FormatCache } from "./graph.ts";
-import { buildLandingPages, formatsIndexPage, type Page } from "./pages.ts";
+import { buildLandingPages, formatsIndexPage, type Page } from "./pages.tsx";
 import { buildDocPages } from "./docs.ts";
 import { buildSitemap, type SitemapEntry } from "./sitemap.ts";
 

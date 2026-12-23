@@ -111,6 +111,7 @@ describe("Compress, end to end, in a browser", () => {
 
         // Every value the engine's live row ever takes, recorded from before
         // the run starts. Polling for it would miss a fast pass entirely.
+        // The popup only exists while it is open, so watch the page.
         await page.evaluate(() => {
             const seen: string[] = [];
             (window as unknown as { __liveRows: string[] }).__liveRows = seen;
@@ -118,7 +119,7 @@ describe("Compress, end to end, in a browser", () => {
                 const row = document.querySelector("#popup .status-live");
                 const text = row?.textContent?.trim() ?? "";
                 if (text && seen[seen.length - 1] !== text) seen.push(text);
-            }).observe(document.getElementById("popup")!, {
+            }).observe(document.body, {
                 subtree: true, childList: true, characterData: true,
             });
         });

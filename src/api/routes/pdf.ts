@@ -7,7 +7,7 @@ import { watermark, hexToRgb, WATERMARK_DEFAULTS, WatermarkValidationError } fro
 import type { CorePageEntry } from "../../tools/types.ts";
 import type { FileData } from "../../core/FormatHandler/FormatHandler.ts";
 import { resolveBytes, buildSourceFiles, stripExt, enforceSandboxedPath, ValidationError, type FileInputRef, writeOutput } from "../../mcp/core/fileInput.ts";
-import { toUserErrorText, appendSupportContact, FEEDBACK_CONTACT_TEXT } from "../../components/utils/index.ts";
+import { toUserErrorText, appendSupportContact, FEEDBACK_CONTACT_TEXT } from "../../core/userText/userErrors.ts";
 
 const watermarkBodySchema = z.object({
     text: z.string().min(1),

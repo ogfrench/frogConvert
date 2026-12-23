@@ -143,6 +143,21 @@ describe.skipIf(!hasFullRegistry || !shellE2eRequested)(
       for (const url of referenced) expect(precached).toContain(url);
     });
 
+    it("precaches the workers the shell constructs", () => {
+      // Without them an offline conversion reports a crashed worker.
+      const sw = fs.readFileSync(path.join(deployA, "sw.js"), "utf8");
+      const workers = fs.readdirSync(path.join(deployA, "assets"))
+        .filter(name => /^(conversion|route-search)\.worker-.*\.js$/.test(name));
+      expect(workers).toHaveLength(2);
+      // A worker is no use without what it imports.
+      const needed = new Set(workers);
+      for (const name of needed) {
+        const code = fs.readFileSync(path.join(deployA, "assets", name), "utf8");
+        for (const [, dep] of code.matchAll(/(?:\bfrom|\bimport)\s*["'`]\.\/([\w.-]+\.js)["'`]/g)) needed.add(dep);
+      }
+      for (const name of needed) expect(sw).toContain(`assets/${name}`);
+    });
+
     it("boots for a first-time visitor and installs a controlling SW", async () => {
       await page.goto(`${server.url}/`, { waitUntil: "networkidle2", timeout: 60_000 });
 

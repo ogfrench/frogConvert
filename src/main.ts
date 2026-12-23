@@ -1,6 +1,11 @@
+import { createElement, Fragment } from "react";
+import { flushSync } from "react-dom";
+import { ChoiceView } from "./components/Popup/PopupViews.tsx";
 import './styles/global.css';
-import { registerExclusiveMenu } from "./components/TopBar/exclusiveMenus.ts";
-import { initFrogsworth } from "./components/Frogsworth/FrogsworthWidget.ts";
+import { mountApp } from "./components/shell/mountApp.tsx";
+import { applyMode } from "./components/TopBar/formatMode.ts";
+import { initTheme } from "./components/TopBar/theme.ts";
+import { appModeStore, APP_MODES } from "./components/shell/appMode.ts";
 import type { FormatHandler } from "./core/FormatHandler/FormatHandler.js";
 import handlers, { loadBackgroundHandlers } from "./handlers";
 type PdfWorkspaceModule = typeof import("./components/PdfWorkspace/PdfWorkspace.ts");
@@ -31,71 +36,48 @@ const traversionGraphReady = import("./core/TraversionGraph/TraversionGraph.js")
 );
 
 import { formatToIdentifier } from "./core/TraversionGraph/TraversionGraph.js";
-import { showToast } from "./components/Toast/Toast.ts";
+import { showToast } from "./components/Toast/Toast.tsx";
 
 import {
-  initTheme,
   initFormatModal,
   initCategoryTabs,
   selectCategoryTab,
   initUploadZone,
   showPopup,
   hidePopup,
-  createPopupButton,
   showUnsupportedFilePopup,
   closeFormatModal,
+  isFormatModalOpen,
   setSelectedFormat,
   updateConvertButtonState,
   renderFormatOptions,
-  filterFormats,
   showFileInUploadZone,
   showDetectedFormat,
   resetUploadZone,
   updateCategoryText,
-  initModeToggle,
-  applyMode,
   clearFormatSelection,
-  initResponsiveMenu,
-  initSegmentedControls,
-  initParallax,
-  initFilesModal,
-  initCustomCursor,
+  updateConvertView,
   currentFiles,
   activeCategory,
   selectedFromIndex,
   selectedToIndex,
   allOptionsRef,
+  formatMode,
   isLoadingPhase2,
   isLoadingHandlers,
   reachableIdentifiers,
-  ui,
-  formatMode,
   formatDisplayName,
   buildAcceptString,
 } from "./components/index.ts";
-import {
-  convertQuality,
-  setConvertQuality,
-  CONVERT_QUALITY_CHOICES,
-  type ConvertQuality,
-  compressLevel,
-  setCompressLevel,
-  COMPRESS_LEVEL_CHOICES,
-  type CompressLevel,
-  pdfQuality,
-  setPdfQuality,
-  PDF_QUALITY_CHOICES,
-  type PdfQuality,
-} from "./components/store/store.ts";
+import { pdfQuality } from "./components/store/store.ts";
 import { preloadGhostscript } from "./tools/ghostscriptPreload.ts";
 import { warmHandler } from "./conversion/workerClient.ts";
 import {
   findMatchingFormat,
-  initConvertButton,
+  convert,
   getIsConverting,
   setOnConversionEnd,
 } from "./conversion/actions.ts";
-import { triggerConfetti } from "./effects/Confetti/Confetti.ts";
 import {
   markConvertDirty,
   flushConvertOnHide,
@@ -142,26 +124,18 @@ function surfaceUnhandled(kind: string, reason: unknown) {
   if (recoveryPopupOpen) return;
   try {
     recoveryPopupOpen = true;
-    const h2 = document.createElement("h2");
-    h2.textContent = "frogConvert hit an error";
-    const p = document.createElement("p");
-    p.textContent = "The app ran into an unexpected error. Reload to try again.";
     const summary = errorSummary(reason);
-    if (summary) {
-      const detail = document.createElement("span");
-      detail.className = "muted-text";
-      detail.textContent = summary;
-      p.appendChild(document.createElement("br"));
-      p.appendChild(detail);
-    }
-    const actions = document.createElement("div");
-    actions.className = "popup-actions-footer";
-    actions.appendChild(createPopupButton("Reload", "btn-primary", () => location.reload()));
-    actions.appendChild(createPopupButton("Dismiss", "btn-secondary", () => {
-      hidePopup();
-      recoveryPopupOpen = false;
-    }));
-    showPopup([h2, p, actions]);
+    showPopup(createElement(ChoiceView, {
+      title: "frogConvert hit an error",
+      body: createElement(Fragment, null,
+        "The app ran into an unexpected error. Reload to try again.",
+        summary && createElement("br"),
+        summary && createElement("span", { className: "muted-text" }, summary)),
+      actions: [
+        { label: "Reload", primary: true, onClick: () => location.reload() },
+        { label: "Dismiss", onClick: hidePopup },
+      ],
+    }), { onGone: () => { recoveryPopupOpen = false; } });
   } catch (popupErr) {
     // If the popup machinery itself failed we can't do much, leave the flag
     // armed so we don't loop, and keep the console log.
@@ -174,22 +148,12 @@ window.addEventListener("error", (ev) => surfaceUnhandled("uncaught error", ev.e
 // --- Init UI ---
 
 initTheme();
-initResponsiveMenu();
-initParallax();
-initCustomCursor();
-initFilesModal();
-
-// Set device-appropriate browse hint ("or click to browse" vs "or tap to browse")
-const browseHint = isTouchUi()
-  ? "or tap to browse"
-  : "or click to browse";
-for (const el of document.querySelectorAll<HTMLElement>(".upload-hint")) {
-  el.textContent = browseHint;
-}
-
-const onModeChanged = () => renderFormatOptions(allOptionsRef.value, activeCategory.value);
-initModeToggle(onModeChanged);
-initSegmentedControls(onModeChanged);
+applyMode(formatMode.value);
+mountApp(document.getElementById("app")!, {
+  onPickAppMode: (mode) => pickAppMode(mode),
+  onFormatModeChanged: () => renderFormatOptions(allOptionsRef.value, activeCategory.value),
+  onConvert: () => void convert(),
+});
 
 initFormatModal(allOptionsRef.value, selectToFormat);
 
@@ -209,9 +173,8 @@ const resetHiddenMobileCategory = () => {
   if (!mobileCategoryMq.matches || !activeCategory.value) return;
   selectCategoryTab("", { notify: false });
   activeCategory.value = "";
-  if (ui.formatModal.classList.contains("open")) {
+  if (isFormatModalOpen()) {
     renderFormatOptions(allOptionsRef.value, "");
-    if (ui.formatSearch.value) filterFormats(ui.formatSearch.value);
   }
   if (selectedToIndex.value === null) clearFormatSelection("");
 };
@@ -220,119 +183,13 @@ mobileCategoryMq.addEventListener("change", resetHiddenMobileCategory);
 
 // --- App Mode Navigation (Converter ↔ PDF Editor) ---
 
-const modeToggleBtn = document.getElementById("app-mode-toggle")!;
-const modeIconConverter = document.getElementById("mode-icon-converter")!;
-const modeIconPdf = document.getElementById("mode-icon-pdf")!;
-const modeIconCompress = document.getElementById("mode-icon-compress")!;
-const topControlsMenu = document.getElementById("top-controls-menu")!;
-const converterEls = ["hero-title", "category-tabs", "convert-card", "description"].map(id => document.getElementById(id)!);
-const pdfWorkspaceEl = document.getElementById("pdf-workspace")!;
-const pdfDescriptionEl = document.getElementById("pdf-description")!;
-const compressWorkspaceEl = document.getElementById("compress-workspace")!;
-const compressDescriptionEl = document.getElementById("compress-description")!;
-
-let currentAppMode: AppMode = "converter";
-
-/** Ordered so the desktop single-button control can cycle predictably. */
-const APP_MODES: AppMode[] = ["converter", "pdf-editor", "compress"];
-
-const MODE_LABELS: Record<AppMode, string> = {
-  converter: "Converter",
-  "pdf-editor": "PDF Editor",
-  compress: "Compress",
-};
-
-/** Elements owned by each mode; everything not in the active list gets hidden. */
-const MODE_SURFACES: Record<AppMode, HTMLElement[]> = {
-  converter: converterEls,
-  "pdf-editor": [pdfWorkspaceEl, pdfDescriptionEl],
-  compress: [compressWorkspaceEl, compressDescriptionEl],
-};
-
-const MODE_ICONS: Record<AppMode, HTMLElement> = {
-  converter: modeIconConverter,
-  "pdf-editor": modeIconPdf,
-  compress: modeIconCompress,
-};
-
-const bgEmojis = {
-  converter: ["🖼️", "📝", "🎵", "🎥", "📖", "📊", "🎨", "💻", "📦"],
-  "pdf-editor": ["📄", "✂️", "💧", "🔗", "🗂️", "📑", "🔖", "👁️", "📓"],
-  compress: ["🗜️", "📉", "🤏", "🧳", "🥫", "🫙", "🍃", "🪄", "🧽"],
-};
-const bgEmojiSpans = document.querySelectorAll<HTMLSpanElement>("#bg-visuals .bg-pop span");
-
-function replayEntranceAnimations(roots: Element[]) {
-  const pairs: [HTMLElement, string][] = [];
-  for (const root of roots) {
-    const all = [
-      ...(root.matches('.entrance, .word-entrance') ? [root as HTMLElement] : []),
-      ...root.querySelectorAll<HTMLElement>('.entrance, .word-entrance'),
-    ];
-    for (const el of all)
-      pairs.push([el, el.classList.contains('entrance') ? 'entrance' : 'word-entrance']);
-  }
-  for (const [el, cls] of pairs) el.classList.remove(cls);
-  if (pairs.length) void pairs[0][0].offsetHeight; // single reflow
-  for (const [el, cls] of pairs) el.classList.add(cls);
-}
-
 function setAppMode(mode: AppMode) {
-  currentAppMode = mode;
+  // Synchronous, so the workspaces below start on a visible page.
+  flushSync(() => appModeStore.set(mode));
 
-  // Swap background emojis with pop animation
-  const set = bgEmojis[mode as keyof typeof bgEmojis] ?? bgEmojis.converter;
-  bgEmojiSpans.forEach((span, i) => {
-    if (!set[i]) return;
-    span.style.animationPlayState = "paused";
-    span.style.transition = "scale 0.2s ease-in";
-    span.style.scale = "0";
-  });
-  setTimeout(() => {
-    bgEmojiSpans.forEach((span, i) => {
-      if (!set[i]) return;
-      span.textContent = set[i];
-      span.style.transition = "scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)";
-      span.style.scale = "1";
-      setTimeout(() => {
-        span.style.animationPlayState = "";
-        span.style.scale = "";
-        span.style.transition = "";
-      }, 350);
-    });
-  }, 200);
-
-  // The trigger icon shows where you are; the menu shows where you can go.
-  for (const m of APP_MODES) MODE_ICONS[m].style.display = m === mode ? "" : "none";
-  modeToggleBtn.title = MODE_LABELS[mode];
-  modeToggleBtn.setAttribute("aria-label", `App mode: ${MODE_LABELS[mode]}. Change app mode`);
-
-  // Update mobile pill group
-  const mobilePill = document.getElementById("app-mode-segmented");
-  if (mobilePill) {
-    for (const b of mobilePill.querySelectorAll(".pill-option")) {
-      const isActive = (b as HTMLElement).dataset.value === mode;
-      b.classList.toggle("active", isActive);
-      (b as HTMLElement).setAttribute("aria-pressed", String(isActive));
-    }
-  }
-
-  // The format filter only makes sense while picking a target format.
-  topControlsMenu.classList.toggle("not-converter", mode !== "converter");
-  // The compression control is present in every mode - it just rebinds to that
-  // mode's own value and offers the levels that mode can honour.
-  renderQualityOptions();
-  syncQualityUI();
   // Entering the PDF editor with compression already enabled means the next
   // save needs Ghostscript; start fetching it now rather than then.
   if (mode === "pdf-editor" && pdfQuality.value !== "lossless") preloadGhostscript();
-
-  // Show the active mode's elements, hide every other mode's.
-  for (const m of APP_MODES) {
-    const visible = m === mode;
-    for (const el of MODE_SURFACES[m]) el.style.display = visible ? "" : "none";
-  }
-  replayEntranceAnimations(MODE_SURFACES[mode]);
 
   // Lazy surfaces: init on enter, cleanup on leave. cleanup() preserves
   // module-level state (loaded files, page order, selections, watermark
@@ -356,294 +213,18 @@ function setAppMode(mode: AppMode) {
   }
 }
 
-// Desktop mode picker. A dropdown rather than a cycling button: with three
-// modes, cycling hides the destination and never reveals that a third exists.
-const modeMenu = document.getElementById("app-mode-menu")!;
-
-const closeOtherMenusForAppMode = registerExclusiveMenu(() => setModeMenuOpen(false));
-
-function setModeMenuOpen(open: boolean) {
-  if (open) closeOtherMenusForAppMode();
-  modeMenu.hidden = !open;
-  modeToggleBtn.setAttribute("aria-expanded", String(open));
-  if (open) {
-    for (const item of modeMenu.querySelectorAll<HTMLElement>(".app-mode-item")) {
-      item.setAttribute("aria-current", String(item.dataset.value === currentAppMode));
-      item.tabIndex = -1;
-    }
-    modeMenu.querySelector<HTMLElement>(".app-mode-item")?.focus();
-  }
-}
-
-modeToggleBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  setModeMenuOpen(Boolean(modeMenu.hidden));
-});
-
-modeMenu.addEventListener("click", (e) => {
-  const item = (e.target as HTMLElement).closest(".app-mode-item") as HTMLElement | null;
-  if (!item) return;
-  const mode = item.dataset.value as AppMode;
-  setModeMenuOpen(false);
-  modeToggleBtn.focus();
-  if (mode === currentAppMode) return;
+function pickAppMode(mode: AppMode) {
+  if (mode === appModeStore.get()) return;
   setAppMode(mode);
   navigateTo(mode);
-});
-
-// Roving arrow-key navigation, matching the PDF tablist's keyboard contract.
-modeMenu.addEventListener("keydown", (e) => {
-  const items = [...modeMenu.querySelectorAll<HTMLElement>(".app-mode-item")];
-  const at = items.indexOf(document.activeElement as HTMLElement);
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    e.preventDefault();
-    const delta = e.key === "ArrowDown" ? 1 : -1;
-    items[(at + delta + items.length) % items.length]?.focus();
-  } else if (e.key === "Escape") {
-    setModeMenuOpen(false);
-    modeToggleBtn.focus();
-  }
-});
-
-document.addEventListener("click", (e) => {
-  if (modeMenu.hidden) return;
-  if ((e.target as HTMLElement).closest("#app-mode-picker")) return;
-  setModeMenuOpen(false);
-});
-
-// Mobile hamburger pill control
-const mobileModePill = document.getElementById("app-mode-segmented");
-mobileModePill?.addEventListener("click", (e) => {
-  const btn = (e.target as HTMLElement).closest(".pill-option") as HTMLButtonElement | null;
-  if (!btn || btn.classList.contains("active")) return;
-  setAppMode(btn.dataset.value as AppMode);
-  navigateTo(btn.dataset.value!);
-});
+}
 
 // In-app deep links to another mode come through as an event so components can
 // route without a handle on the shell.
 window.addEventListener("frog:set-mode", (e) => {
   const mode = (e as CustomEvent<string>).detail as AppMode;
-  if (!APP_MODES.includes(mode) || mode === currentAppMode) return;
-  setAppMode(mode);
-  navigateTo(mode);
+  if (APP_MODES.includes(mode)) pickAppMode(mode);
 });
-
-// --- Compression setting ---
-// One control, three backing values. Every mode compresses something, so the
-// control is present in all three - hiding it anywhere made the setting look
-// like it only existed where you last saw it. But the three mean different
-// things, and each carries its own default:
-//
-//   Converter    "how much quality to give up while changing format" → Automatic
-//   Compress     "how hard to compress"                              → Automatic
-//   PDF Editor   "should editing this also shrink it"                → Original
-//
-// The PDF editor defaults to Original quality because merging and watermarking
-// are edits, not exports: you expect the same document back. The other two are
-// asked to produce a new file, where reading the input and picking a level is
-// the better default than a fixed tier.
-//
-// Sharing one value across surfaces was tried and reverted - changing it in
-// one place silently moved the others.
-
-const qualityToggle = document.getElementById("quality-toggle")!;
-const qualityMenu = document.getElementById("quality-menu")!;
-const qualitySegmented = document.getElementById("quality-segmented");
-
-/**
- * The control is a view over whichever setting the active mode owns. One table
- * rather than a chain of conditionals: adding a fourth surface means adding a
- * row, and it is impossible for the read and the write to disagree about which
- * value they are touching.
- */
-type QualityBinding = {
-  choices: ReadonlyArray<{ value: string; label: string; blurb: string }>;
-  get: () => string;
-  set: (v: string) => void;
-  /**
-   * The heading over the options. "Compression" alone is ambiguous once the
-   * control appears in three places - it never says compression *of what*.
-   * Each mode names the thing the level will actually be applied to.
-   */
-  title: string;
-  /**
-   * One sentence on where the level does and does not bite, shown in the
-   * control's tooltip.
-   *
-   * Only seven of the ~42 handlers read the quality argument - the media and
-   * PDF engines. Convert to a container or a lossless format and the level is
-   * simply not consulted, which used to be discoverable only by weighing the
-   * output. Omitted for a surface where the level always applies.
-   */
-  hint?: string;
-};
-
-const QUALITY_BINDINGS: Record<AppMode, QualityBinding> = {
-  converter: {
-    choices: CONVERT_QUALITY_CHOICES,
-    get: () => convertQuality.value,
-    set: (v) => setConvertQuality(v as ConvertQuality),
-    title: "Conversion compression",
-    hint: "Applies to images, audio, video and PDFs. Other target formats are converted without compression.",
-  },
-  compress: {
-    choices: COMPRESS_LEVEL_CHOICES,
-    get: () => compressLevel.value,
-    set: (v) => setCompressLevel(v as CompressLevel),
-    title: "Compression level",
-    hint: "Applies to images, audio, video and PDFs. Anything else is reported as it is, untouched.",
-  },
-  "pdf-editor": {
-    choices: PDF_QUALITY_CHOICES,
-    get: () => pdfQuality.value,
-    set: (v) => setPdfQuality(v as PdfQuality),
-    title: "PDF compression",
-  },
-};
-
-function qualityContext() {
-  const binding = QUALITY_BINDINGS[currentAppMode];
-  return { ...binding, current: binding.get() };
-}
-
-/** Rebuild the option rows so each mode only offers levels it can honour. */
-function renderQualityOptions() {
-  const { choices, current } = qualityContext();
-  // Only the rows are replaced, so the "Compression" heading keeps its place
-  // at the top without being moved back there.
-  qualityMenu.querySelectorAll(".quality-item").forEach(el => el.remove());
-  for (const c of choices) {
-    const btn = document.createElement("button");
-    btn.className = "quality-item";
-    btn.type = "button";
-    btn.setAttribute("role", "menuitem");
-    btn.tabIndex = -1;
-    btn.dataset.value = c.value;
-    btn.setAttribute("aria-current", String(c.value === current));
-    const label = document.createElement("span");
-    label.className = "quality-item-label";
-    label.textContent = c.label;
-    const blurb = document.createElement("span");
-    blurb.className = "quality-item-blurb";
-    blurb.textContent = c.blurb;
-    btn.append(label, blurb);
-    qualityMenu.appendChild(btn);
-  }
-
-  // The mobile pill list mirrors the same option set.
-  if (qualitySegmented) {
-    qualitySegmented.innerHTML = "";
-    for (const c of choices) {
-      const pill = document.createElement("button");
-      pill.className = "pill-option";
-      pill.type = "button";
-      pill.dataset.value = c.value;
-      pill.textContent = c.label;
-      qualitySegmented.appendChild(pill);
-    }
-  }
-}
-
-function syncQualityUI() {
-  const { choices, current, title, hint } = qualityContext();
-  const label = choices.find(c => c.value === current)?.label ?? "Balanced";
-
-  // The heading is rebuilt with the options, and named for the active mode, so
-  // the same control never reads as the same setting in three places.
-  const heading = qualityMenu.querySelector(".quality-menu-title");
-  if (heading) heading.textContent = title;
-  const mobileLabel = document.getElementById("quality-label");
-  if (mobileLabel) mobileLabel.textContent = title;
-  qualityMenu.setAttribute("aria-label", title);
-
-  // The hint rides the tooltip rather than the aria-label: the label is the
-  // control's name and state, and hearing the caveat on every tab-through
-  // would be tiresome. With an aria-label present, `title` is exposed as the
-  // accessible *description*, which is the right slot for it.
-  //
-  // Known gap: a tooltip cannot be reached by touch. The result modal is what
-  // covers that case, and says the same thing at the point it matters.
-  qualityToggle.title = hint ? `${title}: ${label}\n${hint}` : `${title}: ${label}`;
-  qualityToggle.setAttribute("aria-label", `${title}: ${label}. Change`);
-  for (const item of qualityMenu.querySelectorAll<HTMLElement>(".quality-item")) {
-    item.setAttribute("aria-current", String(item.dataset.value === current));
-  }
-  for (const pill of qualitySegmented?.querySelectorAll<HTMLElement>(".pill-option") ?? []) {
-    const active = pill.dataset.value === current;
-    pill.classList.toggle("active", active);
-    pill.setAttribute("aria-pressed", String(active));
-  }
-}
-
-const closeOtherMenusForQuality = registerExclusiveMenu(() => setQualityMenuOpen(false));
-
-function setQualityMenuOpen(open: boolean) {
-  if (open) closeOtherMenusForQuality();
-  qualityMenu.hidden = !open;
-  qualityToggle.setAttribute("aria-expanded", String(open));
-  if (open) qualityMenu.querySelector<HTMLElement>(".quality-item")?.focus();
-}
-
-function chooseQuality(next: string) {
-  QUALITY_BINDINGS[currentAppMode].set(next);
-
-  if (currentAppMode === "compress") {
-    // The Compress card renders its own copy of this setting, so tell it to
-    // repaint rather than leaving the two views disagreeing.
-    window.dispatchEvent(new CustomEvent("frog:compress-level"));
-  }
-  // Asking the PDF editor to compress means Ghostscript is now on the critical
-  // path of the next save. Start the 16 MB fetch while the user is still
-  // picking pages instead of at the moment they hit Save.
-  if (currentAppMode === "pdf-editor" && next !== "lossless") preloadGhostscript();
-
-  syncQualityUI();
-}
-
-qualityToggle.addEventListener("click", (e) => {
-  e.stopPropagation();
-  setQualityMenuOpen(Boolean(qualityMenu.hidden));
-});
-
-qualityMenu.addEventListener("click", (e) => {
-  const item = (e.target as HTMLElement).closest(".quality-item") as HTMLElement | null;
-  if (!item) return;
-  setQualityMenuOpen(false);
-  qualityToggle.focus();
-  chooseQuality(item.dataset.value!);
-});
-
-qualityMenu.addEventListener("keydown", (e) => {
-  const items = [...qualityMenu.querySelectorAll<HTMLElement>(".quality-item")];
-  const at = items.indexOf(document.activeElement as HTMLElement);
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    e.preventDefault();
-    items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-  } else if (e.key === "Escape") {
-    setQualityMenuOpen(false);
-    qualityToggle.focus();
-  }
-});
-
-qualitySegmented?.addEventListener("click", (e) => {
-  const pill = (e.target as HTMLElement).closest(".pill-option") as HTMLElement | null;
-  if (!pill || pill.classList.contains("active")) return;
-  chooseQuality(pill.dataset.value!);
-});
-
-document.addEventListener("click", (e) => {
-  if (qualityMenu.hidden) return;
-  if ((e.target as HTMLElement).closest("#quality-picker")) return;
-  setQualityMenuOpen(false);
-});
-
-// The Compress card carries its own copy of this setting; keep the menu in
-// step when the change originates there.
-window.addEventListener("frog:compress-level", () => syncQualityUI());
-
-renderQualityOptions();
-syncQualityUI();
 
 // --- Router (URL ↔ state sync) ---
 
@@ -732,11 +313,6 @@ function applyQueryPreselect(): void {
   selectToFormat(index);
 }
 
-// --- Popup (global) ---
-
-window.showPopup = showPopup;
-window.hidePopup = hidePopup;
-
 // --- Format cache ---
 
 window.supportedFormatCache = new Map();
@@ -781,16 +357,15 @@ async function initCacheMissHandlers(subset: FormatHandler[]) {
         added++;
       }
       // Incrementally show formats as each handler loads (DOM render only, no graph rebuild)
-      if (added > 0 && ui.formatModal.classList.contains("open")) {
+      if (added > 0 && isFormatModalOpen()) {
         renderFormatOptions(allOptionsRef.value, activeCategory.value);
-        if (ui.formatSearch.value) filterFormats(ui.formatSearch.value);
       }
     }
   }
 }
 
 function updateFileInputAccept() {
-  ui.fileInput.accept = buildAcceptString(allOptionsRef.value);
+  updateConvertView({ accept: buildAcceptString(allOptionsRef.value) });
 }
 
 function computeReachability() {
@@ -821,9 +396,6 @@ async function refreshUI() {
   window.traversionGraph.init(window.supportedFormatCache, handlers);
   computeReachability();
   renderFormatOptions(allOptionsRef.value, activeCategory.value);
-  if (ui.formatModal.classList.contains("open")) {
-    filterFormats(ui.formatSearch.value);
-  }
 
   // Refresh convert button + notice banner (handler availability may have changed)
   updateConvertButtonState(selectedFromIndex.value, selectedToIndex.value);
@@ -932,9 +504,8 @@ let convertRestoreAttempted = false;
     const countBefore = handlers.length;
     try {
       isLoadingPhase2.value = true;
-      if (ui.formatModal.classList.contains("open")) {
+      if (isFormatModalOpen()) {
         renderFormatOptions(allOptionsRef.value, activeCategory.value);
-        if (ui.formatSearch.value) filterFormats(ui.formatSearch.value);
       }
       await loadBackgroundHandlers();
       populateFromCache(handlers.slice(countBefore));
@@ -976,8 +547,6 @@ if (typeof window !== "undefined") {
   window.addEventListener("online", repaintForConnectivity);
   window.addEventListener("offline", repaintForConnectivity);
 }
-
-initConvertButton();
 
 // --- Session persistence: flush on hide, restore on cold start ---
 
@@ -1024,48 +593,6 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => { void flushConvertOnHide(); });
 }
 
-initFrogsworth(() => {
-  // Both read the same source. Asking the DOM for one and the state variable
-  // for the other invites them to disagree, and inline styles are only correct
-  // after the first setAppMode() anyway.
-  const onPdf = currentAppMode === "pdf-editor";
-  const onCompress = currentAppMode === "compress";
-  // The converter's format selection is meaningless on the other surfaces, and
-  // pick() prefers format quips whenever from/to are set - so clear them or the
-  // frog talks about PNG while you're compressing.
-  const from = !onPdf && !onCompress && selectedFromIndex.value !== null
-    ? allOptionsRef.value[selectedFromIndex.value].format.format
-    : null;
-  const to = !onPdf && !onCompress && selectedToIndex.value !== null
-    ? allOptionsRef.value[selectedToIndex.value].format.format
-    : null;
-  return {
-    from,
-    to,
-    page: onCompress ? "compress" as const
-      : onPdf ? "pdf-editor" as const
-      : "convert" as const,
-    pdfTool: onPdf ? _pdfWsModule?.getActiveTool() : undefined,
-  };
-});
-
-// --- Footer Confetti ---
-
-const footerConfettiBtn = document.querySelector("#footer-confetti-btn");
-if (footerConfettiBtn) {
-  footerConfettiBtn.addEventListener("click", () => {
-    triggerConfetti();
-  });
-
-  const confettiMq = window.matchMedia("(max-width: 1100px), (max-height: 350px)");
-  const updateConfettiPlacement = (mobile: boolean) => {
-    footerConfettiBtn.classList.toggle("confetti-below-footer", mobile);
-    document.body.appendChild(footerConfettiBtn);
-  };
-  updateConfettiPlacement(confettiMq.matches);
-  confettiMq.addEventListener("change", (e) => updateConfettiPlacement(e.matches));
-}
-
 import { registerPWA } from "./pwa/registerSW";
 import { initShareTargetAndLaunchQueue } from "./pwa/shareTarget";
 
@@ -1080,7 +607,7 @@ function isPdfFile(f: File): boolean {
 }
 
 function deliverSharedToConverter(files: File[]) {
-  if (currentAppMode !== "converter") {
+  if (appModeStore.get() !== "converter") {
     setAppMode("converter");
     navigateTo("converter");
   }
@@ -1100,7 +627,7 @@ function deliverSharedToConverter(files: File[]) {
 }
 
 function deliverSharedToPdfEditor(files: File[]) {
-  if (currentAppMode !== "pdf-editor") {
+  if (appModeStore.get() !== "pdf-editor") {
     setAppMode("pdf-editor");
     navigateTo("pdf-editor");
   }
@@ -1109,7 +636,7 @@ function deliverSharedToPdfEditor(files: File[]) {
 }
 
 function deliverSharedToCompress(files: File[]) {
-  if (currentAppMode !== "compress") {
+  if (appModeStore.get() !== "compress") {
     setAppMode("compress");
     navigateTo("compress");
   }
@@ -1124,7 +651,7 @@ window.addEventListener(COMPRESS_THESE_EVENT, (e) => {
   if (!files.length) {
     // No files picked yet - the signpost can be reached from a bare format
     // choice. Still take them to the surface they asked for.
-    if (currentAppMode !== "compress") { setAppMode("compress"); navigateTo("compress"); }
+    if (appModeStore.get() !== "compress") { setAppMode("compress"); navigateTo("compress"); }
     return;
   }
   deliverSharedToCompress(files);
@@ -1143,21 +670,15 @@ window.addEventListener(EXTERNAL_FILES_EVENT, (e) => {
   // likely headed for Compress as for either of the others, so it gets a
   // seat rather than being reachable only by sharing, cancelling, and
   // switching modes by hand.
-  const h2 = document.createElement("h2");
-  h2.textContent = files.length === 1 ? "Open shared PDF" : `Open ${files.length} shared PDFs`;
-  const p = document.createElement("p");
-  p.textContent = "Edit (merge, organize, watermark), convert to another format, or compress?";
-  const actions = document.createElement("div");
-  actions.className = "popup-actions-footer";
-  actions.appendChild(createPopupButton("Edit", "btn-primary", () => {
-    hidePopup(); deliverSharedToPdfEditor(files);
+  const open = (deliver: (files: File[]) => void) => () => { hidePopup(); deliver(files); };
+  showPopup(createElement(ChoiceView, {
+    title: files.length === 1 ? "Open shared PDF" : `Open ${files.length} shared PDFs`,
+    body: "Edit (merge, organize, watermark), convert to another format, or compress?",
+    actions: [
+      { label: "Edit", primary: true, onClick: open(deliverSharedToPdfEditor) },
+      { label: "Convert", onClick: open(deliverSharedToConverter) },
+      { label: "Compress", onClick: open(deliverSharedToCompress) },
+    ],
   }));
-  actions.appendChild(createPopupButton("Convert", "btn-secondary", () => {
-    hidePopup(); deliverSharedToConverter(files);
-  }));
-  actions.appendChild(createPopupButton("Compress", "btn-secondary", () => {
-    hidePopup(); deliverSharedToCompress(files);
-  }));
-  showPopup([h2, p, actions]);
 });
 

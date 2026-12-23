@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 vi.mock('../../tools/pdfThumbnails.ts', () => ({
   renderPageThumbnail: vi.fn(async () => ''),
@@ -22,9 +22,26 @@ class MockIntersectionObserver {
 (globalThis as any).IntersectionObserver = MockIntersectionObserver;
 
 const { __testing } = await import('./PdfWorkspace.ts');
+const { hidePopup } = await import('../Popup/Popup.tsx');
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { PdfSurface } from './PdfSurface.tsx';
 import { renderPageThumbnail } from '../../tools/pdfThumbnails.ts';
 import type { PageEntry, SourceFile } from '../../tools/types.ts';
-import { ui } from '../store/store.ts';
+
+// The page around the editor, as index.html has it.
+const page = document.createElement('div');
+document.body.appendChild(page);
+flushSync(() => createRoot(page).render(createElement(PdfSurface)));
+
+/** What every export button on screen says: the sidebar's, the toolbar's and the tray's. */
+function exportLabels(): (string | null)[] {
+  __testing.setActiveTool('watermark');
+  __testing.show();
+  return [...document.querySelectorAll('.ws-wm-download-btn')].map(b => b.textContent);
+}
+const ALL_EXPORT = ['Export PDF', 'Export PDF', 'Export PDF'];
 
 const renderPageThumbnailMock = vi.mocked(renderPageThumbnail);
 
@@ -153,7 +170,7 @@ describe('Organize selection is by pageId, shown by position', () => {
     const root = __testing.setupForTest('organize', [sf(1, 70)]);
     const input = document.getElementById('ws-range-input-sidebar') as HTMLInputElement;
     input.value = '1-3';
-    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     const highlighted = [...root.querySelectorAll<HTMLElement>('.ws-page-card.ws-page-selected')]
       .map(c => Number(c.dataset.pageIdx));
     expect(highlighted).toEqual([0, 1, 2]);
@@ -268,29 +285,29 @@ describe('Watermark selection model', () => {
     expect(__testing.wmSelectedToRangeString()).toBe('1, 3, 5');
   });
 
-  it('wmDownloadLabel reads "Export PDF" when text + pages will stamp, regardless of file count', () => {
+  it('the export button reads "Export PDF" when text + pages will stamp, regardless of file count', () => {
     __testing.setFiles([sf(1, 2)]);
     __testing.triggerWmFilesMutated();
     __testing.setWmSelected([0]);
     __testing.setWmSettings({ text: 'X' });
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
     __testing.setFiles([sf(1, 2), sf(2, 3), sf(3, 4)]);
     __testing.triggerWmFilesMutated();
     __testing.setWmSelected([0, 3]);
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
   });
 
-  it('wmDownloadLabel always returns "Export PDF" - passthrough cases trust the user', () => {
+  it('the export button always reads "Export PDF" - passthrough cases trust the user', () => {
     __testing.setFiles([sf(1, 5)]);
     __testing.triggerWmFilesMutated();
     // Text set, but no pages picked → passthrough.
     __testing.setWmSelected([]);
     __testing.setWmSettings({ text: 'X' });
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
     // Pages picked, but text empty → passthrough.
     __testing.setWmSelected([0]);
     __testing.setWmSettings({ text: '' });
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
   });
 
   it('wmDownloadDisabled allows passthrough when nothing is selected', () => {
@@ -300,7 +317,7 @@ describe('Watermark selection model', () => {
     __testing.setWmSettings({ text: 'X' });
     const r = __testing.wmDownloadDisabled();
     expect(r.disabled).toBe(false);
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
   });
 
   it('wmDownloadDisabled is enabled when at least one page is selected', () => {
@@ -487,7 +504,7 @@ describe('Watermark DOM interactions', () => {
 
     // Trust the user: empty text still exports (source PDF unchanged), with
     // no relabel, no inline hint. Matches every other passthrough in the app.
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
     expect(exportBtn.textContent).toBe('Export PDF');
     expect(exportBtn.getAttribute('aria-disabled')).toBeNull();
     expect(exportBtn.classList.contains('disabled')).toBe(false);
@@ -512,7 +529,7 @@ describe('Watermark DOM interactions', () => {
     quickInput.value = 'CONFIDENTIAL';
     quickInput.dispatchEvent(new Event('input', { bubbles: true }));
 
-    expect(__testing.wmDownloadLabel()).toBe('Export PDF');
+    expect(exportLabels()).toEqual(ALL_EXPORT);
     const statusEl = root.querySelector<HTMLElement>('.ws-wm-panel-card .ws-wm-status')!;
     expect(statusEl.textContent).toBe('');
     const errorEl = root.querySelector<HTMLElement>('.ws-wm-panel-card .ws-wm-text-error')!;
@@ -631,15 +648,7 @@ describe('Watermark selection across file mutations', () => {
 // ---------------------------------------------------------------------------
 
 describe('a cancelled per-file save offers what it finished', () => {
-  beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="popup-bg" class="modal-overlay"></div>
-      <div id="popup" class="card-base modal-container"></div>`;
-    // `ui` resolved its refs when the store module loaded, against a document
-    // this file has since replaced.
-    (ui as any).popupBox = document.getElementById('popup');
-    (ui as any).popupBackground = document.getElementById('popup-bg');
-  });
+  afterEach(hidePopup);
 
   const doc = (name: string) => ({ name, bytes: new Uint8Array([1, 2, 3]) });
 
@@ -667,7 +676,7 @@ describe('a cancelled per-file save offers what it finished', () => {
     // The popup is already closed, and "0 files were saved" is worse than the
     // editor simply reappearing intact.
     __testing.offerPartialPdfResult([], 'organized.zip');
-    expect(document.getElementById('popup')!.querySelector('h2')).toBeNull();
+    expect(document.getElementById('popup')).toBeNull();
   });
 
   it('does not claim a download is under way', () => {
@@ -711,10 +720,6 @@ describe('sidebar file management', () => {
   }
 
   it('asks before clearing, and keeps the files if the confirm is dismissed', () => {
-    document.body.insertAdjacentHTML('beforeend',
-      '<div id="popup-bg" class="modal-overlay"></div><div id="popup" class="card-base modal-container"></div>');
-    (ui as any).popupBox = document.getElementById('popup');
-    (ui as any).popupBackground = document.getElementById('popup-bg');
     __testing.setupForTest('merge', [sf(1, 2), sf(2, 3)]);
 
     const clear = [...document.querySelectorAll<HTMLButtonElement>('.ws-count-btn-group button')]
@@ -757,7 +762,7 @@ describe('watermark Reset style', () => {
     __testing.setupForTest('watermark', [sf(1, 2)]);
     const opacity = document.querySelector<HTMLInputElement>('[data-wm="opacity"] .ws-wm-slider')!;
     opacity.value = '20';
-    opacity.dispatchEvent(new Event('input'));
+    opacity.dispatchEvent(new Event('input', { bubbles: true }));
 
     expect(resetRows().some(r => !r.hidden)).toBe(true);
   });

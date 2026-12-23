@@ -3,6 +3,10 @@
 
 <head>
   <meta charset="UTF-8">
+  <!-- First thing that names the layers, so it fixes their order. The build
+       splits the CSS into files whose load order would otherwise decide it, and
+       Tailwind's defaults then override the app's fonts and sizes. -->
+  <style>@layer properties, theme, app, components, utilities;</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Docs | frogConvert</title>
   <meta name="description" content="Documentation for frogConvert - private in-browser file conversion, compression and PDF editing.">
@@ -43,68 +47,8 @@
 
 <body>
 
-  <!-- Top Bar -->
-  <header id="topbar">
-    <div id="topbar-left">
-      <button id="nav-toggle" aria-label="Toggle navigation">
-        <span></span><span></span><span></span>
-      </button>
-      <a id="logo" href="../" class="clickable" aria-label="frogConvert home">
-        <span class="logo-emoji" aria-hidden="true"><img src="../frog-emoji.webp" alt="" class="frog-emoji-img"></span>
-        <span class="logo-text">frogConvert</span>
-      </a>
-      <span class="docs-badge">Docs</span>
-    </div>
-    <div id="topbar-right">
-      <a class="topbar-btn" href="../">
-        ← App
-      </a>
-      <!-- Deck link hidden from the docs nav; slidedeck.html is still built and served.
-      <a class="topbar-btn" href="./slidedeck.html" aria-label="Slide deck">
-        Deck
-      </a>
-      -->
-      <a class="topbar-btn" href="https://github.com/ogfrench/frogConvert" target="_blank" rel="noopener"
-        aria-label="GitHub repository">
-        GitHub
-      </a>
-      <button id="theme-toggle" aria-label="Toggle theme">&#9790;</button>
-    </div>
-  </header>
-
-  <div id="sidebar-overlay"></div>
-
-  <div id="layout">
-    <!-- Sidebar -->
-    <nav id="sidebar" aria-label="Documentation navigation">
-      <div id="sidebar-items">
-        <!-- Nav items injected by docs.ts from NAV_DOCS -->
-      </div>
-
-      <div id="sidebar-footer">
-        <div id="sidebar-footer-label">Build Info</div>
-        <div id="build-time">...</div>
-        <div id="build-sha">
-          <a id="commit-link" href="#" target="_blank" rel="noopener">...</a>
-        </div>
-      </div>
-    </nav>
-
-    <!-- Main content -->
-    <main id="content">
-      <div id="doc-placeholder">
-        <div class="loader-spinner"></div>
-        <span>Loading…</span>
-      </div>
-      <div id="doc-body" style="display:none"></div>
-    </main>
-
-    <!-- On this page -->
-    <aside id="toc" class="toc-empty">
-      <div id="toc-title">On this page</div>
-      <nav id="toc-list"></nav>
-    </aside>
-  </div>
+  <!-- Rendered by src/docs/DocsApp.tsx, in the build and then in the browser. -->
+  <div id="docs-app"><!--prerender:docs--></div>
 
   <script type="module" src="../src/docs/docs.ts"></script>
 </body>

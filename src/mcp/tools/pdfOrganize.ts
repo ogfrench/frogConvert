@@ -3,7 +3,7 @@ import { z } from "zod";
 import { organize } from "../../tools/pdfOrganize.ts";
 import type { CorePageEntry } from "../../tools/types.ts";
 import { buildSourceFiles, enforceSandboxedPath, fileInputSchema, ValidationError, writeOutput } from "../core/fileInput.ts";
-import { toUserErrorText, appendSupportContact, FEEDBACK_CONTACT_TEXT } from "../../components/utils/index.ts";
+import { toUserErrorText, appendSupportContact, FEEDBACK_CONTACT_TEXT } from "../../core/userText/userErrors.ts";
 
 const pageSchema = z.object({
     sourceIndex: z.number().int().describe("Index into inputs[], or -1 for a blank page"),

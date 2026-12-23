@@ -1,3 +1,4 @@
+@layer app {
 /* --- Convert Card --- */
 #convert-card {
   width: 100%;
@@ -216,4 +217,5 @@
   color: var(--muted-foreground);
   margin-left: var(--space-2);
   flex-shrink: 0;
+}
 }

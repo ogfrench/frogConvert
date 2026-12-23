@@ -19,7 +19,7 @@ import {
   type SessionPayload,
   type StoredSession,
 } from './sessionStore.ts';
-import { showToast } from '../Toast/Toast.ts';
+import { showToast } from '../Toast/Toast.tsx';
 
 export interface PersistorSpec<P extends SessionPayload> {
   kind: SessionKind;
@@ -92,7 +92,8 @@ export function createPersistor<P extends SessionPayload>(spec: PersistorSpec<P>
     : `n_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
   const channel: BroadcastChannel | null =
-    typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`frogconvert:${spec.kind}`) : null;
+    // Not while the build renders the page: an open channel keeps Node running.
+    typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`frogconvert:${spec.kind}`) : null;
   if (channel) {
     channel.onmessage = (ev) => {
       if (!ev.data || ev.data.from === nonce) return;

@@ -24,28 +24,15 @@ export function looksLikeCommitSha(value: string): boolean {
   return /^[0-9a-f]{7,40}$/i.test(value) && /[a-f]/i.test(value);
 }
 
-export function initBuildInfo(opts: { appName?: string; buildTime?: string; commitSha?: string } = {}) {
-  const appName = (opts.appName ?? import.meta.env.VITE_APP_NAME) || 'frogConvert';
-  const buildTime = opts.buildTime ?? (import.meta.env.VITE_BUILD_TIME as string | undefined);
-  const commitSha = (opts.commitSha ?? import.meta.env.VITE_COMMIT_SHA) || 'dev';
+export interface BuildInfo { appName: string; time: string; sha: string; commitUrl?: string }
 
-  document.title = `Docs | ${appName}`;
-
-  const logoText = document.querySelector('.logo-text');
-  if (logoText) logoText.textContent = appName;
-
-  const buildTimeEl = document.getElementById('build-time');
-  if (buildTimeEl && buildTime) buildTimeEl.textContent = new Date(buildTime).toLocaleString();
-
-  const commitLink = document.getElementById('commit-link') as HTMLAnchorElement | null;
-  if (commitLink) {
-    commitLink.textContent = commitSha;
-    if (looksLikeCommitSha(commitSha)) {
-      commitLink.href = `https://github.com/ogfrench/frogConvert/commit/${commitSha}`;
-    } else {
-      commitLink.removeAttribute('href');
-      commitLink.classList.add('disabled');
-      commitLink.onclick = e => e.preventDefault();
-    }
-  }
+export function buildInfo(opts: { appName?: string; buildTime?: string; commitSha?: string } = {}): BuildInfo {
+  const time = opts.buildTime ?? (import.meta.env.VITE_BUILD_TIME as string | undefined);
+  const sha = (opts.commitSha ?? import.meta.env.VITE_COMMIT_SHA) || 'dev';
+  return {
+    appName: (opts.appName ?? import.meta.env.VITE_APP_NAME) || 'frogConvert',
+    time: time ? new Date(time).toLocaleString() : '...',
+    sha,
+    commitUrl: looksLikeCommitSha(sha) ? `https://github.com/ogfrench/frogConvert/commit/${sha}` : undefined,
+  };
 }

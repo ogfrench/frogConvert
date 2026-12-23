@@ -10,15 +10,17 @@ frogConvert has three top-level modes: Converter, PDF Editor, Compress. This is 
 
 ## The shape of a mode
 
-A mode is a **module singleton**, not a component instance: state lives at module scope, `init<Name>Workspace()` binds DOM, `cleanup()` drops DOM references but keeps state (mode switches must not lose work), `resetAll()` is the destructive cousin. `PdfWorkspace` and `CompressWorkspace` are the references. The module is **lazy**: `main.ts` imports it on first entry, so a visitor who never opens it never downloads it. Only the already-resolved module handle is used for `cleanup()` on exit.
+A mode is a **module singleton**, not a component instance: state lives at module scope, `init<Name>Workspace()` shows its view, `cleanup()` takes the view away but keeps state (mode switches must not lose work), `resetAll()` is the destructive cousin. `PdfWorkspace` and `CompressWorkspace` are the references. The module is **lazy**: `main.ts` imports it on first entry, so a visitor who never opens it never downloads it. Only the already-resolved module handle is used for `cleanup()` on exit.
+
+Its views are React components. The page around them is a `<Name>Surface` in `App.tsx`, prerendered; the lazy module fills it through a store (see [CONTRIBUTING.md § UI and state management](CONTRIBUTING.md#2-ui-and-state-management-principles)); `CompressWorkspace` is the smallest example.
 
 ## The checklist
 
 ### Core wiring
 
 - [ ] **Router** (`src/router.ts`): add the mode to `AppMode` and one entry to `MODE_PATHS`. The reverse map is derived; nothing else in the router changes. Deep links, back/forward and bookmarks now work.
-- [ ] **Mode registry** (`src/main.ts`): `APP_MODES`, `MODE_LABELS`, `MODE_SURFACES` (the elements the mode owns; everything else gets hidden), `MODE_ICONS`, and the enter/leave lazy init in `setAppMode()`.
-- [ ] **Markup** (`index.html`): a `<main>` for the workspace, a page description below it, entries in the desktop mode dropdown *and* the mobile pill group. ⚠ The mobile menu's staggered-reveal ladder in `TopBar.css` is per-child (`nth-child`); a child past the last rung animates in *first*. Extend the ladder when the menu grows.
+- [ ] **Mode registry**: `APP_MODES` (`src/components/shell/appMode.ts`), its label and icon in `APP_MODE_INFO` (`TopBar.tsx`), and the enter/leave lazy init in `setAppMode()` (`src/main.ts`).
+- [ ] **Markup** (`App.tsx`): a `<Name>Surface` with a `<main>` for the workspace and a page description below it. The desktop mode dropdown and the mobile pill group both list `APP_MODES`. ⚠ The mobile menu's staggered-reveal ladder in `TopBar.css` is per-child (`nth-child`); rows past the last rung all arrive together at the end. Extend the ladder when the menu grows.
 - [ ] **Card geometry**: if the surface has a card, it is `#convert-card`'s geometry, **measured, not eyeballed** - width, margin, padding, radius, border, on both breakpoints. ⚠ Compress shipped as a bare flex column first and every complaint about spacing traced back to that. Verify with a headless-Chromium measurement of both cards side by side.
 - [ ] **Reuse the shared classes** (`.upload-zone`, `.convert-field`, `.format-selector`, `.btn-primary`, `.tab-bar`) instead of lookalikes, so the new surface inherits every future tweak.
 
@@ -28,7 +30,7 @@ Each of these is invisible in a demo and real in use. Compress missed several on
 
 - [ ] **Background emojis** (`bgEmojis` in `main.ts`): a set themed to the mode.
 - [ ] **Frogsworth**: a quip pool for the mode, and clear the Converter's from/to context so the frog doesn't talk about PNG on the wrong surface (`initFrogsworth` callback).
-- [ ] **Announce the mode in `CAPABILITY_QUIPS`** (`FrogsworthWidget.ts`), which is blended into *every* surface's idle chatter. ⚠ A tip scoped to the new mode's own page only reaches people who already found it; the person who needs to hear the mode exists is by definition somewhere else. One line there, and the whole app advertises it.
+- [ ] **Announce the mode in `CAPABILITY_QUIPS`** (`Frogsworth/quips.ts`), which is blended into *every* surface's idle chatter. ⚠ A tip scoped to the new mode's own page only reaches people who already found it; the person who needs to hear the mode exists is by definition somewhere else. One line there, and the whole app advertises it.
 - [ ] **Progress and completion go through the shared modal** (`showConversionInProgress` + `ensureCancelButton` in `conversion/cancellation.ts`), with the mode added to `ConversionMode`/`modeCopy()` so the copy is in its own vocabulary. ⚠ Compress first painted its own progress bar inside the card, which made the slowest surface in the app look like the one where nothing was happening. Confetti and the dancing frog on success are part of this, not decoration: every other surface celebrates.
 - [ ] **Session persistence** (`src/components/persistence/`): a payload type in `sessionStore.ts`, a persistor module, restore-on-init with a resume popup. ⚠ Validate the restored settings against the *current* option set - Compress's restore silently dropped `"auto"`, the one value most sessions were saved with.
 - [ ] **Settings binding**: if the mode has a stance on compression/quality, add a row to `QUALITY_BINDINGS` in `main.ts` with its own store value, default, and per-mode title. One table row, not a new conditional. ⚠ Name the control for the mode ("PDF compression"), never bare "Compression" - a shared control in three places must say *of what*.
@@ -60,7 +62,7 @@ Design these first; they are the feature. Every async entry point must leave the
 ### Accessibility
 
 - [ ] Progress is a polite live region; bars carry real `progressbar` semantics with `aria-valuenow`.
-- [ ] Menus: `aria-haspopup`/`aria-expanded`/`aria-current`, roving arrow keys, Escape restores focus to the trigger.
+- [ ] Menus, tabs and dialogs come from `src/components/ui/`, which brings the roles, arrow keys and focus return. Mark the current choice with `aria-current`.
 - [ ] Results/status regions announce (`role="status"`).
 
 ### Verification bar

@@ -3,12 +3,24 @@
 
 <head>
   <meta charset="UTF-8">
+  <!-- First thing that names the layers, so it fixes their order. The build
+       splits the CSS into files whose load order would otherwise decide it, and
+       Tailwind's defaults then override the app's fonts and sizes. -->
+  <style>@layer properties, theme, app, components, utilities;</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>
     // Apply dark mode immediately to prevent white flash
     var t = localStorage.getItem("theme");
     if (t === "dark" || (!t && !window.matchMedia("(prefers-color-scheme: light)").matches)) {
       document.documentElement.classList.add("dark");
+    }
+
+    // A first visit fetches the format list only after all the scripts have run.
+    // Asking now saves that wait. With a stored list the app never fetches it.
+    if (!localStorage.getItem("supportedFormatCache")) {
+      var l = document.createElement("link");
+      l.rel = "preload"; l.as = "fetch"; l.crossOrigin = "anonymous"; l.href = "cache.json";
+      document.head.appendChild(l);
     }
 
     // FOUC prevention: keep body content hidden until CSS is applied. Splash overlay
@@ -54,7 +66,8 @@
   <style>
     /* Cold-start visibility gate: body content hidden until CSS loads, splash exempt. */
     html.app-loading body > :not(#cold-start-splash) { visibility: hidden; }
-    html.app-revealed body > :not(#cold-start-splash) { animation: app-fade-in 0.25s ease forwards; }
+    #app { display: contents; }
+    html.app-revealed :is(body, #app) > :not(#cold-start-splash) { animation: app-fade-in 0.25s ease forwards; }
     @keyframes app-fade-in { from { opacity: 0; } to { opacity: 1; } }
 
     /* Cold-start splash - shown until main.ts adds body.app-ready. */
@@ -260,160 +273,7 @@
     </div>
   </noscript>
 
-  <input id="file-input" type="file" multiple>
-
-  <div id="bg-visuals" aria-hidden="true">
-    <div class="bg-pop" style="top:12%;left:5%;animation-delay:0.125s;"><span
-        style="font-size:2.8rem;animation-delay:0s;">🖼️</span></div>
-    <div class="bg-pop" style="top:25%;right:15%;animation-delay:0.25s;"><span
-        style="font-size:3.5rem;animation-delay:-5s;">📝</span></div>
-    <div class="bg-pop" style="top:68%;left:10%;animation-delay:0.375s;"><span
-        style="font-size:3.5rem;animation-delay:-10s;">🎵</span></div>
-    <div class="bg-pop" style="top:55%;right:8%;animation-delay:0.5s;"><span
-        style="font-size:4rem;animation-delay:-3s;">🎥</span></div>
-    <div class="bg-pop" style="top:80%;right:20%;animation-delay:0.625s;"><span
-        style="font-size:3rem;animation-delay:-8s;">📖</span></div>
-    <div class="bg-pop" style="top:35%;left:18%;animation-delay:0.750s;"><span
-        style="font-size:3.5rem;animation-delay:-13s;">📊</span></div>
-    <div class="bg-pop" style="top:10%;left:40%;animation-delay:0.875s;"><span
-        style="font-size:3.5rem;animation-delay:-17s;">🎨</span></div>
-    <div class="bg-pop" style="top:85%;left:45%;animation-delay:1.8s;"><span
-        style="font-size:3.5rem;animation-delay:-20s;">💻</span></div>
-    <div class="bg-pop" style="top:5%;right:35%;animation-delay:1.125s;"><span
-        style="font-size:3rem;animation-delay:-7s;">📦</span></div>
-  </div>
-
-  <header id="top-bar" class="entrance d1">
-    <a href="/" id="logo" class="clickable" aria-label="frogConvert home">
-      <span class="logo-emoji" aria-hidden="true"><img src="/frog-emoji.webp" alt="" class="frog-emoji-img" width="128" height="128"></span>
-      <span class="logo-text">frogConvert</span>
-    </a>
-    <div id="top-controls">
-      <button id="hamburger-btn" title="Toggle menu" aria-label="Toggle menu" aria-expanded="false"
-        aria-controls="top-controls-menu">
-        <span aria-hidden="true"></span>
-        <span aria-hidden="true"></span>
-        <span aria-hidden="true"></span>
-      </button>
-      <div id="top-controls-menu" role="dialog" aria-modal="true" aria-label="Settings menu">
-        <div id="format-mode-picker">
-          <button id="mode-toggle" title="Filter the formats you can select" aria-haspopup="menu" aria-expanded="false"
-            aria-controls="format-mode-menu"
-            aria-label="Format filter: Core Formats. Change"><svg class="top-control-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg><span id="mode-toggle-text">Core Formats</span></button>
-          <div id="format-mode-menu" role="menu" aria-label="Format filter" hidden>
-            <p class="quality-menu-title">Formats offered</p>
-            <button class="quality-item" role="menuitem" data-value="core" tabindex="-1"><span class="quality-item-label">Core Formats</span><span class="quality-item-blurb">The everyday ones</span></button>
-            <button class="quality-item" role="menuitem" data-value="plus" tabindex="-1"><span class="quality-item-label">Core+ Formats</span><span class="quality-item-blurb">Adds data, fonts and extra media</span></button>
-            <button class="quality-item" role="menuitem" data-value="all" tabindex="-1"><span class="quality-item-label">All Formats</span><span class="quality-item-blurb">Everything frogConvert supports</span></button>
-          </div>
-        </div>
-        <button id="theme-toggle" title="Toggle theme" aria-label="Toggle colour theme"><svg class="top-control-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
-        <div id="quality-picker">
-          <button id="quality-toggle" title="Conversion compression: Original quality&#10;Applies to images, audio, video and PDFs. Other target formats are converted without compression." aria-haspopup="menu" aria-expanded="false"
-            aria-controls="quality-menu" aria-label="Compression when converting: Original quality. Change"><svg class="top-control-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button>
-          <div id="quality-menu" role="menu" aria-label="Compression" hidden>
-            <p class="quality-menu-title" id="quality-menu-title">Conversion compression</p>
-            <button class="quality-item" role="menuitem" data-value="lossless" tabindex="-1"><span class="quality-item-label">Original quality</span><span class="quality-item-blurb">No compression, just the format change</span></button>
-            <button class="quality-item" role="menuitem" data-value="auto" tabindex="-1"><span class="quality-item-label">Automatic</span><span class="quality-item-blurb">Reads each file and picks a level</span></button>
-            <button class="quality-item" role="menuitem" data-value="high" tabindex="-1"><span class="quality-item-label">High quality</span><span class="quality-item-blurb">Slightly smaller files</span></button>
-            <button class="quality-item" role="menuitem" data-value="medium" tabindex="-1"><span class="quality-item-label">Balanced</span><span class="quality-item-blurb">Recommended for most files</span></button>
-            <button class="quality-item" role="menuitem" data-value="low" tabindex="-1"><span class="quality-item-label">Smallest file</span><span class="quality-item-blurb">Visible quality loss</span></button>
-          </div>
-        </div>
-        <div id="app-mode-picker">
-          <button id="app-mode-toggle" title="Converter" aria-haspopup="menu" aria-expanded="false"
-              aria-controls="app-mode-menu" aria-label="App mode: Converter. Change app mode">
-            <svg class="top-control-icon" id="mode-icon-converter" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
-            <svg class="top-control-icon" id="mode-icon-pdf" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            <svg class="top-control-icon" id="mode-icon-compress" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-          </button>
-          <div id="app-mode-menu" role="menu" aria-label="App mode" hidden>
-            <button class="app-mode-item" role="menuitem" data-value="converter" tabindex="-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg><span>Converter</span></button>
-            <button class="app-mode-item" role="menuitem" data-value="pdf-editor" tabindex="-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>PDF Editor</span></button>
-            <button class="app-mode-item" role="menuitem" data-value="compress" tabindex="-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Compress</span></button>
-          </div>
-        </div>
-        <!-- Mobile menu content -->
-        <span class="menu-list-label">Theme</span>
-        <div class="menu-pill-group" id="theme-segmented" role="group" aria-label="Theme">
-          <button class="pill-option" data-value="light">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            Light
-          </button>
-          <button class="pill-option active" data-value="dark">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            Dark
-          </button>
-        </div>
-        <div class="menu-divider"></div>
-        <span class="menu-list-label">Mode</span>
-        <div class="menu-pill-group menu-pill-vertical" id="app-mode-segmented" role="group" aria-label="App mode">
-          <button class="pill-option active" data-value="converter">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
-            Converter
-          </button>
-          <button class="pill-option" data-value="pdf-editor">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            PDF Editor
-          </button>
-          <button class="pill-option" data-value="compress">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            Compress
-          </button>
-        </div>
-        <div class="menu-divider" id="formats-divider"></div>
-        <span class="menu-list-label" id="formats-label">Formats</span>
-        <div id="formats-section" class="menu-pill-group menu-pill-vertical" role="group" aria-label="Format filter">
-          <button class="pill-option active" data-value="core">Core</button>
-          <button class="pill-option" data-value="plus">Core+</button>
-          <button class="pill-option" data-value="all">All</button>
-        </div>
-        <!-- Compression sits last: it is the longest list and the one you set
-             once, where Theme and Mode are what you reach for repeatedly. Its
-             rows are rebuilt per mode by renderQualityOptions(); the markup
-             below is only the pre-hydration state for the Converter. -->
-        <div class="menu-divider" id="quality-divider"></div>
-        <span class="menu-list-label" id="quality-label">Conversion compression</span>
-        <div class="menu-pill-group menu-pill-vertical" id="quality-segmented" role="group" aria-label="Compression">
-          <button class="pill-option active" data-value="lossless">Original quality</button>
-          <button class="pill-option" data-value="auto">Automatic</button>
-          <button class="pill-option" data-value="high">High quality</button>
-          <button class="pill-option" data-value="medium">Balanced</button>
-          <button class="pill-option" data-value="low">Smallest file</button>
-        </div>
-
-
-
-
-
-
-
-      </div>
-    </div>
-  </header>
-
-  <h1 id="hero-title" class="page-title" aria-label="frogConvert - What will your file turn into today?">
-    <span class="word-entrance" style="animation-delay: 0.1s" aria-hidden="true">What</span>
-    <span class="word-entrance" style="animation-delay: 0.15s" aria-hidden="true">will</span>
-    <span class="word-entrance" style="animation-delay: 0.2s" aria-hidden="true">your</span>
-    <span class="word-entrance" style="animation-delay: 0.25s" aria-hidden="true">file</span>
-    <span class="word-entrance" style="animation-delay: 0.3s" aria-hidden="true">turn</span>
-    <span class="word-entrance" style="animation-delay: 0.35s" aria-hidden="true">into</span>
-    <span class="word-entrance" style="animation-delay: 0.4s" aria-hidden="true">today?</span>
-  </h1>
-
-  <nav id="category-tabs" class="tab-bar entrance d4" aria-label="File format categories">
-    <button class="cat-tab active" data-category="" aria-pressed="true">Any</button>
-    <button class="cat-tab" data-category="image" aria-pressed="false">Image</button>
-    <button class="cat-tab" data-category="audio" aria-pressed="false">Audio</button>
-    <button class="cat-tab" data-category="video" aria-pressed="false">Video</button>
-    <button class="cat-tab" data-category="document" aria-pressed="false">Document</button>
-    <button class="cat-tab" data-category="archive" aria-pressed="false">Archive</button>
-    <button class="cat-tab tab-hidden" data-category="data" aria-pressed="false">Data</button>
-    <button class="cat-tab tab-hidden" data-category="font" aria-pressed="false">Font</button>
-    <button class="cat-tab tab-hidden" data-category="code" aria-pressed="false">Code</button>
-    <button class="cat-tab tab-hidden" data-category="other" aria-pressed="false">Other</button>
-  </nav>
+  <div id="app"><!--prerender:app--></div>
   <script>
     // Pre-apply tab visibility from saved mode to prevent layout jitter on load.
     (function () {
@@ -431,175 +291,6 @@
       } catch (e) { }
     })();
   </script>
-
-  <main id="convert-card" class="card-base entrance d5" aria-label="File converter">
-
-    <div class="convert-field" id="from-field">
-      <span id="upload-label" class="field-label"></span>
-      <div id="upload-zone" class="upload-zone" role="button" tabindex="0" aria-labelledby="upload-label upload-text upload-hint">
-        <p class="upload-text" id="upload-text">Drop your files</p>
-        <p class="upload-hint" id="upload-hint">or click to browse</p>
-        <div class="upload-file-info" aria-live="polite" aria-atomic="true">
-          <span class="upload-file-name truncate"></span>
-          <div class="upload-file-actions">
-            <button class="upload-action-btn icon-btn floating-card-surface" id="expand-files-btn" title="Manage files"
-              aria-label="Manage files">&#9776;</button>
-            <button class="upload-action-btn icon-btn floating-card-surface" id="replace-file-btn" title="Replace all files"
-              aria-label="Replace all files">&#8635;</button>
-            <button class="upload-action-btn icon-btn floating-card-surface" id="remove-file-btn" title="Clear all files"
-              aria-label="Clear all files">&times;</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div id="convert-arrow-wrap" aria-hidden="true">
-      <span id="convert-arrow">&#8595;</span>
-    </div>
-
-    <div class="convert-field" id="to-field">
-      <span id="format-selector-label" class="convert-to-label">Convert to</span>
-      <button class="format-selector" id="format-selector" aria-labelledby="format-selector-label format-selector-text"
-        aria-haspopup="listbox" aria-expanded="false">
-        <span class="selector-text placeholder truncate" id="format-selector-text">Choose a format...</span>
-        <span class="selector-chevron" aria-hidden="true">&#9662;</span>
-      </button>
-    </div>
-
-    <div id="libreoffice-notice" class="convert-notice" hidden>
-      <button class="close-btn close-btn-md convert-notice-dismiss" id="libreoffice-notice-dismiss" type="button" aria-label="Dismiss">&times;</button>
-      <div class="convert-notice-body">
-        <strong class="convert-notice-title">Prepare your high-quality PDF</strong>
-        <p class="convert-notice-text">
-          The Office engine preserves slides, images and selectable text. Download it once
-          to convert locally on your device.
-        </p>
-      </div>
-    </div>
-
-    <button id="convert-button" class="btn-primary disabled" aria-disabled="true">Convert</button>
-
-  </main>
-
-
-  <p id="description" class="page-description entrance d6">
-    Convert between 70+ formats, or compress them, right here in your browser. Your files never leave your device.
-  </p>
-
-  <main id="pdf-workspace" style="display:none" aria-label="PDF Editor">
-    <h1 id="pdf-hero-title" class="page-title" aria-label="How will you shape your PDFs today?">
-      <span class="word-entrance" style="animation-delay: 0.1s" aria-hidden="true">How</span>
-      <span class="word-entrance" style="animation-delay: 0.15s" aria-hidden="true">will</span>
-      <span class="word-entrance" style="animation-delay: 0.2s" aria-hidden="true">you</span>
-      <span class="word-entrance" style="animation-delay: 0.25s" aria-hidden="true">shape</span>
-      <span class="word-entrance" style="animation-delay: 0.3s" aria-hidden="true">your</span>
-      <span class="word-entrance" style="animation-delay: 0.35s" aria-hidden="true">PDFs</span>
-      <span class="word-entrance" style="animation-delay: 0.4s" aria-hidden="true">today?</span>
-    </h1>
-
-    <nav id="pdf-editor-tabs" class="tab-bar entrance d4" aria-label="PDF tools" role="tablist">
-      <button id="pdf-tab-merge" class="cat-tab active" data-tool="merge" role="tab" aria-selected="true" aria-controls="pdf-tool-content" tabindex="0">Merge</button>
-      <button id="pdf-tab-organize" class="cat-tab" data-tool="organize" role="tab" aria-selected="false" aria-controls="pdf-tool-content" tabindex="-1">Organize</button>
-      <button id="pdf-tab-watermark" class="cat-tab" data-tool="watermark" role="tab" aria-selected="false" aria-controls="pdf-tool-content" tabindex="-1">Watermark</button>
-    </nav>
-
-    <div id="pdf-tool-content" class="entrance d5" role="tabpanel" aria-labelledby="pdf-tab-merge"></div>
-
-    <div id="workspace-error" style="display:none" role="alert"></div>
-<input id="workspace-file-input" type="file" multiple accept=".pdf,application/pdf" style="display:none">
-  </main>
-
-  <p id="pdf-description" class="page-description entrance d6" style="display:none">
-    Merge, organize, and watermark PDFs right here in your browser. Your files never leave your device.
-  </p>
-
-  <main id="compress-workspace" style="display:none" aria-label="Compress">
-    <h1 id="compress-hero-title" class="page-title" aria-label="What will you compress today?">
-      <span class="word-entrance" style="animation-delay: 0.1s" aria-hidden="true">What</span>
-      <span class="word-entrance" style="animation-delay: 0.15s" aria-hidden="true">will</span>
-      <span class="word-entrance" style="animation-delay: 0.2s" aria-hidden="true">you</span>
-      <span class="word-entrance" style="animation-delay: 0.25s" aria-hidden="true">compress</span>
-      <span class="word-entrance" style="animation-delay: 0.3s" aria-hidden="true">today?</span>
-    </h1>
-
-    <!-- Same .tab-bar the Converter uses. Here the pills state what this
-         surface can take rather than filtering a format list: tapping one
-         opens the picker already narrowed to that kind of file. -->
-    <nav id="compress-category-tabs" class="tab-bar entrance d4" aria-label="What can be compressed">
-      <button class="cat-tab active" data-accept="" aria-pressed="true">Any</button>
-      <button class="cat-tab" data-accept="image/*" aria-pressed="false">Image</button>
-      <button class="cat-tab" data-accept="audio/*" aria-pressed="false">Audio</button>
-      <button class="cat-tab" data-accept="video/*" aria-pressed="false">Video</button>
-      <button class="cat-tab" data-accept="application/pdf,.pdf" aria-pressed="false">PDF</button>
-    </nav>
-
-    <div id="compress-card" class="card-base entrance d5">
-      <div id="compress-content"></div>
-    </div>
-
-    <!-- PDFs belong here as much as the media types: Ghostscript is the whole
-         reason this surface exists. `.pdf` as well as the MIME because some
-         browsers hand over an empty type for a PDF picked from disk. -->
-    <input id="compress-file-input" type="file" multiple
-      accept="image/*,audio/*,video/*,application/pdf,.pdf" style="display:none">
-  </main>
-
-  <p id="compress-description" class="page-description entrance d6" style="display:none">
-    Compress images, audio, video and PDFs, right here in your browser. Your files never leave your device.
-  </p>
-
-  <div id="frogsworth-slot"></div>
-
-  <footer id="page-footer" class="entrance d7">
-    <div class="footer-content">
-      <span class="footer-text">designed by <span class="footer-signature">François<svg data-fpe-mark class="footer-fpe-mark" aria-hidden="true" focusable="false" viewBox="0 0 293 250" fill="currentColor"><path fill-rule="evenodd" d="M0 0H293V148H168V205H293V250H124V148H46V102H124V45H0Z M168 45H249V102H168Z"/></svg></span> · <a id="footer-docs-link"
-          href="/docs/">view docs</a> · <a href="https://frogquiz.xyz/" target="_blank" rel="noopener noreferrer">frogQuiz</a></span>
-    </div>
-  </footer>
-
-  <button id="footer-confetti-btn" title="Party time!" aria-label="Launch confetti!"><svg width="19" height="19" viewBox="0 0 19 19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.00176 2H4.00176M3.00176 1V3M9.50176 1L9.00176 3M16.0018 2H18.0018M17.0018 1V3M13.0018 6L12.0018 7M16.0018 10L18.0018 9.5M16.0018 16H18.0018M17.0018 15V17M12.0018 13.518L5.48376 7L1.09376 16.58C1.00699 16.766 0.979555 16.9742 1.01518 17.1763C1.0508 17.3785 1.14776 17.5647 1.29289 17.7099C1.43802 17.855 1.6243 17.952 1.82643 17.9876C2.02856 18.0232 2.23676 17.9958 2.42276 17.909L12.0018 13.518Z"/></svg></button>
-
-  <div id="format-modal-bg" class="modal-overlay" aria-hidden="true"></div>
-  <div id="format-modal" class="card-base modal-container" role="dialog" aria-modal="true"
-    aria-labelledby="format-modal-title" aria-hidden="true">
-    <div class="format-modal-header modal-header">
-      <h2 id="format-modal-title">Choose format</h2>
-      <button class="close-btn close-btn-lg format-modal-close modal-close-btn" id="format-modal-close" title="Close"
-        aria-label="Close format picker">&times;</button>
-    </div>
-    <input type="text" id="format-search" name="format-search" class="format-search" placeholder="Search formats..."
-      aria-label="Search output formats">
-    <div class="format-options" id="format-options" role="listbox" aria-labelledby="format-modal-title"></div>
-  </div>
-
-  <div id="files-modal-bg" class="modal-overlay" aria-hidden="true"></div>
-  <div id="files-modal" class="card-base modal-container" role="dialog" aria-modal="true"
-    aria-labelledby="files-modal-title" aria-hidden="true">
-    <div class="files-modal-header modal-header">
-      <h2 id="files-modal-title">Your files</h2>
-      <button class="close-btn close-btn-lg files-modal-close modal-close-btn" id="files-modal-close" title="Close"
-        aria-label="Close file manager">&times;</button>
-    </div>
-    <div class="files-modal-top-actions">
-      <button id="files-replace-all">Replace all</button>
-      <button id="files-remove-all">Clear</button>
-    </div>
-    <div id="files-list" role="list" aria-label="Queued files"></div>
-    <div id="files-pagination" aria-label="File list pages"></div>
-    <div id="files-drop-more" role="button" tabindex="0" aria-label="Drop more files or browse">
-      <p>Drop more files</p>
-      <p class="upload-hint">or click to browse</p>
-    </div>
-    <div id="files-modal-error" class="files-error" style="display:none" role="alert" aria-live="assertive">
-      <span id="files-modal-error-text"></span>
-      <button id="files-modal-error-close" class="close-btn close-btn-md files-error-close" title="Dismiss"
-        aria-label="Dismiss error">&times;</button>
-    </div>
-  </div>
-
-  <div id="popup-bg" class="modal-overlay" aria-hidden="true"></div>
-  <div id="popup" class="card-base modal-container popup-size" role="status" aria-live="polite" aria-atomic="true">
-  </div>
 
   <!-- The app's one live region, for changes that happen without any text on
        screen changing to describe them - removing a file from the PDF Editor,

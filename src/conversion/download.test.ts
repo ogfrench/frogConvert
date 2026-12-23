@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const toasted = vi.fn();
-vi.mock("../components/Toast/Toast.ts", () => ({ showToast: (...a: unknown[]) => toasted(...a) }));
+vi.mock("../components/Toast/Toast.tsx", () => ({ showToast: (...a: unknown[]) => toasted(...a) }));
 
 const { timestampForFilename, downloadFile, downloadAsZip } = await import("./download.ts");
 

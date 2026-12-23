@@ -7,8 +7,7 @@
  * exactly this, and each had its own copy.
  *
  * **The popup element is captured now and its state read later, deliberately.**
- * The copies resolved `ui.popupBox` *inside* the timer, which reaches through a
- * lazy accessor into `document`. A 150ms timer outlives whatever scheduled it,
+ * The copies looked the popup up *inside* the timer, through `document`. A 150ms timer outlives whatever scheduled it,
  * so under load that read landed after the surrounding environment had been
  * torn down: a CI run with 1,110 passing tests and nothing failing still went
  * red on an uncaught `ReferenceError: document is not defined`. Holding the
@@ -17,7 +16,7 @@
 export function celebrateOnPopup(popup: Element | null | undefined, delayMs = 150): void {
     if (!popup) return;
     setTimeout(() => {
-        if (popup.classList.contains("open")) triggerConfetti();
+        if (popup.isConnected && popup.classList.contains("open")) triggerConfetti();
     }, delayMs);
 }
 

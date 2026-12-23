@@ -1,8 +1,46 @@
+/* Layer order for the whole app. The hand-written stylesheets live in `app`, so
+   a utility class on a component can override them. */
+@layer properties, theme, app, components, utilities;
+
+/* No preflight: these stylesheets already set their own element defaults. */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import '@fontsource-variable/inter';
+
+/* Utility classes are only looked for in React components. The engine folders
+   hold third-party code whose words would otherwise become CSS. */
+@source "../components/**/*.tsx";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* shadcn/ui color names, resolved from the tokens below. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer app {
 /* ============================================
    ShadCN-inspired Design System for frogConvert
    ============================================ */
 
-@import '@fontsource-variable/inter';
 
 /* --- Design Tokens: Light Theme --- */
 :root {
@@ -545,15 +583,24 @@ summary {
   background-color: var(--overlay-bg);
   backdrop-filter: var(--blur-overlay);
   z-index: var(--z-overlay);
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity var(--transition-normal), visibility var(--transition-normal);
+  animation: overlay-in var(--transition-normal);
 }
 
-.modal-overlay.open {
-  opacity: 1;
-  visibility: visible;
+.modal-overlay[data-state="open"] {
+  /* Radix turns the page off by turning pointer events off on <body>. */
+  pointer-events: auto;
 }
+
+/* Radix keeps a closing dialog mounted until its animation ends, so the exit
+   has to be an animation: it does not wait for transitions. */
+.modal-overlay[data-state="closed"] {
+  animation: overlay-out var(--transition-normal) forwards;
+}
+
+@keyframes overlay-in { from { opacity: 0; } }
+@keyframes overlay-out { to { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.95); } }
+@keyframes dialog-out { to { opacity: 0; transform: translate(-50%, -50%) scale(0.95); } }
 
 /* --- Shared Card Visuals --- */
 .card-base {
@@ -572,7 +619,7 @@ summary {
   position: fixed;
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%) scale(0.95);
+  transform: translate(-50%, -50%);
   width: var(--modal-width);
   max-width: var(--mobile-content-width);
   max-height: 80vh;
@@ -580,24 +627,14 @@ summary {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity var(--transition-normal), visibility var(--transition-normal), transform var(--transition-normal),
-    background-color var(--transition-slow), border-color var(--transition-slow), color var(--transition-slow);
+  /* Focused when it holds no control, which is not something to point at. */
+  outline: none;
+  animation: dialog-in var(--transition-normal);
 }
 
-.modal-container.open {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, -50%) scale(1);
-  pointer-events: auto;
-  /* Visible at once on open: at the start of a visibility transition the
-     modal is still hidden, so the focus() that ModalManager and the format
-     search call right after opening silently did nothing. Closing keeps the
-     timed transition, so the fade-out stays visible. */
-  transition: opacity var(--transition-normal), visibility 0s, transform var(--transition-normal),
-    background-color var(--transition-slow), border-color var(--transition-slow), color var(--transition-slow);
+.modal-container[data-state="closed"] {
+  pointer-events: none;
+  animation: dialog-out var(--transition-normal) forwards;
 }
 
 .modal-container.popup-size {
@@ -1126,4 +1163,5 @@ summary {
    with each other. */
 .popup-actions-footer button {
   min-height: 44px;
+}
 }

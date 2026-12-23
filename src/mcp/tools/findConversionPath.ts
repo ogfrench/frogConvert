@@ -4,7 +4,7 @@ import type { McpContext } from "../core/types.ts";
 
 import { findFirstPath, libreofficeHint } from "../core/utils.ts";
 import { canConvertViaBrowser } from "../core/browserBridge.ts";
-import { appendSupportContact, CONVERSION_NOT_AVAILABLE_TEXT } from "../../components/utils/index.ts";
+import { appendSupportContact, CONVERSION_NOT_AVAILABLE_TEXT } from "../../core/userText/userErrors.ts";
 
 export function registerFindConversionPathTool(server: McpServer, initPromise: Promise<McpContext>) {
     server.tool(

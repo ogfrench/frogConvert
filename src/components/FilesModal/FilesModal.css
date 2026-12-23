@@ -1,3 +1,4 @@
+@layer app {
 /* --- Files Management Modal ---
  * Outer modal clips with border-radius (overflow: hidden) so the inner
  * #files-list scrollbar stays inside the rounded card. The sticky header
@@ -223,4 +224,5 @@
     font-size: var(--text-md);
   }
   .pagination-btn { width: 2.75rem; height: 2.75rem; }
+}
 }

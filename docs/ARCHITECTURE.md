@@ -132,7 +132,7 @@ Some handlers are pure compute (run in a background thread). Others need browser
 
 frogConvert ships a second workspace alongside the converter: an in-browser **PDF editor**. Unlike the conversion pipeline, which originates from the [Convert to it!](https://github.com/p2r3/convert) fork, the PDF Workspace is **frogConvert-original**; it is not present in the upstream project. It is a parallel subsystem and **does not route through TraversionGraph or FormatHandlers**. If you are extending the converter, ignore it. If you are extending the editor, ignore the handler authoring guide.
 
-**App-mode toggle.** [src/main.ts](../src/main.ts) and [src/router.ts](../src/router.ts) maintain an "app mode" state - `converter`, `pdf-editor` or `compress` - that swaps which workspace section is visible in [index.html](../index.html). The converter workspace is `#convert-card`, the editor is `#pdf-workspace`, and Compress is `#compress-card`.
+**App-mode toggle.** [src/main.ts](../src/main.ts) and [src/router.ts](../src/router.ts) maintain an "app mode" state - `converter`, `pdf-editor` or `compress` - that swaps which workspace section [App.tsx](../src/components/shell/App.tsx) shows. The converter workspace is `#convert-card`, the editor is `#pdf-workspace`, and Compress is `#compress-card`.
 
 **Four operations**, each isolated in `src/tools/`, plus two shared helpers:
 
@@ -147,7 +147,7 @@ frogConvert ships a second workspace alongside the converter: an in-browser **PD
 
 **Every operation loads its source through `loadEditablePdf`, not `PDFDocument.load`.** The flag the tools used to pass, `ignoreEncryption: true`, suppresses the error on an encrypted PDF without supplying a password: the document loads, reports a correct page count, and its content streams stay encrypted. Copy those pages into a new document and what lands is a page of the right size with nothing on it. Measured on a merge of a password-protected file with a 4-page document: all 5 pages present, pages 2-5 carrying 3,930 / 3,953 / 3,953 / 2,635 characters, page 1 carrying **zero**, with no error anywhere. Measuring a PDF is a different job and still uses the flag deliberately, since page count reads fine through encryption and `core/compression/pdfIntegrity.ts` needs exactly that to catch the compression side of the same defect.
 
-**Orchestrator.** [src/components/PdfWorkspace/PdfWorkspace.ts](../src/components/PdfWorkspace/PdfWorkspace.ts) owns the editor UI: tab switching (Merge / Organize / Watermark), drag-and-drop reorder via `sortablejs`, rotation accumulation, watermark live-preview, and download wiring.
+**Orchestrator.** [src/components/PdfWorkspace/PdfWorkspace.ts](../src/components/PdfWorkspace/PdfWorkspace.ts) holds what every control does and repaints [PdfEditor.tsx](../src/components/PdfWorkspace/PdfEditor.tsx) from the session. Drag-and-drop reorder is `gridDrag.ts` (`sortablejs`); the watermark preview is drawn on canvases by `watermarkPreview.ts`.
 
 **Dependency split.** `pdf-lib` is the **write path** (creates new PDFs). `pdfjs-dist` is the **render path** (only used for thumbnails and the watermark preview). Keep them separate; do not import `pdfjs-dist` in tool files.
 
@@ -185,7 +185,7 @@ Which JS counts as "the shell" is computed at build time by the `collect-shell-c
 
 Two things join it that no import graph can reach. The **service-worker registration module** (`virtual:pwa-register`) arrives as a dynamic import - it must, because that module does not exist in a desktop build and Rollup could not resolve a static import of it - and it is the thing that shows the "New version available" prompt. Left out of the precache it 404s for exactly the user it exists to serve: after a deploy the shell loads from the precache, this module does not, and the prompt that would move that user onto the new build never appears. The **fonts** join it for the same reason one level down: the CSS that `@font-face`s them is precached, so without them a returning user - and any offline user on a cold paint - renders in a fallback face.
 
-Workers count because they are structural, not lazy. `new Worker(new URL('/assets/x.js', import.meta.url))` bakes a hashed URL into a chunk exactly the way a `<script src>` bakes one into HTML, so precaching the chunk without the worker rebuilds the original bug one level down. Two are reachable this way and neither is optional: `route-search.worker` is constructed during graph init on every page load, and `conversion.worker` for every conversion. A lazy import emits `import("./x.js")` and a `__vite__mapDeps` table instead, which is what keeps the ~250 handler chunks out.
+Workers count because they are structural, not lazy. `new Worker(new URL('/assets/x.js', import.meta.url))` bakes a hashed URL into a chunk exactly the way a `<script src>` bakes one into HTML, so precaching the chunk without the worker rebuilds the original bug one level down. The worker is its own build, so what it imports statically is followed from the emitted files and precached with it. Two are reachable this way and neither is optional: `route-search.worker` is constructed during graph init on every page load, and `conversion.worker` for every conversion. A lazy import emits `import("./x.js")` and a `__vite__mapDeps` table instead, which is what keeps the ~250 handler chunks out.
 
 ```mermaid
 flowchart LR
@@ -234,7 +234,7 @@ Precaching the shell atomically is the fix for the *shell*; a lazy chunk can sti
 | Handler | Covers | Armed |
 |---|---|---|
 | [src/pwa/bootRecovery.js](../src/pwa/bootRecovery.js) - dependency-free IIFE, inlined into every entry `<head>` | The bundle never loaded at all | Boot only. Stands down as soon as the app sets `window.__frogShellBooted`. |
-| [src/pwa/staleShell.ts](../src/pwa/staleShell.ts) - listens for Vite's `vite:preloadError` | A lazy chunk failed while the app is running | From app start onwards. |
+| [src/pwa/staleShell.ts](../src/pwa/staleShell.ts) - listens for Vite's `vite:preloadError` | A lazy chunk failed while the app is running, and the server no longer has it | From app start onwards. |
 
 The boot handler must not stay armed: it would also catch the `<link rel="modulepreload">` tags Vite appends for lazy chunks, and a transient network blip mid-conversion would then purge caches and reload, destroying queued files.
 
@@ -326,7 +326,8 @@ frogConvert/
 │   │   └── route-search.worker.ts ← Runs pathfinding off the main thread
 │   ├── components/         ← UI only: FormatModal, FilesModal, PdfWorkspace,
 │   │                         CompressWorkspace,
-│   │                         Toast, TopBar, UploadZone, Frogsworth, store, utils, …
+│   │                         Dialog, Popup, Toast, TopBar, UploadZone, Frogsworth,
+│   │                         shell (App), ui (shadcn/Radix), store, utils, …
 │   ├── conversion/         ← Conversion-flow orchestration (actions, cancellation, downloads)
 │   ├── constants/          ← UI constants (breakpoints, limits, defaults)
 │   ├── mcp/                ← MCP server for AI agents (Node.js, stdio)
@@ -354,20 +355,19 @@ Unit tests are **colocated** under `src/**/*.test.ts` (next to the code they cov
 
 ---
 
-## State Management (Without React)
+## UI and state
 
-frogConvert doesn't use React or Vue. It's plain TypeScript + DOM manipulation.
+The UI is React 19 on plain TypeScript engines. The page is one `App`, rendered into `index.html` by the build and hydrated. Dialogs, on Radix, have a root of their own so that any code can open one. Canvas drawing and drags stay imperative inside elements React renders. See [CONTRIBUTING.md § UI and state management](CONTRIBUTING.md#2-ui-and-state-management-principles).
 
-Shared state lives in `store.ts` as simple objects:
+Shared state lives in `store.ts`. Values the React views need to follow are observable boxes; the rest are plain objects:
 
 ```typescript
 // Example from store.ts
-export const currentFiles: { value: File[] } = { value: [] };
+export const currentFiles: { value: File[] } = { value: [] };  // plain: code repaints after writing
+export const formatMode = box<FormatMode>(savedMode);         // box: views subscribe
 ```
 
-Components read and write `.value` directly. It's simple on purpose - fast to load, easy to trace.
-
----
+React subscribes to boxes through `useStore`; other code reads and writes `.value`.
 
 ## The Conversion Flow in Code
 

@@ -2,118 +2,7 @@ import type { FileFormat, FormatHandler } from "../../core/FormatHandler/FormatH
 import { shortenFileName, safeLocalStorageSet } from "../utils/index.ts";
 import normalizeMimeType from "../../core/utils/normalizeMimeType.ts";
 import { fileExtensionsOf, aliasesOf } from "../../core/FormatHandler/detectFormat.ts";
-// --- DOM element references (lazy-initialized to allow testing) ---
-const uiInternal: Record<string, any> = {};
-
-const SELECTORS: Record<string, string> = {
-  topBar: "#top-bar",
-  fileInput: "#file-input",
-  uploadZone: "#upload-zone",
-  uploadText: "#upload-zone .upload-text",
-  uploadHint: "#upload-zone .upload-hint",
-  uploadFileInfo: ".upload-file-info",
-  uploadFileName: ".upload-file-name",
-  uploadLabel: "#upload-label",
-  expandFilesBtn: "#expand-files-btn",
-  replaceFileBtn: "#replace-file-btn",
-  removeFileBtn: "#remove-file-btn",
-  convertButton: "#convert-button",
-  libreofficeNotice: "#libreoffice-notice",
-  themeToggleButton: "#theme-toggle",
-  modeToggleButton: "#mode-toggle",
-  formatSelector: "#format-selector",
-  formatModal: "#format-modal",
-  formatOptions: "#format-options",
-  formatSearch: "#format-search",
-  formatModalBg: "#format-modal-bg",
-  formatModalClose: "#format-modal-close",
-  formatModalTitle: "#format-modal-title",
-  categoryTabs: "#category-tabs",
-  popupBox: "#popup",
-  popupBackground: "#popup-bg",
-  topControls: "#top-controls",
-  hamburgerBtn: "#hamburger-btn",
-  topControlsMenu: "#top-controls-menu",
-  filesModal: "#files-modal",
-  filesModalBg: "#files-modal-bg",
-  filesModalClose: "#files-modal-close",
-  filesModalTitle: "#files-modal-title",
-  filesList: "#files-list",
-  filesPagination: "#files-pagination",
-  filesDropMore: "#files-drop-more",
-  filesReplaceAll: "#files-replace-all",
-  filesRemoveAll: "#files-remove-all",
-  filesModalError: "#files-modal-error",
-  filesModalErrorText: "#files-modal-error-text",
-  filesModalErrorClose: "#files-modal-error-close",
-};
-
-export const ui = new Proxy({} as any, {
-  get(_, prop: string) {
-    if (prop in uiInternal) return uiInternal[prop];
-
-    const selector = SELECTORS[prop];
-    if (selector) {
-      if (typeof document === "undefined") {
-        console.warn(`Attempted to access ui.${prop} in a non-browser environment.`);
-        return null;
-      }
-      uiInternal[prop] = document.querySelector(selector);
-      return uiInternal[prop];
-    }
-
-    // Safety check for developer errors
-    if (typeof prop === "string" && !["then", "toJSON", "constructor"].includes(prop)) {
-      console.error(`UI element "${prop}" not found in SELECTORS map.`);
-    }
-    return undefined;
-  },
-  set(_, prop: string, value: any) {
-    uiInternal[prop] = value;
-    return true;
-  },
-}) as {
-  topBar: HTMLDivElement;
-  fileInput: HTMLInputElement;
-  uploadZone: HTMLDivElement;
-  uploadText: HTMLParagraphElement;
-  uploadHint: HTMLParagraphElement;
-  uploadFileInfo: HTMLDivElement;
-  uploadFileName: HTMLSpanElement;
-  uploadLabel: HTMLLabelElement;
-  expandFilesBtn: HTMLButtonElement;
-  replaceFileBtn: HTMLButtonElement;
-  removeFileBtn: HTMLButtonElement;
-  convertButton: HTMLButtonElement;
-  libreofficeNotice: HTMLDivElement;
-  themeToggleButton: HTMLButtonElement;
-  modeToggleButton: HTMLButtonElement;
-  formatSelector: HTMLButtonElement;
-  formatModal: HTMLDivElement;
-  formatOptions: HTMLDivElement;
-  formatSearch: HTMLInputElement;
-  formatModalBg: HTMLDivElement;
-  formatModalClose: HTMLButtonElement;
-  formatModalTitle: HTMLHeadingElement;
-  categoryTabs: HTMLElement;
-  popupBox: HTMLDivElement;
-  popupBackground: HTMLDivElement;
-  topControls: HTMLDivElement;
-  hamburgerBtn: HTMLButtonElement;
-  topControlsMenu: HTMLDivElement;
-  filesModal: HTMLDivElement;
-  filesModalBg: HTMLDivElement;
-  filesModalClose: HTMLButtonElement;
-  filesModalTitle: HTMLHeadingElement;
-  filesList: HTMLDivElement;
-  filesPagination: HTMLDivElement;
-  filesDropMore: HTMLDivElement;
-  filesReplaceAll: HTMLButtonElement;
-  filesRemoveAll: HTMLButtonElement;
-  filesModalError: HTMLDivElement;
-  filesModalErrorText: HTMLSpanElement;
-  filesModalErrorClose: HTMLButtonElement;
-};
+import { createStore, type Store } from "../lib/createStore.ts";
 
 import { ABSOLUTE_MAX_FILES } from "../../constants/ui.ts";
 
@@ -233,6 +122,18 @@ const PLUS_FORMATS = new Set([
   "ttf", "woff2", "woff", "otf",
 ]);
 
+/** A store that older code still reads and writes through `.value`. */
+export type Box<T> = Store<T> & { value: T };
+
+function box<T>(initial: T, prerendered?: T): Box<T> {
+  const store = createStore(initial, prerendered);
+  return {
+    ...store,
+    get value() { return store.get(); },
+    set value(next: T) { store.set(next); },
+  };
+}
+
 const safeGetLocalStorage = (key: string) => {
   try {
     return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
@@ -241,14 +142,12 @@ const safeGetLocalStorage = (key: string) => {
   }
 };
 
-export const formatMode: { value: FormatMode } = {
-  value: (() => {
-    const saved = safeGetLocalStorage("formatMode");
-    if (saved === "all" || saved === "advanced") return "all";
-    if (saved === "plus") return "plus";
-    return "core";
-  })()
-};
+export const formatMode = box<FormatMode>((() => {
+  const saved = safeGetLocalStorage("formatMode");
+  if (saved === "all" || saved === "advanced") return "all";
+  if (saved === "plus") return "plus";
+  return "core";
+})(), "core");
 
 /**
  * Compression: one control, three independent settings.
@@ -302,9 +201,9 @@ function persisted<T extends QualityLevel>(
   key: string,
   allowed: readonly T[],
   fallback: T,
-): { value: T } {
+): Box<T> {
   const saved = safeGetLocalStorage(key);
-  return { value: (allowed as readonly string[]).includes(saved ?? "") ? saved as T : fallback };
+  return box((allowed as readonly string[]).includes(saved ?? "") ? saved as T : fallback, fallback);
 }
 
 function persist(key: string, value: string) {
@@ -436,8 +335,6 @@ export function setPdfQuality(next: PdfQuality) {
 export const currentFiles: { value: File[] } = { value: [] };
 export const onFilesChanged: { value: ((files: File[]) => void) | null } = { value: null };
 export const onClearFiles: { value: (() => void) | null } = { value: null };
-export const filesModalPage = { value: 0 };
-export const filesModalResizeHandler: { value: (() => void) | null } = { value: null };
 export const allOptionsRef: { value: Array<{ format: FileFormat; handler: FormatHandler }> } = { value: [] };
 export const activeCategory = { value: "" };
 export const selectedFromIndex: { value: number | null } = { value: null };
@@ -494,47 +391,6 @@ export function isFormatVisible(format: FileFormat, mode: FormatMode): boolean {
   return PLUS_FORMATS.has(f);
 }
 
-// --- UI Helpers ---
-export function bindDragAndDropVisuals(
-  element: HTMLElement,
-  activeClass: string = "drag-over",
-  getOptions?: () => Array<{ format: FileFormat; handler: FormatHandler }>,
-) {
-  let dragCount = 0;
-  window.addEventListener("dragenter", (e) => {
-    if (!(e.dataTransfer?.types ?? []).includes("Files")) return;
-    if (++dragCount !== 1) return;
-    if (getOptions) {
-      const opts = getOptions();
-      if (opts.length > 0) {
-        const items = Array.from(e.dataTransfer?.items ?? []);
-        const allRejected = items.length > 0 && items.every(item => {
-          if (!item.type || item.type === "application/octet-stream") return false;
-          return !opts.some(o => o.format.from && o.format.mime === item.type);
-        });
-        if (allRejected) {
-          element.classList.add("drag-reject");
-          return;
-        }
-      }
-    }
-    element.classList.add(activeClass);
-  });
-  window.addEventListener("dragleave", (e) => {
-    if (!(e.dataTransfer?.types ?? []).includes("Files")) return;
-    dragCount = Math.max(0, dragCount - 1);
-    if (dragCount === 0) {
-      element.classList.remove(activeClass);
-      element.classList.remove("drag-reject");
-    }
-  });
-  window.addEventListener("drop", () => {
-    dragCount = 0;
-    element.classList.remove(activeClass);
-    element.classList.remove("drag-reject");
-  });
-}
-
 /** Build the `accept` attribute string for a file input from the current format list. */
 export function buildAcceptString(
   allOptions: Array<{ format: FileFormat; handler: FormatHandler }>
@@ -575,54 +431,3 @@ export function sortFilesByName(files: File[]): void {
 }
 
 // --- Theme ---
-
-const THEME_ICON_SUN = '<svg class="top-control-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
-const THEME_ICON_MOON = '<svg class="top-control-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-
-export function initTheme() {
-  if (typeof window === "undefined" || typeof localStorage === "undefined") return;
-
-  function applyTheme(dark: boolean, transition: boolean = true) {
-    if (transition) document.documentElement.classList.add("theme-transition");
-    document.documentElement.classList.toggle("dark", dark);
-    if (ui.themeToggleButton) {
-      ui.themeToggleButton.innerHTML = dark ? THEME_ICON_SUN : THEME_ICON_MOON;
-    }
-    if (transition) {
-      // Held rather than re-read: this fires 300ms later, by which point the
-      // document it would reach for may be gone. Same hazard the confetti
-      // timer shipped with - see `celebrateOnPopup`.
-      const root = document.documentElement;
-      setTimeout(() => root.classList.remove("theme-transition"), 300);
-    }
-  }
-
-  const savedTheme = localStorage.getItem("theme");
-  const isDark = savedTheme === "dark" || (!savedTheme && !window.matchMedia("(prefers-color-scheme: light)").matches);
-  applyTheme(isDark, false);
-
-  ui.themeToggleButton?.addEventListener("click", () => {
-    const currentlyDark = document.documentElement.classList.contains("dark");
-    applyTheme(!currentlyDark);
-    safeLocalStorageSet("theme", currentlyDark ? "light" : "dark");
-  });
-}
-
-// --- Scroll Lock ---
-
-/**
- * Checks if any modal or popup is currently open and applies/removes
- * the .scroll-lock class on the html element accordingly.
- */
-export function updateScrollLock() {
-  if (typeof document === "undefined") return;
-
-  const isAnyModalOpen =
-    ui.formatModal?.classList.contains("open") ||
-    ui.filesModal?.classList.contains("open") ||
-    ui.topControls?.classList.contains("menu-open") ||
-    ui.popupBox?.classList.contains("open") ||
-    !!document.querySelector(".ws-tray.ws-tray-open");
-
-  document.documentElement.classList.toggle("scroll-lock", !!isAnyModalOpen);
-}

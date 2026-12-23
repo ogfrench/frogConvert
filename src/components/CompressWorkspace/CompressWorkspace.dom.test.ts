@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-vi.mock('../Toast/Toast.ts', () => ({ showToast: vi.fn() }));
+vi.mock('../Toast/Toast.tsx', () => ({ showToast: vi.fn() }));
 // The celebration's *timing* is Confetti's own suite; what matters here is
 // only whether this surface decides to celebrate at all. Firing synchronously
 // keeps that decision observable without leaving a 150ms timer behind - one
@@ -23,7 +23,7 @@ vi.mock('../../conversion/download.ts', () => ({
 vi.mock('../../core/FormatHandler/detectFormat.ts', () => ({ findMatchingFormat: vi.fn(() => 0) }));
 // The shared files modal has its own suite and its own DOM; here the point is
 // only that this surface hands off to it instead of rendering its own list.
-vi.mock('../FilesModal/FilesModal.ts', () => ({ openFilesModal: vi.fn() }));
+vi.mock('../FilesModal/FilesModal.tsx', () => ({ openFilesModal: vi.fn() }));
 vi.mock('../../core/compression/compressBatch.ts', async (orig) => ({
   ...(await orig<typeof import('../../core/compression/compressBatch.ts')>()),
   compressBatch: vi.fn(),
@@ -31,22 +31,7 @@ vi.mock('../../core/compression/compressBatch.ts', async (orig) => ({
 vi.mock('../store/store.ts', () => {
   // Stateful stub: the surface reads and writes its own persisted level.
   const compressLevel = { value: 'medium' as 'high' | 'medium' | 'low' };
-  // Progress runs in the shared conversion modal, which reaches for these two
-  // elements. Resolved per access rather than cached, because mountDom()
-  // rebuilds the document before every test. Deliberately the real elements
-  // and the real cancellation module: the point of these tests is that the
-  // modal genuinely says the right things, not that a spy was called.
-  const POPUP_SELECTORS: Record<string, string> = {
-    popupBox: '#popup',
-    popupBackground: '#popup-bg',
-  };
   return {
-    ui: new Proxy({} as Record<string, HTMLElement | null>, {
-      get: (_, prop: string) =>
-        POPUP_SELECTORS[prop] ? document.querySelector(POPUP_SELECTORS[prop]) : undefined,
-    }),
-    // Pulled in by ModalManager when the progress modal opens.
-    updateScrollLock: () => { /* no layout to lock in jsdom */ },
     allOptionsRef: { value: [{ format: { mime: 'image/png', format: 'png' }, handler: { name: 'ImageMagick' } }] },
     compressLevel,
     setCompressLevel: (q: 'high' | 'medium' | 'low') => { compressLevel.value = q; },
@@ -63,11 +48,17 @@ vi.mock('../store/store.ts', () => {
 });
 
 const ws = await import('./CompressWorkspace.ts');
-import { showToast } from '../Toast/Toast.ts';
+import { showToast } from '../Toast/Toast.tsx';
 import { compressBatch } from '../../core/compression/compressBatch.ts';
 import { downloadFile, downloadAsZip } from '../../conversion/download.ts';
 import { triggerConfetti } from '../../effects/Confetti/Confetti.ts';
-import { openFilesModal } from '../FilesModal/FilesModal.ts';
+import { hidePopup } from '../Popup/Popup.tsx';
+import { openFilesModal } from '../FilesModal/FilesModal.tsx';
+
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { CompressSurface } from './CompressSurface.tsx';
 
 const showToastMock = vi.mocked(showToast);
 const compressBatchMock = vi.mocked(compressBatch);
@@ -76,42 +67,16 @@ const downloadAsZipMock = vi.mocked(downloadAsZip);
 const triggerConfettiMock = vi.mocked(triggerConfetti);
 const openFilesModalMock = vi.mocked(openFilesModal);
 
+let page: Root;
 function mountDom() {
-  // Mirrors index.html, including the page description that sits *outside* the
-  // card - the copy tests below only mean something if both are present.
-  document.body.innerHTML = `
-    <main id="compress-workspace">
-      <nav id="compress-category-tabs" class="tab-bar">
-        <button class="cat-tab active" data-accept="" aria-pressed="true">Any</button>
-        <button class="cat-tab" data-accept="image/*" aria-pressed="false">Image</button>
-        <button class="cat-tab" data-accept="audio/*" aria-pressed="false">Audio</button>
-        <button class="cat-tab" data-accept="video/*" aria-pressed="false">Video</button>
-        <button class="cat-tab" data-accept="application/pdf,.pdf" aria-pressed="false">PDF</button>
-      </nav>
-      <div id="compress-card" class="card-base">
-        <div id="compress-content"></div>
-      </div>
-      <input id="compress-file-input" type="file" multiple>
-    </main>
-    <p id="compress-description">Make files smaller without sending them anywhere.
-      Compress images, audio, video and PDFs, right here in your browser.</p>
-    <div id="files-modal-bg" class="modal-overlay" aria-hidden="true"></div>
-    <div id="files-modal" class="card-base modal-container">
-      <h2 id="files-modal-title"></h2>
-      <button id="files-modal-close"></button>
-      <div id="files-modal-error"><span id="files-modal-error-text"></span><button id="files-modal-error-close"></button></div>
-      <div id="files-list"></div>
-      <div id="files-pagination"></div>
-      <div id="files-drop-more"></div>
-      <button id="files-replace-all"></button>
-      <button id="files-remove-all"></button>
-    </div>
-    <div id="popup-bg" class="modal-overlay" aria-hidden="true"></div>
-    <div id="popup" class="card-base modal-container popup-size"
-      role="status" aria-live="polite" aria-atomic="true"></div>
-  `;
+  document.body.innerHTML = '<div id="page"></div>';
+  page = createRoot(document.getElementById('page')!);
+  flushSync(() => page.render(createElement(CompressSurface)));
 }
 
+// The real popup and the real progress dialog: the point of these tests is that
+// they genuinely say the right things, not that a spy was called.
+const popupIsOpen = () => !!document.getElementById('popup')?.classList.contains('open');
 /** jsdom File with a controllable size, so budget logic can be exercised. */
 const popupButtons = () =>
   [...document.querySelectorAll<HTMLButtonElement>('#popup .popup-actions-footer button')];
@@ -133,7 +98,7 @@ beforeEach(() => {
 // Several tests here start a run that never settles on purpose, and a run owns
 // a 1s interval. Without this the last one keeps ticking after the file is
 // done - which is how a suite with nothing failing still took CI red.
-afterEach(() => { ws.resetAll(); });
+afterEach(() => { ws.resetAll(); hidePopup(); page.unmount(); });
 
 describe('CompressWorkspace - empty state', () => {
   it('renders a dropzone when no files are loaded', () => {
@@ -148,7 +113,7 @@ describe('CompressWorkspace - empty state', () => {
     const page = document.body.textContent ?? '';
     const promises = page.match(/leaves? your device|without sending them anywhere/gi) ?? [];
     expect(promises).toHaveLength(1);
-    expect(page).toMatch(/without sending them anywhere/i);
+    expect(page).toMatch(/your files never leave your device/i);
   });
 });
 
@@ -365,7 +330,7 @@ describe('CompressWorkspace - running a batch', () => {
 
     expect(ws.getPhase()).toBe('idle');
     // The results modal described the batch that just got replaced.
-    expect(document.getElementById('popup')!.classList.contains('open')).toBe(false);
+    expect(popupIsOpen()).toBe(false);
     expect(ws.getFiles()).toHaveLength(2);
   });
 
@@ -392,7 +357,7 @@ describe('CompressWorkspace - running a batch', () => {
     popupButtons().find(b => b.textContent === 'Done')!.click();
     expect(ws.getPhase()).toBe('idle');
     expect(ws.getFiles()).toHaveLength(1);
-    expect(document.getElementById('popup')!.classList.contains('open')).toBe(false);
+    expect(popupIsOpen()).toBe(false);
     expect(document.querySelector('.cw-compress')).not.toBeNull();
   });
 });
@@ -454,7 +419,7 @@ describe('CompressWorkspace - assistive technology', () => {
     await startStalledRun();
     const popup = document.getElementById('popup')!;
     expect(popup.classList.contains('open')).toBe(true);
-    // The modal is itself the polite live region (see #popup in index.html),
+    // The modal is itself the polite live region (see showPopup),
     // which is how the Converter announces progress too. Without it a
     // screen-reader user gets silence for the whole run.
     expect(popup.getAttribute('aria-live')).toBe('polite');
@@ -565,7 +530,7 @@ describe('CompressWorkspace - assistive technology', () => {
     await ws.runCompression();
     // Stranding the user behind a spinner is the worst outcome here: the
     // files are fine and re-running is the obvious next move.
-    expect(document.getElementById('popup')!.classList.contains('open')).toBe(false);
+    expect(popupIsOpen()).toBe(false);
     expect(document.querySelector('.upload-zone')).not.toBeNull();
   });
 
@@ -872,7 +837,7 @@ describe('CompressWorkspace - category pills', () => {
   });
 
   it('moves the active state to the tapped pill', () => {
-    tabs().find(t => t.textContent!.trim() === 'Video')!.click();
+    flushSync(() => tabs().find(t => t.textContent!.trim() === 'Video')!.click());
     const active = tabs().filter(t => t.classList.contains('active'));
     expect(active.map(t => t.textContent!.trim())).toEqual(['Video']);
     expect(active[0].getAttribute('aria-pressed')).toBe('true');
@@ -948,13 +913,13 @@ describe('CompressWorkspace - level chooser', () => {
   });
 
   it('closes on Escape, wherever focus happens to be', () => {
-    // Dismissal is ModalManager's now, but the outcome is the user-visible
+    // Dismissal is the dialog host's, but the outcome is the user-visible
     // contract and still worth pinning: opening the chooser and being unable
     // to leave it is the failure this replaced.
     open();
-    expect(document.getElementById('popup')!.classList.contains('open')).toBe(true);
+    expect(popupIsOpen()).toBe(true);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(document.getElementById('popup')!.classList.contains('open')).toBe(false);
+    expect(popupIsOpen()).toBe(false);
   });
 
   it('applies a pick and closes', () => {
@@ -963,7 +928,7 @@ describe('CompressWorkspace - level chooser', () => {
       .find(o => o.textContent?.includes('Smallest file'))!;
     smallest.click();
     expect(ws.getLevel()).toBe('low');
-    expect(document.getElementById('popup')!.classList.contains('open')).toBe(false);
+    expect(popupIsOpen()).toBe(false);
     expect(document.querySelector('.cw-level-selector .selector-text')?.textContent)
       .toContain('Smallest file');
   });

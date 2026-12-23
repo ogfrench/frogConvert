@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import {
+  chunkStillServed,
   claimReloadAttempt,
   isStaleChunkFailure,
   isShellCache,
@@ -156,5 +157,40 @@ describe("the inline boot recovery script", () => {
 
   it("does not clear localStorage while recovering", () => {
     expect(boot).not.toMatch(/localStorage\.clear\(\)/);
+  });
+});
+
+describe("chunkStillServed", () => {
+  const failed = new Error("Failed to fetch dynamically imported module: https://frogconvert.test/assets/font-BYdhgTjo.js");
+  const answer = (status: number, type: string) =>
+    (async () => new Response(null, { status, headers: { "content-type": type } })) as unknown as typeof fetch;
+
+  it("says yes when the file is there, so an aborted request does not reload the page", async () => {
+    let asked: unknown[] = [];
+    const request = (async (...args: unknown[]) => {
+      asked = args;
+      return new Response(null, { headers: { "content-type": "text/javascript" } });
+    }) as unknown as typeof fetch;
+    expect(await chunkStillServed(failed, request)).toBe(true);
+    expect(asked).toEqual(["https://frogconvert.test/assets/font-BYdhgTjo.js", { method: "HEAD", cache: "no-store" }]);
+  });
+
+  it("says no when a deploy removed it, by 404 or by the page served in its place", async () => {
+    expect(await chunkStillServed(failed, answer(404, "text/plain"))).toBe(false);
+    expect(await chunkStillServed(failed, answer(200, "text/html; charset=utf-8"))).toBe(false);
+  });
+
+  it("reads the path out of a stylesheet failure", async () => {
+    const css = new Error("Unable to preload CSS for /assets/PdfWorkspace-a1b2c3d4.css");
+    expect(await chunkStillServed(css, answer(404, "text/plain"))).toBe(false);
+  });
+
+  it("does not reload when the server cannot be reached", async () => {
+    const down = (async () => { throw new TypeError("Failed to fetch"); }) as unknown as typeof fetch;
+    expect(await chunkStillServed(failed, down)).toBe(true);
+  });
+
+  it("cannot tell when the message names no file", async () => {
+    expect(await chunkStillServed(new Error("Importing a module script failed."), answer(200, "text/javascript"))).toBeNull();
   });
 });

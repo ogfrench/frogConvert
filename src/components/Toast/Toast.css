@@ -1,3 +1,4 @@
+@layer app {
 .toast {
   position: fixed;
   left: 50%;
@@ -99,4 +100,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .toast { transition: none; }
+}
 }

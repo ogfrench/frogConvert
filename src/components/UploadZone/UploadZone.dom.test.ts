@@ -2,58 +2,57 @@
  * @vitest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { initUploadZone, showFileInUploadZone, resetUploadZone } from "./UploadZone.ts";
-import { ui, currentFiles } from "../store/store.ts";
+import { currentFiles } from "../store/store.ts";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { convertView } from "../ConvertCard/convertView.ts";
+import { ConvertSurface } from "../ConvertCard/ConvertSurface.tsx";
+
+const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+/** The parts the assertions below read, looked up afresh each time. */
+const ui = {
+    get uploadZone() { return find("#upload-zone"); },
+    get fileInput() { return find<HTMLInputElement>("#file-input"); },
+    get uploadText() { return find("#upload-text"); },
+    get uploadHint() { return find("#upload-hint"); },
+    get uploadFileInfo() { return find(".upload-file-info"); },
+    get uploadFileName() { return find(".upload-file-name"); },
+    get uploadLabel() { return find("#upload-label"); },
+};
+let root: Root;
 
 describe("UploadZone DOM bindings", () => {
     beforeEach(() => {
-        document.body.innerHTML = `
-            <div id="upload-zone">
-                <input type="file" id="file-input" />
-                <div id="upload-text">Drop your files</div>
-                <div class="upload-hint">or click to browse</div>
-                <div class="upload-file-info">
-                    <span class="upload-file-name"></span>
-                </div>
-                <label id="upload-label"></label>
-                <button id="remove-file-btn">Remove</button>
-                <button id="replace-file-btn">Replace</button>
-                <button id="expand-files-btn">Expand</button>
-            </div>
-        `;
-        ui.uploadZone = document.getElementById("upload-zone") as HTMLDivElement;
-        ui.fileInput = document.getElementById("file-input") as HTMLInputElement;
-        ui.uploadText = document.getElementById("upload-text") as HTMLParagraphElement;
-        ui.uploadHint = document.querySelector(".upload-hint") as HTMLParagraphElement;
-        ui.uploadFileInfo = document.querySelector(".upload-file-info") as HTMLDivElement;
-        ui.uploadFileName = document.querySelector(".upload-file-name") as HTMLSpanElement;
-        ui.uploadLabel = document.getElementById("upload-label") as HTMLLabelElement;
-        ui.removeFileBtn = document.getElementById("remove-file-btn") as HTMLButtonElement;
-        ui.replaceFileBtn = document.getElementById("replace-file-btn") as HTMLButtonElement;
-        ui.expandFilesBtn = document.getElementById("expand-files-btn") as HTMLButtonElement;
+        document.body.innerHTML = `<div id="card"></div>`;
+        convertView.set(convertView.prerendered());
+        root = createRoot(document.getElementById("card")!);
+        flushSync(() => root.render(createElement(ConvertSurface, { onConvert: () => { } })));
 
         currentFiles.value = [];
     });
 
     afterEach(() => {
+        flushSync(() => root.unmount());
         document.body.innerHTML = "";
     });
 
     it("toggles drag-over class on drag events", () => {
         initUploadZone(() => { }, () => { });
 
-        // bindDragAndDropVisuals listens on window and guards on dataTransfer.types
+        // useFileDrag listens on window and guards on dataTransfer.types
         const makeFileDragEvent = (type: string) => {
             const ev = new Event(type, { bubbles: true });
             Object.defineProperty(ev, "dataTransfer", { value: { types: ["Files"] } });
             return ev;
         };
 
-        window.dispatchEvent(makeFileDragEvent("dragenter"));
+        flushSync(() => { window.dispatchEvent(makeFileDragEvent("dragenter")); });
         expect(ui.uploadZone.classList.contains("drag-over")).toBe(true);
 
-        window.dispatchEvent(makeFileDragEvent("dragleave"));
+        flushSync(() => { window.dispatchEvent(makeFileDragEvent("dragleave")); });
         expect(ui.uploadZone.classList.contains("drag-over")).toBe(false);
     });
 
@@ -118,5 +117,22 @@ describe("UploadZone DOM bindings", () => {
         expect(ui.uploadFileName.textContent).toBe("");
         expect(ui.uploadZone.classList.contains("has-file")).toBe(false);
         expect(currentFiles.value.length).toBe(0);
+    });
+
+    it("opens the picker from the keyboard, but not from the buttons inside the zone", () => {
+        const clicked = vi.spyOn(ui.fileInput, "click").mockImplementation(() => { });
+        const press = (el: Element) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        press(find("#remove-file-btn"));
+        expect(clicked).not.toHaveBeenCalled();
+        press(ui.uploadZone);
+        expect(clicked).toHaveBeenCalledOnce();
+    });
+
+    it("stops listening for drops once it is gone", () => {
+        const removed = vi.spyOn(window, "removeEventListener");
+        flushSync(() => root.unmount());
+        const kinds = removed.mock.calls.map(([kind]) => kind);
+        removed.mockRestore();
+        for (const kind of ["dragover", "drop", "paste", "dragenter", "dragleave"]) expect(kinds).toContain(kind);
     });
 });

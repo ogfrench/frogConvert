@@ -14,7 +14,7 @@
  * in parallel in the background so WASM is compiled before the first conversion.
  */
 
-import { routeQualityNotice } from "../conversion/routeQuality.ts";
+import { routeQualityNotice } from "../core/userText/routeQuality.ts";
 import { hopQualityArgs } from "../core/compression/hopQuality.ts";
 import type { FileData, FileFormat, FormatHandler } from "../core/FormatHandler/FormatHandler.ts";
 import { TraversionGraph } from "../core/TraversionGraph/TraversionGraph.ts";

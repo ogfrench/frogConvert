@@ -1,3 +1,4 @@
+@layer app {
 /* ===================================================================
    Compress workspace - dedicated "make my files smaller" surface.
    Visual language deliberately mirrors the PDF workspace dropzone/cards
@@ -81,7 +82,7 @@
    aimed at Compress landed on the menu; and with five options it ran off the
    bottom of a 640px-tall phone. The modal is centred and scroll-locked, so it
    can do neither, and Escape / backdrop / focus restore come from
-   ModalManager rather than three hand-rolled listeners. */
+   the dialog host rather than three hand-rolled listeners. */
 
 .cw-level-dialog {
   display: flex;
@@ -390,3 +391,4 @@
 /* 44px, not the 43 that padding alone produced - the same one-pixel miss the
    format selector had, on this card's primary action. */
 .cw-compress { min-height: 44px; }
+}

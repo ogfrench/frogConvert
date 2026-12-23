@@ -1,3 +1,4 @@
+@layer app {
 .frogsworth-widget {
   position: fixed;
   bottom: var(--space-6);
@@ -120,7 +121,7 @@
   animation: frog-slot-enter 0.45s ease forwards;
 }
 
-body > #footer-confetti-btn.confetti-below-footer {
+#footer-confetti-btn.confetti-below-footer {
   position: static;
   display: flex;
   margin: var(--space-4) auto var(--space-6);
@@ -128,11 +129,11 @@ body > #footer-confetti-btn.confetti-below-footer {
   animation: frog-slot-enter 0.45s ease forwards;
 }
 
-body:has(.ws-toolbar) > #footer-confetti-btn.confetti-below-footer {
+body:has(.ws-toolbar) #footer-confetti-btn.confetti-below-footer {
   margin-bottom: calc(var(--space-16) + var(--space-12) + env(safe-area-inset-bottom, 0px));
 }
 
-body:has(.ws-toolbar--organize) > #footer-confetti-btn.confetti-below-footer {
+body:has(.ws-toolbar--organize) #footer-confetti-btn.confetti-below-footer {
   margin-bottom: calc(var(--space-16) + var(--space-12) + var(--space-12) + env(safe-area-inset-bottom, 0px));
 }
 
@@ -154,4 +155,5 @@ body:has(.ws-toolbar):has(#footer-confetti-btn.confetti-below-footer) #page-foot
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+}
 }

@@ -2,7 +2,7 @@ import type { FormatHandler } from "../../core/FormatHandler/FormatHandler.ts";
 import type { TraversionGraph } from "../../core/TraversionGraph/TraversionGraph.ts";
 import { findFirstPath } from "../../mcp/core/utils.ts";
 import { canConvertViaBrowser } from "../../mcp/core/browserBridge.ts";
-import { appendSupportContact, CONVERSION_NOT_AVAILABLE_TEXT } from "../../components/utils/index.ts";
+import { appendSupportContact, CONVERSION_NOT_AVAILABLE_TEXT } from "../../core/userText/userErrors.ts";
 
 export async function handlePath(url: URL, handlers: FormatHandler[], graph: TraversionGraph): Promise<Response> {
     const inputMime = url.searchParams.get("inputMime");

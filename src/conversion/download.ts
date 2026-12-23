@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
-import { showToast } from "../components/Toast/Toast.ts";
+import { showToast } from "../components/Toast/Toast.tsx";
 
 /**
  * A download is the last step of work the user already waited for, and every
