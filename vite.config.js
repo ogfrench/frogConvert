@@ -115,7 +115,11 @@ const shellChunks = new Set();
  * than imported. Deliberately narrow: it must not match `import("./x.js")`,
  * which is how the lazily loaded handler chunks appear.
  */
-const WORKER_URL_RE = /new URL\(\s*["'`]\/(assets\/[A-Za-z0-9._-]+\.js)["'`]\s*,\s*import\.meta\.url\s*\)/g;
+// The optional empty-string prefix is how Vite 8 emits it: ``+import.meta.url.
+const WORKER_URL_RE = /new URL\(\s*["'`]\/(assets\/[A-Za-z0-9._-]+\.js)["'`]\s*,\s*(?:(?:``|""|'')\s*\+\s*)?import\.meta\.url\s*\)/g;
+
+/** A relative static import in a built chunk; `import("./x.js")` does not match. */
+const STATIC_IMPORT_RE = /(?:\bfrom|\bimport)\s*["'`]\.\/([A-Za-z0-9._-]+\.js)["'`]/g;
 
 /**
  * Absolute build output directory, captured from the resolved config rather
@@ -782,12 +786,23 @@ export default defineConfig({
              */
             const emitted = new Set(entries.map((entry) => entry.url));
             const shell = new Set(shellChunks);
+            // A worker is its own build, so shellChunks never sees what it
+            // imports; those are followed from the files on disk.
+            const workerFiles = new Set();
             for (const url of shell) {
               if (!url.endsWith('.js') || !emitted.has(url)) continue;
               const code = fs.readFileSync(resolve(resolvedOutDir, url), 'utf8');
               // Iterating a Set observes additions made during iteration, so a
               // worker that itself names a worker is picked up too.
-              for (const [, ref] of code.matchAll(WORKER_URL_RE)) shell.add(ref);
+              for (const [, ref] of code.matchAll(WORKER_URL_RE)) {
+                workerFiles.add(ref);
+                shell.add(ref);
+              }
+              if (!workerFiles.has(url)) continue;
+              for (const [, dep] of code.matchAll(STATIC_IMPORT_RE)) {
+                workerFiles.add(`assets/${dep}`);
+                shell.add(`assets/${dep}`);
+              }
             }
 
             /*
