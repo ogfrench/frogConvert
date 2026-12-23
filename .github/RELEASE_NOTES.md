@@ -9,6 +9,15 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.6.0
+
+- **Rebuilt interface:** the whole app is now built with React and shadcn/ui. It is meant to look and work as before; conversion engines are unchanged. The first load is somewhat larger and slower.
+- **Easier tool switching:** on desktop, the switch between Converter, PDF Editor and Compress now names the tool you are in.
+- **Fixes:** compression works offline after one online use, cleared files are released from memory, the watermark preview is no longer stretched, `/convert` redirects correctly behind a Docker port mapping, and several keyboard and screen-reader problems are fixed.
+- **Requires** Safari 16.4, Chrome 111 or Firefox 128, or newer.
+
+---
+
 ## What's new in 3.5.14
 
 - **Security:** Bun 1.5.0 aligns CI, builds and native plugin compilation with the upstream security fixes. Update the installed native frogConvert plugins when this release is available.

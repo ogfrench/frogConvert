@@ -10,10 +10,19 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-23
+
 ### Changed
 - The whole interface is now built with React: the app page, all dialogs and menus, the PDF editor, the docs page, the 404 page and the generated landing pages. Buttons, inputs, tabs, menus and dialogs are shadcn/ui components on Radix. Engines and conversion behavior are unchanged, and it looks the same.
+- On desktop, the button that switches between Converter, PDF Editor and Compress now shows the current tool's name.
+- The minimum browser versions rise to Safari 16.4, Chrome 111 and Firefox 128.
+- The Converter page's subtitle no longer mentions compression.
 
 ### Fixed
+- Compression works offline after one online use.
+- `/convert` no longer redirects to the wrong address behind a Docker port mapping.
+- The watermark preview is no longer stretched.
+- Files cleared from the file manager or Compress, and results in closed dialogs, are released from memory.
 - A screen that fails to draw now says so and offers a reload, and a file picked before Compress has finished loading is no longer dropped.
 - Tab now stays inside an open dialog instead of moving to the page behind it.
 - The PDF page range field keeps focus while you type, and a range typed in the mobile tray is saved with the session.
