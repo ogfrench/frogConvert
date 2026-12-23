@@ -235,10 +235,6 @@
   white-space: nowrap;
 }
 
-.app-mode-chevron {
-  font-size: 0.65rem;
-}
-
 /* The format filter is Converter-only - there is no target format to filter
    anywhere else. The compression control, by contrast, is present in every
    mode; it rebinds rather than disappearing. */

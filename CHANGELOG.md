@@ -14,6 +14,7 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ### Changed
 - Compress: tapping a file type tab only selects it and narrows the next browse; it no longer opens the file picker.
+- The tool switch button no longer shows an arrow next to the name.
 
 ### Fixed
 - Converting to WebP in Safari and other WebKit browsers no longer saves a PNG named `.webp`; another engine writes a real WebP.
