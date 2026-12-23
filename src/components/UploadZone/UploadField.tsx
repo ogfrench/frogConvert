@@ -30,7 +30,8 @@ export function UploadField({ id, label, ids, fileName, drag, actions, onOpen, .
     return (
         <div className="convert-field" id={id}>
             <span id={ids?.label} className="field-label">{label}</span>
-            <div {...zone} id={ids?.zone} role="button" tabIndex={0}
+            {/* With a file chosen it holds buttons, so it stops being one; they are the keyboard's way in. */}
+            <div {...zone} id={ids?.zone} role={fileName ? "group" : "button"} tabIndex={fileName ? undefined : 0}
                 className={clsx("upload-zone", fileName && "has-file", drag === "over" && "drag-over", drag === "reject" && "drag-reject")}
                 aria-labelledby={ids && `${ids.label} ${ids.text} ${ids.hint}`}
                 onClick={e => { if (!inActions(e.target)) onOpen(); }} onKeyDown={onKeyDown}>

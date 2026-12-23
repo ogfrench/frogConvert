@@ -746,3 +746,6 @@
   #doc-body .ai-client:hover { transform: none; }
 }
 }
+
+/* The active item's background is darker, so its description is drawn in full. */
+.nav-item.active .nav-desc { opacity: 1; }

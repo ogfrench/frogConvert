@@ -75,6 +75,20 @@ describe("FrogsworthWidget - slot placement", () => {
         vi.useRealTimers();
     });
 
+    it("reads a quip out only when it was asked for", () => {
+        vi.useFakeTimers();
+        mockMatchMedia(false);
+        mount();
+        const bubble = () => document.querySelector(".frogsworth-bubble")!;
+        flushSync(() => { vi.advanceTimersByTime(16_000); });
+        expect(bubble().getAttribute("aria-live")).toBe("off");
+        flushSync(() => { vi.advanceTimersByTime(10_000); });
+        flushSync(() => document.querySelector<HTMLElement>(".frogsworth-widget")!.click());
+        expect(bubble().getAttribute("aria-live")).toBe("polite");
+        flushSync(() => root.unmount());
+        vi.useRealTimers();
+    });
+
     it("moves widget into slot when matchMedia changes to mobile", () => {
         const { mql, listeners } = mockMatchMedia(false);
         mount();

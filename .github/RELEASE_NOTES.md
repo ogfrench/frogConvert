@@ -13,6 +13,10 @@ automatically, so do not paste one here.
 
 - **WebP in Safari and other WebKit browsers:** converting to WebP no longer saves a PNG named `.webp`.
 - **PDF editor:** Delete, Escape and undo keys no longer act on it while another screen is shown.
+- **Compress:** tapping a file type tab no longer opens the file picker.
+- **Offline:** Compress works on a first visit, and says so when an engine has not been downloaded yet.
+- **Phones and accessibility:** the menu closes after picking a tool, narrow screens show Organize pages clear of their buttons, and screen readers hear added files.
+- **Docs:** links inside the in-app documentation open the right page.
 
 ---
 

@@ -7,6 +7,7 @@ import { initTheme } from "../components/TopBar/theme.ts";
 import { DocsApp } from "./DocsApp.tsx";
 import { docsBuild, docView, sidebarOpen, type NavDoc } from "./docsView.ts";
 import { buildToc } from "./toc.ts";
+import { docLink } from "./links.ts";
 import { followTheme } from "./theme.ts";
 import { rerenderMermaid } from "./mermaid-renderer.ts";
 import { enhanceDoc } from "./enhance.ts";
@@ -18,6 +19,8 @@ import { initStaleShellRecovery } from "../pwa/staleShell.ts";
 initStaleShellRecovery();
 
 const NAV_DOCS = import.meta.env.VITE_NAV_DOCS as unknown as NavDoc[];
+/** The documents that live at the repository root rather than in docs/. */
+const ROOT_DOCS = ['README.md', 'CHANGELOG.md', 'SECURITY.md', 'AGENTS.md', 'SUBMODULES.md'];
 
 flushSync(() => hydrateRoot(document.getElementById('docs-app')!, createElement(DocsApp, { onSelect: loadDoc }), {
   onRecoverableError: e => console.warn('[docs] recovered while hydrating:', e),
@@ -52,6 +55,20 @@ async function loadDoc(filename: string) {
     // wait for a ~600 KB highlighter.
     flushSync(() => docView.set({ ...doc, state: 'ready', html }));
     const docBody = document.getElementById('doc-body')!;
+
+    // In-repo links are written for GitHub: open ours here, send the rest there.
+    const known = NAV_DOCS.map(d => d.file);
+    docBody.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(a => {
+      const link = docLink(a.getAttribute('href')!, filename, known, ROOT_DOCS);
+      if (!link) return;
+      if ('url' in link) { a.href = link.url; return; }
+      a.href = `#${link.doc}`;
+      a.addEventListener('click', e => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        void loadDoc(link.doc).then(() => document.getElementById(link.anchor)?.scrollIntoView());
+      });
+    });
 
     // Open external links in new tab
     docBody.querySelectorAll<HTMLAnchorElement>('a[href^="http://"], a[href^="https://"]').forEach(a => {
