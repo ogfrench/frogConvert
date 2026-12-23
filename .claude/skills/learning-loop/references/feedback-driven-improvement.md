@@ -74,9 +74,6 @@ no default scheduled improver, continuous feedback ingestion or self-modifying
 agent in this package; those require a separate authorized implementation and
 their own permission, cost, evaluation and rollback design.
 
-**Source pattern:** [How Warp builds self-improving agents on Claude](https://claude.com/resources/articles/how-warp-builds-self-improving-agents-on-claude),
-published August 26, 2026. Its case study motivates feedback collection and
-skill PRs, but is not proof that this repository's agents have improved.
 
 ## Replay consequential incidents
 
@@ -93,7 +90,7 @@ show no material regression. Never transfer private source or PR traces here.
 ## Retire redundant guidance
 
 After material model or host upgrades, review frequently loaded instructions,
-overlapping plugins and costly delegation. Use the existing [research standards](https://github.com/ogfrench/fpe-agentic-workflow/blob/main/docs/research/README.md).
+overlapping plugins and costly delegation. Use matched, reproducible evaluation with frozen task inputs and explicit grading.
 Compare matched native and component-enabled tasks, with negative cases, quality,
 and cost per successful task. Preserve mandatory permissions, security policy and
 required verification in every arm; model compliance is not enforcement.

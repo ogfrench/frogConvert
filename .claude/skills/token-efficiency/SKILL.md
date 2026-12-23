@@ -23,7 +23,7 @@ just the price of a model call. Start with one agent and load skills on demand;
 
 ## Keep context lean
 
-- Start with a focused search in the main loop. Use a bounded Explore agent only when
+- Start with a focused search in the main loop. Use bounded delegated exploration only when
   isolated high-volume findings would otherwise crowd out important context.
 - Long logs stay in files. Quote the failing line, not the log.
 - Write a plan once, in a file, and point at it. Do not restate it each turn.
@@ -49,7 +49,7 @@ just the price of a model call. Start with one agent and load skills on demand;
 Rediscovering the environment is the most common waste: where a binary lives, how to start
 the local stack, which helper runs the backend tests, how to reach the server, why a tool
 fails on this machine. The first time one costs more than a turn, write it down where the
-next session reads it: the project's `CLAUDE.md` or a project skill. Put helper
+next session reads it: the canonical project instructions or a project skill. Put helper
 scripts in the repo, not in a session's scratch folder, which the next session cannot see.
 
 

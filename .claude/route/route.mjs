@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { lstatSync } from "node:fs";
 
 export const TIERS = ["small", "medium", "large"];
 
@@ -20,11 +20,19 @@ const FOLLOW_UP_EDIT = /\b(?:and(?: then)?|then)\s+(?:fix|rename|bump|update|rem
 
 const SKILL_REQUEST = /^\s*(?:\$([a-z][a-z0-9-]*)\b|(?:please\s+)?(?:use|invoke|load)\s+(?:the\s+)?`?([a-z][a-z0-9-]*)`?\s+skill\b)/i;
 
+export function localSkillExists(name, root = new URL("../skills/", import.meta.url)) {
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) return false;
+  try {
+    const base = lstatSync(new URL(root.href.replace(/\/$/, ""))), folder = lstatSync(new URL(name, root)), file = lstatSync(new URL(`${name}/SKILL.md`, root));
+    return base.isDirectory() && !base.isSymbolicLink() && folder.isDirectory() && !folder.isSymbolicLink() && file.isFile() && !file.isSymbolicLink();
+  } catch { return false; }
+}
+
 export function route(task, host = "claude") {
   const text = task.text ?? "";
   const request = SKILL_REQUEST.exec(text);
   const requestedSkill = (request?.[1] ?? request?.[2])?.toLowerCase();
-  const explicitSkill = requestedSkill && existsSync(new URL(`../skills/${requestedSkill}/SKILL.md`, import.meta.url))
+  const explicitSkill = requestedSkill && localSkillExists(requestedSkill)
     ? requestedSkill
     : null;
   const touchesShared = task.touchesSharedState || SHARED_STATE.test(text);

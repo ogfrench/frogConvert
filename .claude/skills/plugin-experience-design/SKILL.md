@@ -20,7 +20,7 @@ Treat a plugin as a **task that works on a specific host**, not just a ZIP. Keep
 
 ## Portable capability and source discipline
 
-Use canonical source, accessible data and real host tools separately. An installed plugin is not tool permission. If absent tools or unavailable runtime block a file or render, continue useful work without claiming an artifact; ask only for the missing source. Route specialist skills selectively, including a negative unrelated-task case. See [cross-host standards](../../../../docs/host-capability-standards.md).
+Use canonical source, accessible data and real host tools separately. An installed plugin is not tool permission. If absent tools or unavailable runtime block a file or render, continue useful work without claiming an artifact; ask only for the missing source. Route specialist skills selectively, including a negative unrelated-task case. See the bundled [cross-host standards](references/host-capability-standards.md).
 
 For a setup audit, use the [configuration and drift checklist](references/setup-audit.md) before proposing edits.
 

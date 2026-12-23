@@ -1,7 +1,7 @@
 ---
 id: one-client-payload-builder
 type: practice
-summary: One function builds every client payload, and it strips solutions for every type.
+summary: For quizzes and assessments, use one client-payload builder that strips solutions for every type.
 concern: security
 stack: [any]
 severity: must

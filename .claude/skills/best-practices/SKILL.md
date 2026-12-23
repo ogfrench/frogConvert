@@ -27,5 +27,5 @@ If a topic file cannot be opened, do not retry or re-invoke this skill: use
 `model-delegation` for agent and coordination questions, else answer from the
 evidence at hand and say which topic was unavailable.
 
-A practice here can be wrong for a given repo. A repo's own `CLAUDE.md` wins. To add or
+A practice here can be wrong for a given repo. Follow the repository's canonical agent instructions for project-specific constraints. To add or
 change one, use the `learning-loop` skill: capture a learning first, then curate.

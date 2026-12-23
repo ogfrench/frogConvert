@@ -414,6 +414,6 @@ Use the surrounding conversation when available. If the audience is unclear, lea
 **After**
 > Yes, we can ship today. Across 41,228 requests, 99.4% finished under 400 ms, beating our 99% target.
 
-## Sources
+## Provenance
 
-The patterns draw on Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) and edits to real drafts. [El Attar et al.](https://arxiv.org/abs/2606.04177) and [Rallapalli et al.](https://aclanthology.org/2026.findings-emnlp.1375/) show how much writing signals vary by model and genre.
+See the bundled [provenance and attribution record](README.md). No external instructions are required.
