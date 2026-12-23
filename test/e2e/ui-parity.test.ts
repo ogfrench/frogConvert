@@ -364,13 +364,15 @@ describe.skipIf(!requested || !distBuilt())("UI parity (opt-in: FROG_E2E_PARITY=
         const visible = () => page.evaluate(() => ["convert-card", "pdf-workspace", "compress-workspace"]
             .filter(id => { const e = document.getElementById(id); return !!e && e.offsetParent !== null; }));
         expect(await visible()).toEqual(["convert-card"]);
+        await page.emulateCPUThrottling(20);
         await page.focus("#app-mode-toggle");
         await page.keyboard.press("Enter");
         await page.keyboard.press("ArrowDown");
         await page.keyboard.press("Enter");
         await page.waitForFunction(() => location.pathname === "/pdf");
         expect(await visible()).toEqual(["pdf-workspace"]);
-        expect(await focusId(page)).toBe("app-mode-toggle");
+        // The menu hands focus back a tick after the address changes.
+        await page.waitForFunction(() => document.activeElement?.id === "app-mode-toggle");
         await page.goBack();
         await page.waitForFunction(() => location.pathname === "/convert");
         await sleep(300);
