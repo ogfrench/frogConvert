@@ -10,6 +10,9 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed
+- Colors: the light and dark theme tokens use the standard shadcn zinc values. The dark background is now zinc-950 and the dark card zinc-900. Brand and app-only colors are unchanged.
+
 ## [3.6.1] - 2026-12-23
 
 ### Changed
