@@ -9,6 +9,13 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.6.1
+
+- **WebP in Safari and other WebKit browsers:** converting to WebP no longer saves a PNG named `.webp`.
+- **PDF editor:** Delete, Escape and undo keys no longer act on it while another screen is shown.
+
+---
+
 ## What's new in 3.6.0
 
 - **Rebuilt interface:** the whole app is now built with React and shadcn/ui. It is meant to look and work as before; conversion engines are unchanged. The first load is somewhat larger and slower.
