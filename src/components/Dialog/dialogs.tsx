@@ -3,7 +3,7 @@
  * them. Any code can open one; Radix supplies the focus trap, the layers and
  * the hiding of the page behind.
  */
-import type { ComponentProps, ReactNode } from "react";
+import { useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { createStore } from "../lib/createStore.ts";
@@ -73,7 +73,11 @@ function DialogView({ dialog: d, open }: { dialog: OpenDialog; open: boolean }) 
 /** A dialog that has finished closing is let go: its view can hold whole output files. */
 function forget(run: number): void {
     const { stack, leaving } = store.get();
-    if (leaving.some(d => d.run === run)) store.set({ stack, leaving: leaving.filter(d => d.run !== run) });
+    const gone = leaving.find(d => d.run === run);
+    if (!gone) return;
+    store.set({ stack, leaving: leaving.filter(d => d !== gone) });
+    // React keeps the previous snapshot until the next render, so empty the entry too.
+    gone.view = null;
 }
 
 /** How many dialogs the host still holds, open or closing. */
@@ -94,7 +98,8 @@ function commit(stack: OpenDialog[], leaving: OpenDialog[]): void {
 
 export const isDialogOpen = (id: string): boolean => store.get().stack.some(d => d.id === id);
 
-export const useDialogOpen = (id: string): boolean => useStore(store).stack.some(d => d.id === id);
+/** Subscribes to the answer alone: React keeps what a hook returned, and the whole state holds dialog views. */
+export const useDialogOpen = (id: string): boolean => useSyncExternalStore(store.subscribe, () => isDialogOpen(id), () => false);
 
 /** Open a dialog on top of any others. One already open changes in place and keeps its opener. */
 export function openDialog(id: string, options: DialogOptions): void {

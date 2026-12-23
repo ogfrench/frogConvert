@@ -119,6 +119,11 @@
   background-color: var(--accent);
 }
 
+/* The list scrolls, so a ring drawn outside the row loses its sides. */
+#popup button.type-filter-row:focus-visible {
+  outline-offset: -2px;
+}
+
 .engines-ready-icon {
   width: var(--space-10);
   height: var(--space-10);
