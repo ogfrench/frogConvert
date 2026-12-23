@@ -51,3 +51,30 @@ jobs:
         env:
           FROG_REQUIRE_ELECTRON: "1"
         run: bun x vitest run test/e2e/electron-app.test.ts -t "renders real PDF.js 6 thumbnails"
+
+  # Temporary: one desktop run on Windows and macOS for PR #223.
+  desktop-probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+      - run: |
+          bun install --frozen-lockfile
+          node node_modules/electron/install.js
+      - env:
+          FROG_REQUIRE_ELECTRON: "1"
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: bun x vitest run test/e2e/electron-app.test.ts --reporter=verbose

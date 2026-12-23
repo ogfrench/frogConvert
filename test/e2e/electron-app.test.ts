@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 // `puppeteer`, not `puppeteer-core`: only the former is a declared dependency,
 // and connect() over an existing DevTools endpoint needs nothing core-specific.
 import puppeteer, { type Browser, type Page } from "puppeteer";
-import { spawn, type ChildProcess } from "child_process";
+import { execFileSync, spawn, type ChildProcess } from "child_process";
 import { build } from "vite";
 import fs from "fs";
 import os from "os";
@@ -25,7 +25,9 @@ import { hasFullRegistry, MISSING_DEPS_REASON } from "../helpers/optionalDeps.ts
  * `return` is how the compress e2e stayed red in CI for four runs.
  */
 const ROOT = path.resolve(__dirname, "../..");
-const ELECTRON_BIN = path.join(ROOT, "node_modules/electron/dist/electron");
+const ELECTRON_BIN = path.join(ROOT, "node_modules/electron/dist",
+    process.platform === "win32" ? "electron.exe"
+        : process.platform === "darwin" ? "Electron.app/Contents/MacOS/Electron" : "electron");
 
 function which(cmd: string): boolean {
     const dirs = (process.env.PATH ?? "").split(path.delimiter);
@@ -33,7 +35,8 @@ function which(cmd: string): boolean {
 }
 
 const hasElectron = fs.existsSync(ELECTRON_BIN);
-const hasXvfb = which("xvfb-run");
+const needsXvfb = process.platform === "linux";
+const hasXvfb = !needsXvfb || which("xvfb-run");
 const canRun = hasElectron && hasXvfb && hasFullRegistry;
 // Only ever a *reason to skip*. Written as a plain fallthrough it labelled a
 // perfectly good run "[xvfb-run not on PATH]", which reads as a skipped suite
@@ -65,19 +68,11 @@ describe.skipIf(!canRun)(`Electron desktop app [${WHY}]`, () => {
         });
 
         const profile = fs.mkdtempSync(path.join(os.tmpdir(), "frog-electron-"));
-        proc = spawn("xvfb-run", [
-            "-a", "--server-args=-screen 0 1280x800x24",
-            ELECTRON_BIN, "--no-sandbox",
-            `--user-data-dir=${profile}`,
-            // Port 0, and read back what Chromium chose. A fixed port is a
-            // shared resource: an Electron left behind by an earlier run - CI
-            // logs "Terminate orphan process: (electron)" on the way out - is
-            // still holding it, and `connect` would attach to THAT browser and
-            // drive somebody else's window. Chromium writes the assigned port
-            // to DevToolsActivePort in the profile directory, which is a fresh
-            // temp dir per run, so there is nothing to collide with.
-            "--remote-debugging-port=0", ".",
-        ], { cwd: ROOT, stdio: "ignore", detached: true });
+        const args = ["--no-sandbox", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "."];
+        const options = { cwd: ROOT, stdio: "ignore", detached: true } as const;
+        proc = needsXvfb
+            ? spawn("xvfb-run", ["-a", "--server-args=-screen 0 1280x800x24", ELECTRON_BIN, ...args], options)
+            : spawn(ELECTRON_BIN, args, options);
 
         const portFile = path.join(profile, "DevToolsActivePort");
         const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -139,7 +134,11 @@ describe.skipIf(!canRun)(`Electron desktop app [${WHY}]`, () => {
 
     afterAll(async () => {
         await browser?.disconnect();
-        try { if (proc?.pid) process.kill(-proc.pid); } catch { /* already gone */ }
+        try {
+            if (!proc?.pid) return;
+            if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"]);
+            else process.kill(-proc.pid);
+        } catch { /* already gone */ }
     });
 
     /** Load a route and wait for the app to actually mount on it. */
