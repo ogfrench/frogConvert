@@ -2,6 +2,7 @@ import CommonFormats from '../core/CommonFormats/CommonFormats.ts';
 import type { FileData, FileFormat, FormatHandler } from "../core/FormatHandler/FormatHandler.ts";
 
 import { QOIDecoder, QOIEncoder } from "./qoi-fu-lib/QOI.ts";
+import { canvasEncode } from "./canvasEncode.ts";
 
 class qoiFuHandler implements FormatHandler {
 
@@ -146,12 +147,7 @@ class qoiFuHandler implements FormatHandler {
         this.#canvas.height = height;
         this.#ctx.putImageData(imageData, 0, 0);
 
-        const bytes: Uint8Array = await new Promise((resolve, reject) => {
-          this.#canvas!.toBlob((blob) => {
-            if (!blob) return reject("Canvas output failed.");
-            blob.arrayBuffer().then(buf => resolve(new Uint8Array(buf)));
-          }, outputFormat.mime);
-        });
+        const bytes: Uint8Array = await canvasEncode(this.#canvas, outputFormat.mime);
         const name = inputFile.name.split(".").slice(0, -1).join(".") + "." + outputFormat.extension;
         outputFiles.push({ bytes, name });
 
