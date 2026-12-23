@@ -106,6 +106,8 @@ export function TopBar({ onPickAppMode, onFormatModeChanged }: TopBarProps) {
                                         <Icon key={m} className="top-control-icon" id={APP_MODE_INFO[m].iconId} size={16}
                                             style={m === appMode ? undefined : { display: "none" }}>{APP_MODE_INFO[m].icon}</Icon>
                                     ))}
+                                    <span>{appLabel}</span>
+                                    <span className="app-mode-chevron" aria-hidden="true">▾</span>
                                 </Button>
                             }>
                             {APP_MODES.map(m => (

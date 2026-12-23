@@ -196,11 +196,10 @@
   background-color: var(--accent);
 }
 
-/* --- Square icon controls (theme, app mode, compression) ---
-   One rule rather than three copies: these are the same control in three
+/* --- Square icon controls (theme, compression) ---
+   One rule rather than two copies: these are the same control in two
    places, and drifting apart is the only thing separate rules would buy. */
 #theme-toggle,
-#app-mode-toggle,
 #quality-toggle {
   width: var(--control-size);
   height: var(--control-size);
@@ -218,9 +217,37 @@
 }
 
 #theme-toggle:hover,
-#app-mode-toggle:hover,
 #quality-toggle:hover {
   background-color: var(--accent);
+}
+
+/* The mode switch names where you are and is filled, so the other tools are
+   not hidden behind one more unlabelled icon. Phones use the menu instead. */
+#app-mode-toggle {
+  height: var(--control-size);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-3);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  line-height: var(--leading-none);
+  white-space: nowrap;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+  transition: opacity var(--transition-fast);
+}
+
+#app-mode-toggle:hover {
+  opacity: 0.88;
+}
+
+.app-mode-chevron {
+  font-size: 0.65rem;
 }
 
 /* The format filter is Converter-only - there is no target format to filter
