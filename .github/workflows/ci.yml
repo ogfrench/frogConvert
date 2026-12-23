@@ -340,6 +340,24 @@ jobs:
             -v "$PWD/docker/nginx/security-headers.conf:/etc/nginx/snippets/security-headers.conf:ro" \
             nginx:stable-alpine nginx -t
 
+      # A redirect that names a host drops the published port, so /convert
+      # behind "8080:80" went to port 80.
+      - name: Directory redirects keep the published port
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/site/convert"
+          echo ok > "$RUNNER_TEMP/site/convert/index.html"
+          docker run -d --name redirects -p 127.0.0.1:8080:80 \
+            -v "$PWD/docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$PWD/docker/nginx/security-headers.conf:/etc/nginx/snippets/security-headers.conf:ro" \
+            -v "$RUNNER_TEMP/site:/usr/share/nginx/html:ro" \
+            nginx:stable-alpine
+          location=$(curl -sS --retry 10 --retry-all-errors --retry-delay 1 -D - -o /dev/null \
+            http://127.0.0.1:8080/convert | tr -d '\r' | sed -n 's/^Location: //p')
+          docker rm -f redirects
+          echo "Location: $location"
+          test "$location" = "/convert/"
+
   # xlsx is installed from `@e965/xlsx`, an npm republish of SheetJS, because
   # SheetJS self-hosts from 0.19 onward and a restricted network cannot reach
   # cdn.sheetjs.com - which left `bun install` silently succeeding without the
