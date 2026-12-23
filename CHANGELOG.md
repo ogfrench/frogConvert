@@ -16,14 +16,13 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 - Compress: tapping a file type tab only selects it and narrows the next browse; it no longer opens the file picker.
 
 ### Fixed
+- Converting to WebP in Safari and other WebKit browsers no longer saves a PNG named `.webp`; another engine writes a real WebP.
+- Delete, Escape and undo keys no longer act on the PDF editor while another screen is shown.
 - The phone menu closes once a tool is picked, and narrow phones show Organize pages below the rotate and delete buttons.
 - Offline: Compress works on a first visit, and says so when an engine has not been downloaded yet.
 - A damaged or uncompressible batch is no longer titled "File compressed!".
 - Links inside the in-app docs open the right page.
 - Screen readers hear added files, and no longer hear unprompted mascot quips; upload zones and file cards no longer nest buttons.
->>>>>>> origin/master
-- Converting to WebP in Safari and other WebKit browsers no longer saves a PNG named `.webp`; another engine writes a real WebP.
-- Delete, Escape and undo keys no longer act on the PDF editor while another screen is shown.
 
 ## [3.6.0] - 2026-12-23
 
