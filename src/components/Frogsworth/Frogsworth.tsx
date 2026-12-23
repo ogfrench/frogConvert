@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import "./FrogsworthWidget.css";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { clsx } from "clsx";
@@ -92,14 +93,14 @@ function FrogsworthWidget({ getContext }: { getContext: () => Context }) {
     );
 }
 
-/** In the page above the footer on a small screen, floating in the corner otherwise. */
+/** In the page above the footer on a small screen, otherwise floating and last in the document, as tabbed to. */
 export function Frogsworth({ getContext }: { getContext: () => Context }) {
     const small = useSmallScreen();
     const widget = <FrogsworthWidget getContext={getContext} />;
     return (
         <>
             <div id="frogsworth-slot">{small === true && widget}</div>
-            {small === false && widget}
+            {small === false && createPortal(widget, document.body)}
         </>
     );
 }

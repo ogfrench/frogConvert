@@ -190,6 +190,13 @@ describe.skipIf(!requested || !distBuilt())("UI parity (opt-in: FROG_E2E_PARITY=
         await page.close();
     }, 180_000);
 
+    it("tab order: the floating frog comes after the footer links", async () => {
+        const { page } = await openPdf([A], "frog-order", "organize");
+        expect(await page.evaluate(() => !!(document.querySelector("footer a")!
+            .compareDocumentPosition(document.querySelector(".frogsworth-widget")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+        await page.close();
+    }, 180_000);
+
     it("pdf: switching mode and back keeps files, order and tab", async () => {
         const { page } = await openPdf([A], "mode-switch", "organize");
         await page.$eval('.ws-page-card[data-page-idx="0"] .ws-page-delete', b => (b as HTMLElement).click());
