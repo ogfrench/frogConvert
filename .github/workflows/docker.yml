@@ -105,6 +105,23 @@ jobs:
               ;;
             *) exit 1 ;;
           esac
+          check_jobs() {
+            jq -e --arg sha "$SOURCE_SHA" --arg run "$RUN_ID" --arg attempt "$RUN_ATTEMPT" --arg expected "$1" '
+              . as $pages |
+              def exact($name; $conclusion):
+                [$pages[].jobs[] | select(.name == $name)] |
+                length == 1 and .[0].status == "completed" and .[0].conclusion == $conclusion and
+                .[0].head_sha == $sha and (.[0].run_id|tostring) == $run and (.[0].run_attempt|tostring) == $attempt;
+              def complete:
+                ($pages | type == "array" and length > 0) and
+                ($pages[0].total_count == ([$pages[].jobs[]] | length));
+              complete and all(["build", "verify", "nginx", "xlsx-provenance"][]; exact(.; $expected)) and
+              (if $expected == "skipped" then
+                exact("sync-scope"; "success") and
+                ([$pages[].jobs[] | select(.name == "sync-scope") | .steps[] | select(.name == "Verified managed sync (no publication)")] |
+                 length == 1 and .[0].status == "completed" and .[0].conclusion == "success")
+              else true end)' <<< "$jobs" >/dev/null
+          }
           if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$RUN_NAME" == CI ]]; then
             workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml" --jq '.id')
             [[ "$workflow_id" =~ ^[1-9][0-9]*$ ]] || exit 1
@@ -115,21 +132,36 @@ jobs:
                 (.run_attempt|tostring) == $attempt and .head_sha == $sha and .head_branch == "master" and
                 .event == "push" and .status == "completed" and .conclusion == "success" and
                 (.repository.id|tostring) == $repo and (.head_repository.id|tostring) == $repo' >/dev/null
-            marker=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" |
-              jq -er --arg sha "$SOURCE_SHA" --arg run "$RUN_ID" --arg attempt "$RUN_ATTEMPT" '
+            jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100")
+            if check_jobs skipped; then
+              echo "Verified managed sync; no application build or publication."
+              exit 0
+            fi
+            check_jobs success || { echo "::error::Full application CI proof missing"; exit 1; }
+            marker=$(jq -er --arg sha "$SOURCE_SHA" --arg run "$RUN_ID" --arg attempt "$RUN_ATTEMPT" '
                 [.[].jobs[] | select(.name == "build")] |
                 select(length == 1 and .[0].status == "completed" and .[0].conclusion == "success" and
                   .[0].head_sha == $sha and (.[0].run_id|tostring) == $run and (.[0].run_attempt|tostring) == $attempt) |
                 [.[0].steps[] | select(.name == "Docker publication scope approved")] |
                 select(length == 1 and .[0].status == "completed") | .[0].conclusion |
-                select(. == "success" or . == "skipped")')
+                select(. == "success" or . == "skipped")' <<< "$jobs")
             if [[ "$marker" == skipped ]]; then
               echo "No verified Docker-relevant changes; no publication."
               exit 0
             fi
           else
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SOURCE_SHA&event=push&branch=master&per_page=1" --jq '.workflow_runs[0] | if . == null then "none" else [.head_sha,.head_branch,.event,.status,(.conclusion // "pending")] | join(" ") end')
-            [[ "$run" == "$SOURCE_SHA master push completed success" ]] || exit 1
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SOURCE_SHA&event=push&branch=master&per_page=1" |
+              jq -er --arg sha "$SOURCE_SHA" --arg repo "$GITHUB_REPOSITORY_ID" '
+                .workflow_runs[0] |
+                select(.path == ".github/workflows/ci.yml" and .name == "CI" and
+                  .head_sha == $sha and .head_branch == "master" and .event == "push" and
+                  .status == "completed" and .conclusion == "success" and
+                  (.repository.id|tostring) == $repo and (.head_repository.id|tostring) == $repo and
+                  (.id|tostring|test("^[1-9][0-9]*$")) and (.run_attempt|tostring|test("^[1-9][0-9]*$"))) |
+                [.id, .run_attempt] | @tsv')
+            read -r RUN_ID RUN_ATTEMPT <<< "$run"
+            jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100")
+            check_jobs success || { echo "::error::Full application CI proof required; rerun all CI jobs on the accepted master commit."; exit 1; }
           fi
           printf 'sha=%s\nalias=%s\n' "$SOURCE_SHA" "$alias" >> "$GITHUB_OUTPUT"
       - id: image
