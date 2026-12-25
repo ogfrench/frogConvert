@@ -46,9 +46,9 @@ Put each kind of state in the one place built for it, at the moment it changes:
 | Where things are | canonical repository instructions or the tracker: worktree paths, branches, checks |
 | Derived artifacts | source revision, approved exceptions, output checks; preserve the last accepted version |
 
-When a PR exists, keep its description authoritative for the current work. An issue tracks
-broader scope and follow-ups, not a competing copy of the PR's status. Update the checklist
-as steps finish, fail, or change; do not defer updates until the end of a session.
+The PR description is the shared execution and orchestration record. Issues own scope and
+follow-ups, not duplicate status. Keep current head, writer, next action, blockers and
+proof legible; replace stale status at checkpoints and preserve historical evidence by link.
 
 ## PR-first execution checklist
 
