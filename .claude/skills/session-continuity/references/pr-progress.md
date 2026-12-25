@@ -1,6 +1,6 @@
 # PR progress and handover
 
-The **PR description is the live execution record** for that change. Issues own broader
+The **PR description is the live execution and orchestration record** for that change. Issues own broader
 outcomes, decisions and independent follow-up work. A separate plan file can hold longer
 exploration, but must point to the PR; do not maintain two conflicting task checklists.
 
@@ -20,8 +20,15 @@ On a fresh conversation or host switch, use [recovery and host adapters](recover
 ## Working PR description
 
 ```md
+## Current coordination
+- State: [implemented / locally tested / CI green / host tested / deployed / released]
+- Head: [full commit SHA]; last reconciled: [date and CI/review state]
+- Current writer / tracker owner: [owner and authorized scope]
+- Next: [one unblocked action, owner, dependency or waiting condition]
+- Blockers / review / authorization: [unresolved work, required reviewer/decision]
+
 ## Outcome and scope
-[Observable result and affected user journey; non-goals]
+[Observable result, why, affected user journey and non-goals]
 
 ## Execution checklist
 - [ ] Implement [specific outcome and owning path]
@@ -31,20 +38,23 @@ On a fresh conversation or host switch, use [recovery and host adapters](recover
 - [ ] Check security/privacy, review threads and release gates
 
 ## Evidence
-- Head: [full commit SHA] | Environment: [where]
-- Passed: [exact command or observed journey, link to run/artifact]
-- Failed / blocked / not run: [what and why, never a pass]
-- UI / host checks: [actual environment, screenshot/build or unavailable]
+- Current: [command or journey, result, environment, exact revision and link]
+- Failed / blocked / not run: [what, why, next action; never a pass]
+- Host / UI / rollout: [actual evidence or explicit gap]
+- Historical: [links to important superseded proof or decisions, if relevant]
 
-## Handover
-- State: [implemented / locally tested / CI green / host tested / deployed / released]
-- Next: [one next action, owner, dependency]
-- Open: [risks, unresolved reviews, decisions, rollback or migration if relevant]
-- Checked against live PR/head: [date and head SHA]
+## Handover (when changing writers)
+- Outgoing writer stopped / incoming writer accepted: [verified state]
+- Scope and stop condition: [limits, dependencies, recovery or rollback if relevant]
 ```
 
 The template is a starting point, not a mandatory ritual for trivial changes. Keep
 three to seven meaningful outcome/proof items when possible, and expand for risky work.
+
+Put current coordination first: a new agent should be able to identify who is
+responsible, what the next action is, what is blocked and where the evidence lives
+without reading the whole discussion. The PR is a status snapshot, not an atomic
+lock or a chronological diary.
 
 ## Checkpoint protocol
 
@@ -59,6 +69,16 @@ three to seven meaningful outcome/proof items when possible, and expand for risk
 - Keep blocked/failed items unchecked, explain the cause and next action. If work
   is explicitly deferred, link a newly owning issue and say whether this blocks
   the PR. Never relabel an unresolved release blocker as a harmless follow-up.
+- Replace stale status in place. Consolidate duplicate boxes and remove superseded
+  progress entries from the active checklist after preserving significant decisions,
+  failures and proof in linked comments, runs, artifacts or the project decision log.
+  Label older evidence by revision and why it was superseded; never let a historical
+  green result look like current proof. Do not delete, hide or resolve genuine review
+  feedback merely to make the description shorter. Keep unresolved blockers visible.
+- At handover, edit for legibility: current outcomes, owners, exact evidence, blockers
+  and next action above historical detail. Link to evidence rather than pasting logs;
+  use a collapsed history only when useful. Preserve enough durable evidence for
+  rollback/accountability and avoid hard word limits or a second tracker.
 - Do not overwrite another agent's newer PR description. Re-read and merge edits;
   in parallel work, choose one PR-status owner or partition PRs.
 - Review feedback is work: link the thread, address it, update proof, then resolve
@@ -73,7 +93,11 @@ Workers report through the existing authorized task channel or PR, with a compac
 update: task/owner, base SHA, writable scope, result status, commit or evidence,
 blocker/question and next action. Keep confidential data in its owning project.
 Only the designated tracker owner reconciles the authoritative checklist; a
-worker report is a claim until its diff and proof have been inspected.
+worker report is a claim until its diff and proof have been inspected. If multiple
+workers are actually active, record their disjoint writable scope, base revision,
+owner, state and next handoff in a short table in the PR rather than copying all
+reports into its body. A blocked or completed worker must not appear active.
+Coordinate via comments or the authorized task channel, not competing PR edits.
 
 Consolidate genuine decisions for the user, including recommendation, trade-off
 and affected scope. Record the answer and date in the project-owned decision
