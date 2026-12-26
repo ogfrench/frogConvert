@@ -42,17 +42,15 @@ final-head proof. Release only if authorized; stop.
 1. **Orient.** Read objectives, permissions, source, tests, instructions and
    active work. Confirm scope and dependencies. Prefer observed behavior to docs.
 2. **Plan proportionately.** Use `test-strategy` to define acceptance, negative
-   cases and independent proof. For consequential work, verify access to critical
-   hosts or inputs early; record what a substitute proves and what remains
-   unverified. For multi-step work, start and resume from one checklist (in the PR
+   cases and independent proof. For consequential work, verify critical host/input
+   access and identify costly remote checks early; record substitute proof limits. For multi-step work, start and resume from one checklist (in the PR
    once open). Take the top unblocked item through proof. Skip it for routine work.
 3. **Implement deliberately.** Read owning code, dependencies and tests; fix root
    causes, add a focused regression and use the existing stack. Avoid unrelated
    refactors or framework changes. Look first for an existing repo solution,
    then a standard-library or platform feature, then an installed dependency.
-   Add code or dependencies only when none fully solves the task. Before
-   minimizing the diff, trace affected callers, exports, configs and fixtures;
-   update the affected pieces together and keep required checks and safeguards.
+   Add code/dependencies only if none suffices. Before shrinking the diff, trace
+   callers, exports, configs and fixtures; update together, preserving required checks.
    Retrieve relevant guidance on demand:
    `best-practices`, `product-passport` for features, `architecture-gardener` for
    structural defects and `visual-loop` for visual work. For derived outputs,
@@ -63,7 +61,9 @@ final-head proof. Release only if authorized; stop.
    repeat the same user journey or artifact after editing. Use test-strategy for
    proportionate test selection and session-continuity for
    [before/after evidence](../session-continuity/references/before-after-proof.md).
-   Use test preflight and affected CI.
+   Run local focused checks and preflight; batch cohesive tested changes before pushing.
+   If local checks are unavailable, use the smallest sufficient remote check.
+   Freeze the candidate for required full exact-head acceptance (`actions-cost`).
    Test changed behavior, negative paths and meaningful real
    journeys in an isolated environment. Distinguish static inspection, local tests,
    CI, host acceptance, deployed and production-verified. Investigate failed checks
@@ -78,7 +78,7 @@ final-head proof. Release only if authorized; stop.
    At handoff or a material change, record the next action and any blocker.
    Reopen stale proof. Inspect the final diff, changed scope,
    CI and review threads; use an independent reviewer when risk warrants it.
-   Classify findings as blockers or deferred; update affected map or state `map unchanged`.
+   Classify blockers or deferrals; update the map or state `map unchanged`.
 6. **Finish or hand off truthfully.** Merge, release, deploy or close issues only if
    authorized and the actual gates pass. Otherwise preserve work in a reviewable
    branch and put a precise next action, owner, blocker and proof gap in the PR.
@@ -87,10 +87,11 @@ final-head proof. Release only if authorized; stop.
 
 ## Recovery and limits
 
-- Before retrying, diagnose from job logs or, if no jobs ran, check billing,
-  policy, permissions and scheduling. Do independent work, wait on a named run,
-  or checkpoint the missing input and next action, then pause. Resume on new
-  evidence or input, not another unchanged check-in.
+- Before triggering CI, reconcile existing runs for the current head. Reuse an
+  applicable in-flight run; diagnose failures from logs or check billing, policy,
+  permissions and scheduling if no jobs ran. Do independent work, wait on that
+  named run, or checkpoint the blocker and pause. Retry only with new evidence
+  or corrected inputs, not unchanged polling.
 - Keep one writer on the PR branch. Isolate parallel changes and verify reports.
   Verify shared contracts and behavior after integrating their changes at the final head.
 - This skill does not grant repository access, credentials, production privileges,
@@ -98,6 +99,5 @@ final-head proof. Release only if authorized; stop.
 
 ## Final answer contract
 
-State the exact outcome and links; what was changed; which commands, environments and
-revisions were **actually** verified; unresolved risks; whether code was merged,
-installed, deployed or released; and the next step if anything is unfinished.
+Report changes and links, **actual** commands, environments and revisions verified,
+risks, merge/install/deploy/release state, and the next unfinished action.

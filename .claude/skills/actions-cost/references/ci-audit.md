@@ -22,7 +22,7 @@ For each workflow record:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Example lint | PR and default-branch push | validate | Ubuntu | 1 | 6 | 30 + 8 merges | yes |
 
-**Formula (assumes per-job rounding up; confirm on the usage report):** sum over runner jobs of `ceil(elapsed_minutes) × unit_rate`, subject to
+**Formula (per-job rounding up; reconcile against the usage report):** sum over runner jobs of `ceil(elapsed_minutes) × unit_rate`, subject to
 the account's included usage and the runner's eligibility. Multiple jobs in one
 workflow are summed. An estimate of saving from removing a duplicate push:
 `merges/month × sum(ceil(minutes/job) × rate)` if every merge used to trigger it.
@@ -104,7 +104,11 @@ Use a different group for slow, manually or label-triggered one-shot tests.
 Do **not** let a `labeled` event that skips its job cancel a running suite.
 Deployment, image push, scheduled maintenance and database migration generally
 need their own serial, noncanceling groups. Verify status contexts after canceled
-runs before enabling required checks.
+runs before enabling required checks. Audit whether unrelated label events start
+a required workflow or replace its accepted status. If no intended consumer uses
+labels, remove that event from the workflow; otherwise isolate intended label
+triggers and preserve their required or optional checks. Test draft, ready, synchronize,
+related/unrelated labels, stale and cancelled events before enforcing the change.
 
 For expensive optional E2E, consider `pull_request` events
 `[opened, ready_for_review, labeled]` plus a strict job `if:` for not-draft,
@@ -122,6 +126,12 @@ is required, trigger again on the latest head or use merge-queue verification.
   both the skip case and shared-input/unknown cases before changing enforcement.
   When a gate mirrors workflow path filters, test parity against the actual
   declarations and cover shared inputs and rename/delete cases.
+- If fast iteration is dominated by a few slow tests, measure individual durations
+  and move only proven slow files into the existing exhaustive complement. Compare
+  baseline and candidate test inventory, require disjoint fast/slow sets whose union
+  equals the full suite (including separate required shards), and check actual
+  enumeration and unexpected skips. Measure equivalent fast and final runs; faster
+  draft feedback must not reduce final coverage.
 - Shard a measured bottleneck by stable test IDs or historical durations. Verify
   all expected tests appear exactly once, nonempty shards and unique result names;
   use fail-fast deliberately and require every expected shard at the final SHA.
@@ -177,8 +187,13 @@ is required, trigger again on the latest head or use merge-queue verification.
 
 ## Cache, timeout, matrix, and artifact checklist
 
-- Profile each job step and find CPU work versus idle polling/retries. Reduce
-  repeated dependency installs and ensure the cache key includes lockfiles.
+- Profile each job step and find CPU work versus idle polling/retries. A paid
+  runner sleeping while other checks finish wastes compute. Prefer native `needs`
+  dependencies in the same workflow or reviewed reusable jobs; use a final
+  fail-closed aggregate on all applicable results, starting only when dependencies
+  finish. Preserve final SHA, trigger identity, trust and independent checks; do not
+  replace polling with privileged cross-workflow triggers without security review.
+  Reduce repeated dependency installs and key caches to lockfiles.
 - Matrix cost is the **sum of all matrix jobs**. Assess architectures/versions
   that genuinely need per-PR coverage versus a slower scheduled/on-demand pass.
 - Share built output via uploaded artifacts; keep build and publish permissions
@@ -225,8 +240,10 @@ is required, trigger again on the latest head or use merge-queue verification.
   for intermediate commits; use focused E2E during iteration.
 - When full E2E is a required merge gate, run the **complete suite on the exact
   final PR head SHA**. A targeted subset does not certify a full suite.
-- New commits invalidate head-specific checks. Verify the latest SHA, actual
-  successful check conclusions, reviews and mergeability before merging.
+- New commits invalidate head-specific checks. Before dispatching, inspect the
+  existing run for the current SHA, event and scope. Wait for applicable in-flight
+  checks; do not rerun an unchanged failure. Verify actual successful check
+  conclusions, reviews and mergeability before merging.
 - Monitoring and status polling must be read-only. Do not trigger workflows,
   make commits or merge from monitoring without authorization.
 - Never drop mandatory test, security or release gates to save minutes.
