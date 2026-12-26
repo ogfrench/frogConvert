@@ -84,12 +84,42 @@ jobs:
         # CI may still be running when a release is dispatched straight after a
         # merge, so wait for it rather than fail early (CI takes ~8 minutes).
         run: |
+          set -euo pipefail
           for attempt in $(seq 1 60); do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=1" \
-              --jq '.workflow_runs[0] | if . == null then "none" else "\(.status) \(.conclusion) \(.html_url)" end')
+            ci=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=master&per_page=1")
+            run=$(jq -r '.workflow_runs[0] | if . == null then "none" else "\(.status) \(.conclusion) \(.html_url)" end' <<< "$ci")
             echo "CI on $SHA: $run"
             case "$run" in
-              "completed success "*) exit 0 ;;
+              "completed success "*)
+                identity=$(jq -er --arg sha "$SHA" --arg repo "$GITHUB_REPOSITORY_ID" '
+                  .workflow_runs[0] |
+                  select(.path == ".github/workflows/ci.yml" and .name == "CI" and
+                    .head_sha == $sha and .head_branch == "master" and .event == "push" and
+                    .status == "completed" and .conclusion == "success" and
+                    (.repository.id|tostring) == $repo and (.head_repository.id|tostring) == $repo and
+                    (.id|tostring|test("^[1-9][0-9]*$")) and (.run_attempt|tostring|test("^[1-9][0-9]*$"))) |
+                  [.id, .run_attempt] | @tsv' <<< "$ci")
+                read -r run_id run_attempt <<< "$identity"
+                jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/attempts/$run_attempt/jobs?per_page=100")
+                jq -e --arg sha "$SHA" --arg run "$run_id" --arg attempt "$run_attempt" --arg expected success '
+                  . as $pages |
+                  def exact($name; $conclusion):
+                    [$pages[].jobs[] | select(.name == $name)] |
+                    length == 1 and .[0].status == "completed" and .[0].conclusion == $conclusion and
+                    .[0].head_sha == $sha and (.[0].run_id|tostring) == $run and (.[0].run_attempt|tostring) == $attempt;
+                  def complete:
+                    ($pages | type == "array" and length > 0) and
+                    ($pages[0].total_count == ([$pages[].jobs[]] | length));
+                  complete and all(["build", "verify", "nginx", "xlsx-provenance"][]; exact(.; $expected)) and
+                  (if $expected == "skipped" then
+                    exact("sync-scope"; "success") and
+                    ([$pages[].jobs[] | select(.name == "sync-scope") | .steps[] | select(.name == "Verified managed sync (no publication)")] |
+                     length == 1 and .[0].status == "completed" and .[0].conclusion == "success")
+                  else true end)' <<< "$jobs" >/dev/null || {
+                  echo "::error::Full application CI proof required; rerun all CI jobs on the accepted master commit."
+                  exit 1
+                }
+                exit 0 ;;
               completed*) echo "::error::CI did not pass on $SHA: $run"; exit 1 ;;
               none) [ "$attempt" -ge 6 ] && { echo "::error::No CI run on master for $SHA. Release only commits that went through master CI."; exit 1; } ;;
             esac

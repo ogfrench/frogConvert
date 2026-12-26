@@ -7,13 +7,14 @@ import { describe, expect, it } from "vitest";
 
 const workflow = readFileSync(resolve(process.cwd(), ".github/workflows/docker.yml"), "utf8");
 const ciWorkflow = readFileSync(resolve(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+const electronWorkflow = readFileSync(resolve(process.cwd(), ".github/workflows/electron.yml"), "utf8");
 const sha = "a".repeat(40);
 const other = "b".repeat(40);
 const digest = "sha256:" + "1".repeat(64);
 const different = "sha256:" + "2".repeat(64);
 
 function script(name: string): string {
-  const lines = (name === "Classify exact master push for Docker" ? ciWorkflow : workflow).split("\n");
+  const lines = (name === "Classify exact master push for Docker" ? ciWorkflow : name === "CI passed on this commit" ? electronWorkflow : workflow).split("\n");
   const marker = lines.findIndex((line) => line.trim().replace(/^- /, "") === "name: " + name);
   if (marker < 0) throw new Error("Missing step: " + name);
   const start = lines.findIndex((line, i) => i > marker && line.trim() === "run: |");
@@ -35,6 +36,7 @@ const base = {
   GITHUB_EVENT_NAME: "workflow_dispatch",
   GITHUB_REF: "refs/heads/master",
   SOURCE_SHA: sha,
+  SHA: sha,
   MASTER: sha,
   OTHER: other,
   TAGOBJ: "c".repeat(40),
@@ -84,7 +86,14 @@ const preflightMock = String.raw`gh() {
     */git/tags/*) echo "commit $SOURCE_SHA" ;;
     */actions/workflows/ci.yml) echo 789 ;;
     */actions/runs/456) printf "%s\n" "$CI_RUN" ;;
-    */actions/workflows/ci.yml/runs*) case "$CASE" in ci_fail) echo "$SOURCE_SHA master push completed failure";; ci_missing) echo none;; wrong_ci) echo "$OTHER master push completed success";; pr_ci) echo "$SOURCE_SHA master pull_request completed success";; ci_unfinished) echo "$SOURCE_SHA master push in_progress pending";; *) echo "$SOURCE_SHA master push completed success";; esac ;;
+    */actions/workflows/ci.yml/runs*) 
+      if [[ "$CASE" == ci_missing ]]; then echo '{"workflow_runs":[]}'; return; fi
+      jq -c --arg case "$CASE" --arg other "$OTHER" '
+        (if $case == "ci_fail" then .conclusion = "failure"
+         elif $case == "wrong_ci" then .head_sha = $other
+         elif $case == "pr_ci" then .event = "pull_request"
+         elif $case == "ci_unfinished" then .status = "in_progress" | .conclusion = null
+         else . end) | {workflow_runs:[.]}' <<< "$CI_RUN" ;;
     *) return 1 ;;
   esac
 }
@@ -120,6 +129,11 @@ const sourceCases: Case[] = [
 const ciRun = { id: 456, workflow_id: 789, name: "CI", path: ".github/workflows/ci.yml", run_attempt: 1, head_sha: sha, head_branch: "master", event: "push", status: "completed", conclusion: "success", repository: { id: 1167566309 }, head_repository: { id: 1167566309 } };
 const ciJob = { name: "build", conclusion: "success", status: "completed", head_sha: sha, run_id: 456, run_attempt: 1, steps: [{ name: "Docker publication scope approved", status: "completed", conclusion: "success" }] };
 const ciEvent = { GITHUB_EVENT_NAME: "workflow_run", RUN_NAME: "CI", RUN_EVENT: "push" };
+const otherJobs = ["verify", "nginx", "xlsx-provenance"].map(name => ({ ...ciJob, name, steps: [] }));
+const fullJobs = [ciJob, ...otherJobs];
+const scopeJob = { ...ciJob, name: "sync-scope", steps: [{ name: "Verified managed sync (no publication)", status: "completed", conclusion: "success" }] };
+const skippedJobs = [...fullJobs.map(j => ({ ...j, conclusion: "skipped", steps: [] })), scopeJob];
+const jobPages = (jobs: object[], total = jobs.length) => JSON.stringify([{ total_count: total, jobs }]);
 const ciCases: [string, object, object[], Record<string, string>, boolean, boolean][] = [
   ["exact CI marker", ciRun, [ciJob], {}, true, true],
   ["irrelevant push", ciRun, [{ ...ciJob, steps: [{ ...ciJob.steps[0], conclusion: "skipped" }] }], {}, true, false],
@@ -235,7 +249,8 @@ it("keeps the normal PR probe read-only and every publisher dependent on non-PR 
 const linuxShell = process.platform === "linux" ? describe : describe.skip;
 linuxShell("Docker publication trust boundary (local fixtures, no network)", () => {
   it.each(sourceCases)("source gate: %s", (_label, env, allowed) => {
-    const out = execute("Require accepted source and exact master CI", preflightMock, env, allowed);
+    const out = execute("Require accepted source and exact master CI", preflightMock,
+      { ...env, CI_RUN: JSON.stringify(ciRun), CI_JOBS: jobPages(fullJobs) }, allowed);
     if (allowed) {
       expect(out).toContain("sha=" + sha);
       expect(out).toContain(env.GITHUB_EVENT_NAME === "workflow_run" ? "alias=v3.5.13" : "alias=latest");
@@ -244,8 +259,42 @@ linuxShell("Docker publication trust boundary (local fixtures, no network)", () 
 
   it.each(ciCases)("completed CI trust: %s", (_label, run, jobs, extra, allowed, publish) => {
     const out = execute("Require accepted source and exact master CI", preflightMock,
-      { ...ciEvent, ...extra, CI_RUN: JSON.stringify(run), CI_JOBS: JSON.stringify([{ jobs }]) }, allowed);
+      { ...ciEvent, ...extra, CI_RUN: JSON.stringify(run), CI_JOBS: jobPages([...jobs, ...otherJobs]) }, allowed);
     expect(out.includes("alias=latest")).toBe(publish);
+  });
+
+  it.each([
+    ["verified sync", skippedJobs, true],
+    ["missing marker", skippedJobs.slice(0, -1), false],
+    ["wrong scope head", [...skippedJobs.slice(0, -1), { ...scopeJob, head_sha: other }], false],
+    ["duplicate scope", [...skippedJobs, scopeJob], false],
+    ["mixed conclusions", [ciJob, ...skippedJobs.slice(1)], false],
+  ] as [string, object[], boolean][])("scoped master CI: %s", (_label, jobs, allowed) => {
+    const out = execute("Require accepted source and exact master CI", preflightMock,
+      { ...ciEvent, CI_RUN: JSON.stringify(ciRun), CI_JOBS: jobPages(jobs) }, allowed);
+    expect(out).not.toContain("alias=");
+  });
+
+  it.each([
+    ["full", fullJobs, true],
+    ["scoped skip", skippedJobs, false],
+    ["missing", fullJobs.slice(0, -1), false],
+    ["duplicate", [...fullJobs, ciJob], false],
+    ["wrong SHA", [{ ...ciJob, head_sha: other }, ...otherJobs], false],
+    ["wrong attempt", [{ ...ciJob, run_attempt: 2 }, ...otherJobs], false],
+    ["failed", [{ ...ciJob, conclusion: "failure" }, ...otherJobs], false],
+    ["skipped", [{ ...ciJob, conclusion: "skipped" }, ...otherJobs], false],
+  ] as [string, object[], boolean][])("manual Docker and desktop publication require actual full CI: %s", (_label, jobs, allowed) => {
+    const env = { CI_RUN: JSON.stringify(ciRun), CI_JOBS: jobPages(jobs) };
+    const out = execute("Require accepted source and exact master CI", preflightMock, env, allowed);
+    expect(out.includes("alias=latest")).toBe(allowed);
+    execute("CI passed on this commit", preflightMock, env, allowed);
+  });
+
+  it("rejects a truncated full-job listing for both publication gates", () => {
+    const env = { CI_RUN: JSON.stringify(ciRun), CI_JOBS: jobPages(fullJobs, fullJobs.length + 1) };
+    execute("Require accepted source and exact master CI", preflightMock, env, false);
+    execute("CI passed on this commit", preflightMock, env, false);
   });
 
   it.each([

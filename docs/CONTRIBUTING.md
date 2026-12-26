@@ -293,7 +293,7 @@ A release is a version bump merged to master; nothing else is needed.
 2. Merge. When master CI is green, its `release` job sees a version with no tag and dispatches `electron.yml` with `tag=vx.y.z`.
 3. `electron.yml` checks that the tag matches `package.json`, that both notes files cover the version, and that CI passed on that exact commit, then builds Windows, macOS and Linux, and publishes the release only once all three installers are attached.
 
-To re-run a release, dispatch `electron.yml` by hand with the same tag; files on the existing release are replaced. Bun is pinned (`BUN_VERSION` in both workflows) and actions are pinned by commit, so a release builds with what CI tested.
+A verified canonical managed Markdown sync can reuse the preceding full master CI result only when the exact merge, source blobs and successful application jobs are proven. This does not authorize Docker or desktop publication. If full proof on that master commit is needed, rerun **all** jobs of its CI run; subsequent attempts run the full application checks. Manual release recovery still requires matching version, notes, tag and actual full CI proof; published release assets are immutable. Bun is pinned (`BUN_VERSION` in both workflows) and actions are pinned by commit, so a release builds with what CI tested.
 
 ---
 

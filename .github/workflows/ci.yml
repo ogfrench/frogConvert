@@ -19,8 +19,15 @@ concurrency:
 
 jobs:
   sync-scope:
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'fpe-agentic-workflow-sync[bot]' && github.event.pull_request.head.ref == 'chore/fpe-agentic-workflow-sync'
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.user.login == 'fpe-agentic-workflow-sync[bot]' && github.event.pull_request.head.ref == 'chore/fpe-agentic-workflow-sync') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/master' && github.run_attempt == '1' &&
+       startsWith(github.event.head_commit.message, 'Sync FPE Agentic Workflow'))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       fast: ${{ steps.scope.outputs.fast }}
     steps:
@@ -40,18 +47,56 @@ jobs:
             const source = { owner: 'ogfrench', repo: 'fpe-agentic-workflow' };
             const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
             const fail = () => false;
+            const syncPr = pr => pr?.user?.id === 348242644 && pr.user.login === 'fpe-agentic-workflow-sync[bot]' &&
+              pr.head?.repo?.id === 1167566309 && pr.base?.repo?.id === 1167566309 &&
+              pr.base.repo.full_name === 'ogfrench/frogConvert' &&
+              pr.head.ref === 'chore/fpe-agentic-workflow-sync' && pr.base.ref === 'master';
+            async function previousFull(before) {
+              const { owner, repo } = context.repo;
+              const { data } = await github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: 'ci.yml',
+                event: 'push', branch: 'master', head_sha: before, per_page: 20 });
+              const runs = data.workflow_runs;
+              if (!Array.isArray(runs) || !runs.length || runs.length > 20 || data.total_count !== runs.length ||
+                  runs.some(r => !Number.isSafeInteger(r.id) || r.id < 1) || new Set(runs.map(r => r.id)).size !== runs.length) return fail();
+              const run = runs.reduce((latest, r) => r.id > latest.id ? r : latest);
+              if (run.path !== '.github/workflows/ci.yml' || run.name !== 'CI' || run.head_sha !== before ||
+                  run.head_branch !== 'master' || run.event !== 'push' || run.status !== 'completed' || run.conclusion !== 'success' ||
+                  run.repository?.id !== 1167566309 || run.head_repository?.id !== 1167566309 ||
+                  !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return fail();
+              const { data: result } = await github.request('GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}/jobs',
+                { owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100 });
+              if (!Array.isArray(result.jobs) || result.jobs.length > 100 || result.total_count !== result.jobs.length) return fail();
+              const passed = ['build', 'verify', 'nginx', 'xlsx-provenance'].every(name => {
+                const jobs = result.jobs.filter(job => job.name === name);
+                return jobs.length === 1 && jobs[0].head_sha === before && jobs[0].run_id === run.id &&
+                  jobs[0].run_attempt === run.run_attempt && jobs[0].status === 'completed' && jobs[0].conclusion === 'success';
+              });
+              if (passed) core.info(`Verified prior full CI: ${before}, run ${run.id}, attempt ${run.run_attempt}`);
+              return passed;
+            }
             async function verify() {
-              const pr = context.payload.pull_request;
-              if (!pr || pr.user.id !== 348242644 || pr.user.login !== 'fpe-agentic-workflow-sync[bot]' ||
-                  pr.head.repo?.id !== pr.base.repo?.id || pr.base.repo?.full_name !== 'ogfrench/frogConvert' ||
-                  pr.head.ref !== 'chore/fpe-agentic-workflow-sync' || pr.base.ref !== 'master') return fail();
-              const base = pr.base.sha;
-              const head = pr.head.sha;
-              if (![base, head, context.sha].every(sha => test(sha40, sha))) return fail();
-              if (git('rev-list', '--parents', '-n', '1', 'HEAD').trim() !== [context.sha, base, head].join(' ')) return fail();
+              const push = context.eventName === 'push';
+              let base, head;
+              if (push) {
+                const event = context.payload;
+                base = event.before;
+                head = context.sha;
+                if (context.ref !== 'refs/heads/master' || event.ref !== context.ref || event.after !== head ||
+                    event.repository?.id !== 1167566309 || event.repository?.full_name !== 'ogfrench/frogConvert' ||
+                    event.forced !== false || event.created !== false || event.deleted !== false ||
+                    process.env.GITHUB_RUN_ATTEMPT !== '1' || ![base, head].every(sha => test(sha40, sha)) ||
+                    git('rev-list', '--parents', '-n', '1', 'HEAD').trim() !== [head, base].join(' ')) return fail();
+              } else {
+                const pr = context.payload.pull_request;
+                if (context.eventName !== 'pull_request' || !syncPr(pr)) return fail();
+                base = pr.base.sha;
+                head = pr.head.sha;
+                if (![base, head, context.sha].every(sha => test(sha40, sha))) return fail();
+                if (git('rev-list', '--parents', '-n', '1', 'HEAD').trim() !== [context.sha, base, head].join(' ')) return fail();
+              }
               const diff = (end) => git('diff', '--raw', '--no-abbrev', '--no-renames', '-z', base, end, '--');
               const raw = diff(head);
-              if (!raw || raw !== diff(context.sha)) return fail();
+              if (!raw || (!push && raw !== diff(context.sha))) return fail();
               const fields = raw.split('\0');
               if (fields.pop() !== '' || fields.length % 2 !== 0 || fields.length < 4 || fields.length > 120) return fail();
               const before = JSON.parse(git('show', `${base}:${manifestPath}`));
@@ -82,6 +127,15 @@ jobs:
                 const item = await github.rest.repos.getContent({ ...source, ref: revision, path });
                 if (item.data.type !== 'file' || item.data.sha !== blob) return fail();
               }
+              if (push) {
+                const { owner, repo } = context.repo;
+                const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: head, per_page: 100 });
+                if (!Array.isArray(prs) || prs.length !== 1) return fail();
+                const pr = prs[0];
+                if (!syncPr(pr) || pr.state !== 'closed' || !pr.merged_at || pr.merge_commit_sha !== head ||
+                    pr.base.sha !== base || !test(sha40, pr.head.sha)) return fail();
+                return await previousFull(base);
+              }
               return true;
             }
             let fast = false;
@@ -92,6 +146,9 @@ jobs:
             }
             core.setOutput('fast', String(fast));
             if (fast) core.info('Verified canonical managed Markdown sync; app jobs not applicable.');
+      - name: Verified managed sync (no publication)
+        if: github.event_name == 'push' && steps.scope.outputs.fast == 'true'
+        run: echo "Managed Markdown only; application acceptance reused, no publication."
 
   build:
     needs: [sync-scope]
