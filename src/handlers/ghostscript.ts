@@ -42,7 +42,7 @@ import {
  * sidesteps its own resolution entirely and means the 16 MB is downloaded once
  * *and compiled once*, however many PDFs the batch holds.
  *
- * Licensing: Ghostscript is AGPL-3.0. frogConvert is GPL-3.0-or-later, and
+ * Licensing: Ghostscript is AGPL-3.0. fpeconvert is GPL-3.0-or-later, and
  * GPLv3 §13 explicitly permits linking with AGPLv3 code - the combined work is
  * conveyed under the GPL while this component keeps its own §13 obligation.
  * The upstream LICENSE is shipped alongside the binary.

@@ -77,7 +77,7 @@ export function isOffline(): boolean {
 
 /** The one sentence said whenever something failed and there is no network. */
 export const OFFLINE_MESSAGE =
-    "You're offline. frogConvert keeps working without a connection, but each converter downloads once the first time you use it, and this one hasn't been downloaded yet. Reconnect and try again.";
+    "You're offline. fpeconvert keeps working without a connection, but each converter downloads once the first time you use it, and this one hasn't been downloaded yet. Reconnect and try again.";
 
 /** The spreadsheet handler's refusals: the file needs changing, so no other engine helps. */
 export function isSpreadsheetRefusal(text: string): boolean {

@@ -6,7 +6,7 @@ desc: Self-host, Docker, desktop, CLI
 
 # Deployment
 
-How to run frogConvert somewhere other than [frogconvert.xyz](https://frogconvert.xyz). For programmatic access via MCP or REST, see [INTEGRATIONS.md](INTEGRATIONS.md).
+How to run fpeconvert somewhere other than [frogconvert.xyz](https://frogconvert.xyz). For programmatic access via MCP or REST, see [INTEGRATIONS.md](INTEGRATIONS.md).
 
 ## CLI (no repo clone required)
 
@@ -62,7 +62,7 @@ See [INTEGRATIONS.md](INTEGRATIONS.md) for request/response shapes, authenticati
 
 ### Optional: pre-build the format cache
 
-When you first open the page, frogConvert generates the list of supported formats per handler. The console complains about missing caches while this runs. Pre-building `public/cache.json` skips that loading screen on future startups; this is also what the production Docker, Netlify, and Electron builds use.
+When you first open the page, fpeconvert generates the list of supported formats per handler. The console complains about missing caches while this runs. Pre-building `public/cache.json` skips that loading screen on future startups; this is also what the production Docker, Netlify, and Electron builds use.
 
 Automated equivalent:
 

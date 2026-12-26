@@ -65,7 +65,7 @@ async function main() {
 
     const transport = new StdioServerTransport();
     await server.connect(transport);
-    console.error("frogConvert MCP Server running on stdio");
+    console.error("fpeconvert MCP Server running on stdio");
 }
 
 main().catch((err) => {

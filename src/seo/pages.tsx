@@ -133,7 +133,7 @@ function pairPage(
   const toTitle = title(to);
   const path = `/convert/${from}-to-${to}/`;
 
-  const pageTitle = `Convert ${fromTitle} to ${toTitle} in your browser | frogConvert`;
+  const pageTitle = `Convert ${fromTitle} to ${toTitle} in your browser | fpeconvert`;
   const description = `${content.summary} Runs entirely in your browser, so the file is never uploaded.`;
 
   const named = namedEngine(engines);
@@ -151,7 +151,7 @@ function pairPage(
     },
     {
       q: `Is ${fromTitle} to ${toTitle} conversion free?`,
-      a: "Yes, with no account, no watermark and no file limit per day. frogConvert is open source and there is no server cost to recover, because your device does the work.",
+      a: "Yes, with no account, no watermark and no file limit per day. fpeconvert is open source and there is no server cost to recover, because your device does the work.",
     },
     {
       q: `How large a file can I convert?`,
@@ -172,7 +172,7 @@ function pairPage(
     totalTime: "PT1M",
     tool: [{ "@type": "HowToTool", name: "A modern web browser" }],
     step: [
-      { "@type": "HowToStep", name: "Open the converter", text: `Open frogConvert and select ${toTitle} as the output format.`, url: `${path}` },
+      { "@type": "HowToStep", name: "Open the converter", text: `Open fpeconvert and select ${toTitle} as the output format.`, url: `${path}` },
       { "@type": "HowToStep", name: `Add your ${fromTitle} file`, text: `Drop the ${fromTitle} file onto the page, or click to browse. It stays on your device.` },
       { "@type": "HowToStep", name: "Convert and save", text: `Press Convert. The ${toTitle} file is produced locally and downloaded straight from the page.` },
     ],
@@ -191,7 +191,7 @@ function pairPage(
       title: pageTitle,
       description,
       path,
-      crumbs: [{ name: "frogConvert", path: "/" }, { name: "Convert", path: "/convert" }, { name: `${fromTitle} to ${toTitle}`, path }],
+      crumbs: [{ name: "fpeconvert", path: "/" }, { name: "Convert", path: "/convert" }, { name: `${fromTitle} to ${toTitle}`, path }],
       jsonLd: [howTo, faqLd(questions)],
       body,
     }),
@@ -225,7 +225,7 @@ function hubPage(
   const questions = [
     {
       q: `Can I open a ${name} file without installing anything?`,
-      a: `Yes. frogConvert reads ${name} files directly in the browser and converts them to a format you already have software for. Nothing is installed and nothing is uploaded.`,
+      a: `Yes. fpeconvert reads ${name} files directly in the browser and converts them to a format you already have software for. Nothing is installed and nothing is uploaded.`,
     },
     {
       q: `Are my ${name} files uploaded to a server?`,
@@ -234,7 +234,7 @@ function hubPage(
   ];
   if (!writable && readable) {
     questions.push({
-      q: `Can frogConvert create ${name} files?`,
+      q: `Can fpeconvert create ${name} files?`,
       a: `No. ${name} can be read and converted from, but not written. Convert to another format instead.`,
     });
   }
@@ -260,10 +260,10 @@ function hubPage(
     path,
     priority: 0.8,
     html: shell({
-      title: `${name} files: what they are and how to convert them | frogConvert`,
+      title: `${name} files: what they are and how to convert them | fpeconvert`,
       description: `${c.blurb.split(". ")[0]}. Convert ${name} files in your browser, with no upload.`,
       path,
-      crumbs: [{ name: "frogConvert", path: "/" }, { name: "Formats", path: "/formats/" }, { name: name, path }],
+      crumbs: [{ name: "fpeconvert", path: "/" }, { name: "Formats", path: "/formats/" }, { name: name, path }],
       jsonLd: [itemList, faqLd(questions)],
       body,
     }),
@@ -290,10 +290,10 @@ export function formatsIndexPage(graph: FormatGraph): Page {
     path,
     priority: 0.8,
     html: shell({
-      title: "Supported file formats | frogConvert",
-      description: "Every file format frogConvert converts in your browser, grouped by type. No uploads, no account, no server.",
+      title: "Supported file formats | fpeconvert",
+      description: "Every file format fpeconvert converts in your browser, grouped by type. No uploads, no account, no server.",
       path,
-      crumbs: [{ name: "frogConvert", path: "/" }, { name: "Formats", path }],
+      crumbs: [{ name: "fpeconvert", path: "/" }, { name: "Formats", path }],
       jsonLd: [],
       body,
     }),

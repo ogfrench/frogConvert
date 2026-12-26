@@ -35,17 +35,17 @@ export interface GenerateResult {
 const MODES = [
   {
     path: "/convert/",
-    title: "Convert files in your browser, no upload | frogConvert",
+    title: "Convert files in your browser, no upload | fpeconvert",
     description: "Convert between hundreds of file formats without uploading anything. Images, audio, video, documents and archives, all converted locally in your browser.",
   },
   {
     path: "/pdf/",
-    title: "Edit PDFs in your browser, no upload | frogConvert",
+    title: "Edit PDFs in your browser, no upload | fpeconvert",
     description: "Merge, reorder, rotate, extract and watermark PDF pages entirely in your browser. Your PDFs are never uploaded to a server.",
   },
   {
     path: "/compress/",
-    title: "Compress images, audio, video and PDFs locally | frogConvert",
+    title: "Compress images, audio, video and PDFs locally | fpeconvert",
     description: "Make files smaller without changing their format or uploading them. Images, audio, video and PDFs are compressed in your browser.",
   },
 ];

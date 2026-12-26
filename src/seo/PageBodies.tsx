@@ -35,7 +35,7 @@ export function PairBody(p: {
 
       <h2>Why convert {p.fromTitle} without uploading</h2>
       <p>Most online converters take your file, send it to their servers, convert it there and hand back a download link. That means your document sits on someone else's disk, subject to their retention policy and their breaches. It also means you cannot use them offline, and cannot use them at all for anything confidential.</p>
-      <p>{`frogConvert does the conversion in the page itself, with ${p.namedEngine ? p.namedEngine.label : "the conversion engines"}${p.namedEngine && !p.namedEngine.wasm ? "" : " compiled to WebAssembly"}. There is no upload step because there is no server. You can disconnect from the network and it still works.`}</p>
+      <p>{`fpeconvert does the conversion in the page itself, with ${p.namedEngine ? p.namedEngine.label : "the conversion engines"}${p.namedEngine && !p.namedEngine.wasm ? "" : " compiled to WebAssembly"}. There is no upload step because there is no server. You can disconnect from the network and it still works.`}</p>
 
       <h2>About the formats</h2>
       {about(p.from, p.fromTitle, p.fromBlurb)}
@@ -83,7 +83,7 @@ export function HubBody(p: {
       {list(`Convert another format to ${p.name}`, p.inbound)}
 
       <h2>Converting {p.name} files privately</h2>
-      <p>frogConvert runs the conversion engines in your browser as WebAssembly, so a {p.name} file is read, converted and saved without ever being sent anywhere. That matters most for the files people are least willing to upload: contracts, medical records, unreleased work, anything under an NDA.</p>
+      <p>fpeconvert runs the conversion engines in your browser as WebAssembly, so a {p.name} file is read, converted and saved without ever being sent anywhere. That matters most for the files people are least willing to upload: contracts, medical records, unreleased work, anything under an NDA.</p>
       <p>It also means the converter works offline. Once the page has loaded, you can turn off the network and keep converting.</p>
 
       <Faq items={p.questions} />
@@ -97,7 +97,7 @@ export function FormatsIndexBody({ sections }: {
   return (
     <>
       <h1>Supported file formats</h1>
-      <p className="lede">frogConvert reads and writes hundreds of formats, all converted in your browser with no upload. These are the ones people ask for most; the converter itself handles many more.</p>
+      <p className="lede">fpeconvert reads and writes hundreds of formats, all converted in your browser with no upload. These are the ones people ask for most; the converter itself handles many more.</p>
       <p><a className="cta" href="/convert">Open the converter &rarr;</a></p>
 
       <h2>How to read this list</h2>

@@ -6,7 +6,7 @@ desc: Make images, audio, video and PDFs smaller without uploading them
 
 # Compress
 
-frogConvert has three modes: the **Converter**, the **PDF Editor**, and **Compress**. Compress is the "make this file smaller without changing what it is" surface - same format in, same format out. It's frogConvert-original, not part of the [Convert to it!](https://github.com/p2r3/convert) fork.
+fpeconvert has three modes: the **Converter**, the **PDF Editor**, and **Compress**. Compress is the "make this file smaller without changing what it is" surface - same format in, same format out. It's fpeconvert-original, not part of the [Convert to it!](https://github.com/p2r3/convert) fork.
 
 Everything runs locally. Files are never uploaded.
 
@@ -286,4 +286,4 @@ The engine is deliberately separate from the surface, so the Convert card, the C
 
 ## Licensing note
 
-Ghostscript is AGPL-3.0. frogConvert is GPL-3.0-or-later, and GPLv3 §13 explicitly permits combining with AGPLv3 code: the combined work is conveyed under the GPL while the Ghostscript component keeps its own §13 network-use obligation. See the README's licensing section for the full reasoning.
+Ghostscript is AGPL-3.0. fpeconvert is GPL-3.0-or-later, and GPLv3 §13 explicitly permits combining with AGPLv3 code: the combined work is conveyed under the GPL while the Ghostscript component keeps its own §13 network-use obligation. See the README's licensing section for the full reasoning.

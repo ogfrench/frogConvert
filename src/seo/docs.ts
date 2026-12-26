@@ -154,11 +154,11 @@ ${rendered}
       priority: slug ? 0.6 : 0.8,
       noindex: NOINDEX.has(doc.file),
       html: shell({
-        title: `${doc.label} | frogConvert docs`,
-        description: description || `${doc.label}, frogConvert documentation.`,
+        title: `${doc.label} | fpeconvert docs`,
+        description: description || `${doc.label}, fpeconvert documentation.`,
         path,
         crumbs: [
-          { name: "frogConvert", path: "/" },
+          { name: "fpeconvert", path: "/" },
           { name: "Docs", path: "/docs/" },
           ...(slug ? [{ name: doc.label, path }] : []),
         ],
@@ -169,7 +169,7 @@ ${rendered}
           headline: doc.label,
           description: description || doc.label,
           url: `https://frogconvert.xyz${path}`,
-          isPartOf: { "@type": "WebSite", name: "frogConvert", url: "https://frogconvert.xyz" },
+          isPartOf: { "@type": "WebSite", name: "fpeconvert", url: "https://frogconvert.xyz" },
         }],
         body,
       }),

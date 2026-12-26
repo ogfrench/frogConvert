@@ -20,7 +20,7 @@ function TopBar() {
           onClick={() => sidebarOpen.set(!open)}>
           <span /><span /><span />
         </Button>
-        <a id="logo" href="../" className="clickable" aria-label="frogConvert home">
+        <a id="logo" href="../" className="clickable" aria-label="fpeconvert home">
           <Wordmark />
           <span className="logo-text">{info.appName}</span>
         </a>

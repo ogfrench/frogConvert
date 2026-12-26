@@ -4,7 +4,7 @@ label: Architecture
 desc: How it works under the hood
 -->
 
-# frogConvert - How It Works
+# fpeconvert - How It Works
 
 ---
 
@@ -130,7 +130,7 @@ Some handlers are pure compute (run in a background thread). Others need browser
 
 ## PDF Workspace (Editor Mode)
 
-frogConvert ships a second workspace alongside the converter: an in-browser **PDF editor**. Unlike the conversion pipeline, which originates from the [Convert to it!](https://github.com/p2r3/convert) fork, the PDF Workspace is **frogConvert-original**; it is not present in the upstream project. It is a parallel subsystem and **does not route through TraversionGraph or FormatHandlers**. If you are extending the converter, ignore it. If you are extending the editor, ignore the handler authoring guide.
+fpeconvert ships a second workspace alongside the converter: an in-browser **PDF editor**. Unlike the conversion pipeline, which originates from the [Convert to it!](https://github.com/p2r3/convert) fork, the PDF Workspace is **fpeconvert-original**; it is not present in the upstream project. It is a parallel subsystem and **does not route through TraversionGraph or FormatHandlers**. If you are extending the converter, ignore it. If you are extending the editor, ignore the handler authoring guide.
 
 **App-mode toggle.** [src/main.ts](../src/main.ts) and [src/router.ts](../src/router.ts) maintain an "app mode" state - `converter`, `pdf-editor` or `compress` - that swaps which workspace section [App.tsx](../src/components/shell/App.tsx) shows. The converter workspace is `#convert-card`, the editor is `#pdf-workspace`, and Compress is `#compress-card`.
 
@@ -161,7 +161,7 @@ frogConvert ships a second workspace alongside the converter: an in-browser **PD
 
 Converting a video can take seconds. If that ran on the browser's main thread, the whole page would lock up.
 
-frogConvert uses **Web Workers** - background threads that run heavy work without touching the UI:
+fpeconvert uses **Web Workers** - background threads that run heavy work without touching the UI:
 
 ```mermaid
 flowchart TD
@@ -177,9 +177,9 @@ Handlers with `requiresMainThread: true` are the exception - they need browser A
 
 ## PWA, offline, and external entry points
 
-This section covers **how a session starts**: install, service-worker cache strategy, and the OS-level entry points (share-target, "Open with…") that bring files into frogConvert. For **how a session survives a reload mid-task**, see [Session persistence](#session-persistence) below.
+This section covers **how a session starts**: install, service-worker cache strategy, and the OS-level entry points (share-target, "Open with…") that bring files into fpeconvert. For **how a session survives a reload mid-task**, see [Session persistence](#session-persistence) below.
 
-frogConvert installs as a Progressive Web App. The service worker (`src/pwa/sw.ts`, built via `vite-plugin-pwa` with the `injectManifest` strategy) precaches the **app shell**: entry HTMLs, CSS, icons, the hashed Inter subsets, and the JavaScript those HTMLs name. The ~250 lazy handler chunks stay out of it and are runtime-cached as the user encounters them, so a cold install still does not pre-pull 17 MB.
+fpeconvert installs as a Progressive Web App. The service worker (`src/pwa/sw.ts`, built via `vite-plugin-pwa` with the `injectManifest` strategy) precaches the **app shell**: entry HTMLs, CSS, icons, the hashed Inter subsets, and the JavaScript those HTMLs name. The ~250 lazy handler chunks stay out of it and are runtime-cached as the user encounters them, so a cold install still does not pre-pull 17 MB.
 
 Which JS counts as "the shell" is computed at build time by the `collect-shell-chunks` plugin in `vite.config.js`: every entry chunk plus the transitive closure of its *static* imports, and the workers those chunks name. Dynamic imports are deliberately not walked.
 
@@ -247,7 +247,7 @@ Serving is the other half. `/assets/`, `/js/` and `/wasm/` must **404** rather t
 The PWA registers two OS-level integrations:
 
 - **`share_target`** - POST handler in [src/pwa/sw.ts](../src/pwa/sw.ts) accepts multipart shares, writes the payload to a dedicated CacheStorage entry, and 303-redirects to `/?share-target=ready`.
-- **`file_handlers` / `launchQueue`** - "Open with frogConvert" registers for image / video / audio / PDF / text / ZIP / 7z extensions; files arrive via [`launchQueue.setConsumer`](https://web.dev/articles/launch-handler).
+- **`file_handlers` / `launchQueue`** - "Open with fpeconvert" registers for image / video / audio / PDF / text / ZIP / 7z extensions; files arrive via [`launchQueue.setConsumer`](https://web.dev/articles/launch-handler).
 
 Both paths funnel into a single `EXTERNAL_FILES_EVENT` CustomEvent that [src/main.ts](../src/main.ts) listens for. main.ts owns the routing decision (Converter for non-PDF, PDF Editor for `.pdf`) so the SW and `launchQueue` consumer stay agnostic to active app mode.
 
@@ -306,7 +306,7 @@ flowchart TD
 ## Code Structure at a Glance
 
 ```
-frogConvert/
+fpeconvert/
 ├── src/
 │   ├── handlers/           ← Conversion tools (FFmpeg, ImageMagick, etc.)
 │   ├── core/
@@ -397,7 +397,7 @@ sequenceDiagram
 
 ## The MCP Server & REST API
 
-frogConvert exposes both the conversion engine and the PDF editor as a **local server** so scripts, automation tools, and AI assistants can drive them without opening a browser.
+fpeconvert exposes both the conversion engine and the PDF editor as a **local server** so scripts, automation tools, and AI assistants can drive them without opening a browser.
 
 ```mermaid
 flowchart LR

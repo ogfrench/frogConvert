@@ -75,7 +75,7 @@ function Document({ o }: { o: ShellOptions }) {
         <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={canonical} />
-        <meta property="og:site_name" content="frogConvert" />
+        <meta property="og:site_name" content="fpeconvert" />
         <meta property="og:title" content={o.title} />
         <meta property="og:description" content={o.description} />
         <meta property="og:image" content={image} />
@@ -92,7 +92,7 @@ function Document({ o }: { o: ShellOptions }) {
       </head>
       <body>
         <header className="top">
-          <a className="brand" href="/">frogConvert</a>
+          <a className="brand" href="/">fpeconvert</a>
           <nav>
             <a href="/convert">Converter</a>
             <a href="/compress">Compress</a>
@@ -103,7 +103,7 @@ function Document({ o }: { o: ShellOptions }) {
         <main dangerouslySetInnerHTML={{ __html: `${renderToStaticMarkup(<Breadcrumbs crumbs={o.crumbs} />)}\n${o.body}` }} />
         <footer>
           <p>
-            frogConvert converts files entirely in your browser. Nothing is uploaded.<br />
+            fpeconvert converts files entirely in your browser. Nothing is uploaded.<br />
             <a href="https://github.com/ogfrench/frogConvert">Source on GitHub</a>{" \u00b7 "}<a href="/docs/">Documentation</a>
           </p>
         </footer>

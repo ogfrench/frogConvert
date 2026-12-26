@@ -1,4 +1,4 @@
-# frogConvert security review and handoff | 2026-11-08
+# fpeconvert security review and handoff | 2026-11-08
 
 **Decision:** separate security PR on the released `v3.4.9` base. No Dependabot updates, no automatic publication of unaccepted Claude/ChatGPT plugin ZIPs. This is a source review and targeted hardening, **not** a comprehensive penetration test.
 

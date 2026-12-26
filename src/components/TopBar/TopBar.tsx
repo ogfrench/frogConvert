@@ -29,7 +29,7 @@ const APP_MODE_INFO: Record<AppMode, { label: string; iconId: string; icon: Reac
 const FORMAT_MODES: { value: FormatMode; short: string; blurb: string }[] = [
     { value: "core", short: "Core", blurb: "The everyday ones" },
     { value: "plus", short: "Core+", blurb: "Adds data, fonts and extra media" },
-    { value: "all", short: "All", blurb: "Everything frogConvert supports" },
+    { value: "all", short: "All", blurb: "Everything fpeconvert supports" },
 ];
 
 export function TopBar({ onPickAppMode, onFormatModeChanged }: TopBarProps) {
@@ -48,7 +48,7 @@ export function TopBar({ onPickAppMode, onFormatModeChanged }: TopBarProps) {
 
     return (
         <>
-            <a href="/" id="logo" className="clickable" aria-label="frogConvert home">
+            <a href="/" id="logo" className="clickable" aria-label="fpeconvert home">
                 <Wordmark />
             </a>
             <div id="top-controls">

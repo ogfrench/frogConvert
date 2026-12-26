@@ -6,7 +6,7 @@ desc: Merge, organize, extract, and watermark PDFs in your browser
 
 # PDF Editor
 
-frogConvert ships with a built-in **PDF editor** alongside the file converter. Unlike the converter (which originates from the [Convert to it!](https://github.com/p2r3/convert) fork), the PDF editor is **frogConvert-original**; it was designed and built specifically for this project and is not present in the upstream repo.
+fpeconvert ships with a built-in **PDF editor** alongside the file converter. Unlike the converter (which originates from the [Convert to it!](https://github.com/p2r3/convert) fork), the PDF editor is **fpeconvert-original**; it was designed and built specifically for this project and is not present in the upstream repo.
 
 It handles the operations most people reach for a paid tool to do: merging, reordering pages, extracting pages, and stamping a watermark. Everything runs locally in your browser; no files are uploaded anywhere.
 

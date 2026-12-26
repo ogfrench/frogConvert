@@ -7,7 +7,7 @@ describe("the 404 page", () => {
 
   it("says what happened and links home", () => {
     expect(html).toMatch(/^<!DOCTYPE html>/);
-    expect(page.title).toBe("Page not found | frogConvert");
+    expect(page.title).toBe("Page not found | fpeconvert");
     expect(page.querySelector("h1")!.textContent).toBe("Page not found");
     expect(page.querySelector(".btn-home")!.getAttribute("href")).toBe("/");
   });

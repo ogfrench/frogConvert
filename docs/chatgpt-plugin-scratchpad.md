@@ -4,7 +4,7 @@ Date: 2026-11-09
 Status: In progress. No merge, public download, host acceptance, or installed ChatGPT plugin.
 
 ## Goal
-Complete and verify the existing native frogConvert ChatGPT package without changing its eight-tool MCP API or representing partial format support as complete conversion parity.
+Complete and verify the existing native fpeconvert ChatGPT package without changing its eight-tool MCP API or representing partial format support as complete conversion parity.
 
 ## Verified baseline
 - master package.json version: 3.4.10.
@@ -65,7 +65,7 @@ Complete and verify the existing native frogConvert ChatGPT package without chan
 
 ## 2026-11-09: v3.5.0 superseding release request
 
-- User requested frogConvert v3.5 instead of v3.4.11. Verified GitHub Release `v3.4.11` already published at https://github.com/ogfrench/frogConvert/releases/tag/v3.4.11 (2026-11-09 11:08:19 UTC). Do **not** move or delete the existing tag or misrepresent historical release provenance.
+- User requested fpeconvert v3.5 instead of v3.4.11. Verified GitHub Release `v3.4.11` already published at https://github.com/ogfrench/frogConvert/releases/tag/v3.4.11 (2026-11-09 11:08:19 UTC). Do **not** move or delete the existing tag or misrepresent historical release provenance.
 - Created branch `release/v3.5.0-chatgpt` on `master`, preparing a new semantic minor release `v3.5.0`.
 - Updated `package.json`, Claude + ChatGPT source manifests, `CHANGELOG.md`, `.github/RELEASE_NOTES.md`, and release preflight regression test; verify exact-head CI before merge.
 - The ChatGPT personal plugin is currently registered at v3.4.11. Do not call it v3.5.0 until a new native archive is compiled, verified, and installed via the plugin update action.

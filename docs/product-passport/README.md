@@ -1,4 +1,4 @@
-# Product Passport: frogConvert source map
+# Product Passport: fpeconvert source map
 
 **Source of truth:** the executable TypeScript under `src/`, the actual build and the output files. This page is a pointer to source and tests, not a specification. If it disagrees with implementation, investigate the code and tests before changing this index.
 

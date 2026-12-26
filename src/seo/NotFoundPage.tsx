@@ -12,12 +12,12 @@ function NotFoundPage() {
         <meta httpEquiv="X-Content-Type-Options" content="nosniff" />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <link rel="icon" href="/favicon.ico" type="image/x-icon" />
-        <title>Page not found | frogConvert</title>
+        <title>Page not found | fpeconvert</title>
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </head>
       <body>
         <header className="page-header">
-          <a href="/" className="logo" aria-label="frogConvert home">
+          <a href="/" className="logo" aria-label="fpeconvert home">
             <Wordmark />
           </a>
         </header>
@@ -25,7 +25,7 @@ function NotFoundPage() {
           <p className="error-code" aria-label="Error 404">404</p>
           <h1 className="error-title">Page not found</h1>
           <p className="error-body">The address you entered does not exist.</p>
-          <a href="/" className="btn-home"><span aria-hidden="true">←</span> Back to frogConvert</a>
+          <a href="/" className="btn-home"><span aria-hidden="true">←</span> Back to fpeconvert</a>
         </main>
       </body>
     </html>

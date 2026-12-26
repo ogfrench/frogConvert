@@ -62,7 +62,7 @@ async function withQueuedPage<T>(
         // evicting the sixth document means memory was tight enough to have
         // killed it. Unhandled, that reached the app-wide recovery popup: an
         // eviction the app does not even need to succeed, reported to the user
-        // as "frogConvert hit an error".
+        // as "fpeconvert hit an error".
         docCache.get(oldestKey)?.loadingTask.destroy().catch(() => { /* already torn down */ });
         docCache.delete(oldestKey);
       }

@@ -4,7 +4,7 @@ import type { McpContext } from "../core/types.ts";
 export function registerListFormatsTool(server: McpServer, initPromise: Promise<McpContext>) {
     server.tool(
         "list_formats",
-        "List all supported conversion formats in frogConvert MCP.",
+        "List all supported conversion formats in fpeconvert MCP.",
         {},
         async () => {
             const { handlers } = await initPromise;

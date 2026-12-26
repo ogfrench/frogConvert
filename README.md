@@ -1,10 +1,10 @@
 <!-- docs-frontmatter
 icon: 📖
-label: frogConvert
+label: fpeconvert
 desc: What is it & how to use
 -->
 
-# [frogConvert](https://frogconvert.xyz)
+# [fpeconvert](https://frogconvert.xyz)
 
 _(Backup domain: [frogconvert.netlify.app](https://frogconvert.netlify.app/)) · [GitHub](https://github.com/ogfrench/frogConvert)_
 
@@ -12,7 +12,7 @@ _(Backup domain: [frogconvert.netlify.app](https://frogconvert.netlify.app/)) ·
 
 > Turn your file into the prince it always was.
 
-frogConvert runs entirely in your browser. Convert between 70+ file formats, compress images, audio, video and PDFs, and edit PDFs (merge, reorder, extract, watermark) - without uploading anything to a server. Also available as an MCP server and a local REST API, so agents and scripts can convert, compress and edit PDFs headlessly.
+fpeconvert runs entirely in your browser. Convert between 70+ file formats, compress images, audio, video and PDFs, and edit PDFs (merge, reorder, extract, watermark) - without uploading anything to a server. Also available as an MCP server and a local REST API, so agents and scripts can convert, compress and edit PDFs headlessly.
 
 ## Quick start
 
@@ -79,7 +79,7 @@ Found a bug, want a format added, or want to contribute? Email **francois.prevot
 
 The **conversion pipeline** (route finder, format handlers, Dijkstra routing) is forked from [Convert to it!](https://p2r3.github.io/convert/) by p2r3 ([original repo](https://github.com/p2r3/convert)). Full credit for the core conversion engine goes to the original author. The fork reimagines the UI/UX with quality-of-life improvements.
 
-**What is frogConvert's own work.** Two of the three surfaces did not exist upstream in any form and were built here from scratch:
+**What is fpeconvert's own work.** Two of the three surfaces did not exist upstream in any form and were built here from scratch:
 
 - **Compress** (`/compress`) - the surface, the compression engine in [src/core/compression/](src/core/compression/), the Ghostscript-WASM integration, the mixed-batch orchestrator, the keep-threshold and the whole level model.
 - **The PDF editor** (`/pdf`) - merge, organize, extract, watermark.
@@ -103,7 +103,7 @@ The MIDI synthesis handler uses the TimGM6mb soundfont via FluidSynth; see [src/
 
 ### Built on
 
-frogConvert is mostly a careful shell around other people's engines. The heavy lifting is done by:
+fpeconvert is mostly a careful shell around other people's engines. The heavy lifting is done by:
 
 **Ghostscript** (PDF and PostScript, via [@jspawn/ghostscript-wasm](https://github.com/jspawn/ghostscript-wasm)) · **ImageMagick** ([magick-wasm](https://github.com/dlemstra/magick-wasm)) · **FFmpeg** ([ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)) · **Pandoc** · **LibreOffice** (installed natively, or in the browser via [@matbee/libreoffice-converter](https://github.com/matbeedotcom/libreoffice-document-converter), MPL-2.0) · [**pdf-lib**](https://pdf-lib.js.org/) and [**pdf.js**](https://mozilla.github.io/pdf.js/) · [**SheetJS**](https://sheetjs.com/) · [**7-Zip**](https://www.7-zip.org/) (7z-wasm) · [**SQLite**](https://sqlite.org/) · [**Verovio**](https://www.verovio.org/) and [**VexFlow**](https://www.vexflow.com/) (music engraving) · [**three.js**](https://threejs.org/) (3D) · [**FluidSynth**](https://www.fluidsynth.org/) via js-synthesizer · [**eSpeak NG**](https://github.com/espeak-ng/espeak-ng) · [**Mermaid**](https://mermaid.js.org/), [**marked**](https://marked.js.org/) and [**highlight.js**](https://highlightjs.org/) (docs rendering).
 
@@ -111,7 +111,7 @@ Ghostscript is AGPLv3; its licence ships alongside the binary at `/wasm/gs/LICEN
 
 ## No warranty
 
-frogConvert is provided **as is**, with no warranty of
+fpeconvert is provided **as is**, with no warranty of
 any kind - including no guarantee of security, correctness, or that your files
 come out the other side intact. GPLv3 sections 15 to 17 are the operative
 terms. Keep your originals, and see [SECURITY.md](SECURITY.md) for the honest
@@ -119,7 +119,7 @@ version of what this does and does not promise.
 
 ## License
 
-frogConvert is licensed under the **GNU General Public License, version 3 or
+fpeconvert is licensed under the **GNU General Public License, version 3 or
 later** (GPL-3.0-or-later). The full text is in [LICENSE](LICENSE). The GPLv2
 text inherited from the upstream project is retained verbatim in
 [LICENSE.upstream-GPLv2](LICENSE.upstream-GPLv2). Copyright, attribution and
@@ -142,7 +142,7 @@ GPLv2 section 9 provides:
 > If the Program does not specify a version number of this License, you may
 > choose any version ever published by the Free Software Foundation.
 
-frogConvert elects **GPLv3** for this derivative work on the reading that the
+fpeconvert elects **GPLv3** for this derivative work on the reading that the
 line above is dependency guidance rather than a version election. That is a
 judgement call rather than a certainty, and [COPYRIGHT](COPYRIGHT) sets out the
 evidence so it can be challenged. The unambiguous fix is for upstream to state

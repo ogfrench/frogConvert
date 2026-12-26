@@ -43,7 +43,7 @@ function apiServerPlugin() {
       if (process.env.VITEST) return;
 
       // Probe existing API server first - skip spawn if already running.
-      // Verify it's actually a frogConvert API (not some unrelated service
+      // Verify it's actually a fpeconvert API (not some unrelated service
       // happening to answer /health with 200) by checking the body shape.
       try {
         const resp = await fetch('http://127.0.0.1:3000/health', {
@@ -52,10 +52,10 @@ function apiServerPlugin() {
         if (resp.ok) {
           const body = await resp.json().catch(() => null);
           if (body && Array.isArray(body.handlers)) {
-            console.log('[api-server] existing frogConvert /health responded; reusing instance on port 3000');
+            console.log('[api-server] existing fpeconvert /health responded; reusing instance on port 3000');
             return;
           }
-          console.warn('[api-server] port 3000 answered /health but not with frogConvert marker; spawning our own on a fresh process');
+          console.warn('[api-server] port 3000 answered /health but not with fpeconvert marker; spawning our own on a fresh process');
         }
       } catch { /* nothing listening, spawn our own */ }
 
@@ -254,7 +254,7 @@ const commitSha = (() => {
 export default defineConfig({
   appType: 'mpa',
   define: {
-    'import.meta.env.VITE_APP_NAME': JSON.stringify(projectPkg.productName || "frogConvert"),
+    'import.meta.env.VITE_APP_NAME': JSON.stringify(projectPkg.productName || "fpeconvert"),
     'import.meta.env.VITE_BUILD_TIME': JSON.stringify(new Date().toISOString()),
     'import.meta.env.VITE_COMMIT_SHA': JSON.stringify(commitSha),
     'import.meta.env.VITE_IS_DESKTOP': JSON.stringify(isDesktopBuild),
@@ -682,8 +682,8 @@ export default defineConfig({
         'apple-touch-icon-180.png'
       ],
       manifest: {
-        name: 'frogConvert - convert files privately in your browser',
-        short_name: 'frogConvert',
+        name: 'fpeconvert - convert files privately in your browser',
+        short_name: 'fpeconvert',
         description: 'Convert 70+ file formats, compress images, audio, video and PDFs, and edit PDFs, all in your browser. Nothing is uploaded.',
         start_url: '/',
         scope: '/',
@@ -707,7 +707,7 @@ export default defineConfig({
           { src: '/pwa-screenshot-narrow.png', sizes: '640x1136', type: 'image/png', form_factor: 'narrow' },
           { src: '/pwa-screenshot-wide.png', sizes: '1920x1080', type: 'image/png', form_factor: 'wide' }
         ],
-        // OS integration: "Open with frogConvert" + share-target. Mirror the converter's
+        // OS integration: "Open with fpeconvert" + share-target. Mirror the converter's
         // input formats; entry handler in src/main.ts reads launchQueue / share POST.
         file_handlers: [
           {

@@ -11,7 +11,7 @@ const SAMPLE = "frog \u{1F438} café\n";
 describe("TextEncoding", () => {
   it("rejects non-UTF-32 bytes with a message naming the encoding", async () => {
     // Plain ASCII. Read as UTF-32 LE, "frog" is one word: 0x676F7266.
-    const ascii = new TextEncoder().encode("frogConvert sample text.\n");
+    const ascii = new TextEncoder().encode("fpeconvert sample text.\n");
     await expect(
       handler.doConvert(file(ascii), fmt("utf32le"), fmt("utf8NB"))
     ).rejects.toThrow(/not valid utf-32 le/i);

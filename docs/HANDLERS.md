@@ -6,7 +6,7 @@ desc: Authoring a new format handler
 
 # Handlers: Authoring Guide
 
-How to add a new format conversion to frogConvert. If you are editing the PDF editor (merge, reorder, extract, watermark), you are in the wrong guide; see [ARCHITECTURE.md § PDF Workspace](ARCHITECTURE.md#pdf-workspace-editor-mode).
+How to add a new format conversion to fpeconvert. If you are editing the PDF editor (merge, reorder, extract, watermark), you are in the wrong guide; see [ARCHITECTURE.md § PDF Workspace](ARCHITECTURE.md#pdf-workspace-editor-mode).
 
 For conversion-pipeline internals (TraversionGraph, cost model), see [ARCHITECTURE.md](ARCHITECTURE.md). For contribution process (PR flow, testing, style), see [CONTRIBUTING.md](CONTRIBUTING.md). For the rules every contributor and agent must follow, see [../AGENTS.md](../AGENTS.md).
 
@@ -245,7 +245,7 @@ async () => { const m = await import("./midi.ts"); handlers.push(new m.midiCodec
 
 ## The Traversion Graph (what your handler plugs into)
 
-frogConvert does not hardcode "PNG to MP4 goes through FFmpeg". Handlers declare what they take and output via `FileFormat` objects, and the `TraversionGraph` finds a path for every requested conversion by running Dijkstra in `src/workers/route-search.worker.ts`.
+fpeconvert does not hardcode "PNG to MP4 goes through FFmpeg". Handlers declare what they take and output via `FileFormat` objects, and the `TraversionGraph` finds a path for every requested conversion by running Dijkstra in `src/workers/route-search.worker.ts`.
 
 1. Builds nodes for every registered `FileFormat`.
 2. Builds directed edges where a `FormatHandler` implements the path.

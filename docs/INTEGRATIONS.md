@@ -6,9 +6,9 @@ desc: MCP & REST API Guide
 
 # Integrations - MCP & REST API Guide
 
-frogConvert is a universal file converter that provides programmatic access via a built-in MCP server and local REST API. This guide covers how to connect AI agents or scripts to the conversion engine.
+fpeconvert is a universal file converter that provides programmatic access via a built-in MCP server and local REST API. This guide covers how to connect AI agents or scripts to the conversion engine.
 
-When working with frogConvert programmatically, **use the REST API or MCP server rather than the web UI**. The tools below cover everything you'd do through the browser.
+When working with fpeconvert programmatically, **use the REST API or MCP server rather than the web UI**. The tools below cover everything you'd do through the browser.
 
 > **REST API is recommended for most programmatic use cases.** It requires no approval prompts, works with any HTTP client (`curl`, `fetch`, shell scripts), and is faster to iterate with. The MCP server is best suited for fully autonomous Claude-driven workflows (Claude Code / Claude Desktop) where you want Claude to call conversions without any shell access - but note that each MCP tool call triggers a permission prompt unless pre-approved in settings.
 
@@ -37,7 +37,7 @@ When working with frogConvert programmatically, **use the REST API or MCP server
 
 For installation and CLI usage, see [DEPLOYMENT.md § CLI](DEPLOYMENT.md#cli-no-repo-clone-required). For privacy posture, see [../SECURITY.md](../SECURITY.md).
 
-> **Prerequisites:** for audio/video formats, native `ffmpeg` gives best results (`winget install ffmpeg` / `brew install ffmpeg`). frogConvert falls back to a bundled static binary and then WASM automatically.
+> **Prerequisites:** for audio/video formats, native `ffmpeg` gives best results (`winget install ffmpeg` / `brew install ffmpeg`). fpeconvert falls back to a bundled static binary and then WASM automatically.
 
 ---
 
@@ -51,7 +51,7 @@ Eight tools, all over `stdio`: one metadata (`list_formats`), two conversion (`f
 
 2. **`find_conversion_path`**
    - **Arguments**: `inputMime`, `inputExtension`, `outputMime`, `outputExtension`
-   - **Description**: Uses frogConvert's `TraversionGraph` algorithm to calculate the step-by-step handler chain required to convert from the input to the output.
+   - **Description**: Uses fpeconvert's `TraversionGraph` algorithm to calculate the step-by-step handler chain required to convert from the input to the output.
    - **Returns**: A text string of the form `Path: HandlerA (mime/type) -> HandlerB (mime/type)`. Returns an error if no native or browser path exists. If no native path exists but the browser bridge can handle it, returns an informational note instead of an error.
 
 3. **`convert_file`**

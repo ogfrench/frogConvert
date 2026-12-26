@@ -4,9 +4,9 @@ label: Contributing
 desc: PR workflow, testing, style
 -->
 
-# Contributing to frogConvert
+# Contributing to fpeconvert
 
-For developers extending or fixing frogConvert. Audience is humans; AI agents should read [../AGENTS.md](../AGENTS.md) instead (same rules, distilled).
+For developers extending or fixing fpeconvert. Audience is humans; AI agents should read [../AGENTS.md](../AGENTS.md) instead (same rules, distilled).
 
 This document covers **process**: how to structure PRs, test, and match the project's style.
 
@@ -21,7 +21,7 @@ Found a bug, want a new format added, have feedback on the converter or PDF edit
 - The input file format (and output format, for conversion bugs).
 - The browser and OS you're on.
 - A short description of what you expected vs. what happened.
-- If possible, a sample file that reproduces the issue (do not send anything sensitive, frogConvert is fully client-side, but email isn't).
+- If possible, a sample file that reproduces the issue (do not send anything sensitive, fpeconvert is fully client-side, but email isn't).
 
 For a contribution, say what you would like to change before you start, so it fits the three subsystems and the rules in [../AGENTS.md](../AGENTS.md); the PR workflow is in section 6 below. Same address for security reports. See [../SECURITY.md](../SECURITY.md).
 
@@ -41,8 +41,8 @@ The codebase is a TypeScript Vite project with a React UI. Full responsibilities
 **Three parallel subsystems.** Before adding code, know which one you are touching:
 
 - **Conversion pipeline** routes through TraversionGraph and FormatHandlers. Any format-to-format transformation lives here. This is the piece that originates from the [Convert to it!](https://github.com/p2r3/convert) fork; see the Credits section of [../README.md](../README.md).
-- **PDF Workspace** (editor mode) is a separate, **frogConvert-original** subsystem in [../src/components/PdfWorkspace/](../src/components/PdfWorkspace/) plus tool files in [../src/tools/](../src/tools/). **Not part of the fork.** The handler authoring guide in [HANDLERS.md](HANDLERS.md) does not apply here. See [ARCHITECTURE.md § PDF Workspace](ARCHITECTURE.md#pdf-workspace-editor-mode).
-- **Compression engine** ([../src/core/compression/](../src/core/compression/) + [../src/components/CompressWorkspace/](../src/components/CompressWorkspace/)) makes a file smaller *without changing its format*. **frogConvert-original.** It borrows FormatHandlers as engines but does not use the conversion graph - dispatch happens in `resolveCompressor.ts`. The engine half is deliberately UI-free: it takes a `run` callback instead of importing the worker client, so `src/core/` never imports `src/components/`. Keep it that way. See [COMPRESS.md](COMPRESS.md).
+- **PDF Workspace** (editor mode) is a separate, **fpeconvert-original** subsystem in [../src/components/PdfWorkspace/](../src/components/PdfWorkspace/) plus tool files in [../src/tools/](../src/tools/). **Not part of the fork.** The handler authoring guide in [HANDLERS.md](HANDLERS.md) does not apply here. See [ARCHITECTURE.md § PDF Workspace](ARCHITECTURE.md#pdf-workspace-editor-mode).
+- **Compression engine** ([../src/core/compression/](../src/core/compression/) + [../src/components/CompressWorkspace/](../src/components/CompressWorkspace/)) makes a file smaller *without changing its format*. **fpeconvert-original.** It borrows FormatHandlers as engines but does not use the conversion graph - dispatch happens in `resolveCompressor.ts`. The engine half is deliberately UI-free: it takes a `run` callback instead of importing the worker client, so `src/core/` never imports `src/components/`. Keep it that way. See [COMPRESS.md](COMPRESS.md).
 
 ---
 
@@ -118,7 +118,7 @@ If your new handler's formats do not appear in Core or Core+, add the format's s
 
 ## 4. Cache system
 
-frogConvert uses a pre-computed format cache (`public/cache.json`) to skip calling every handler's `init()` at startup. Without it, first page load is slow because each WASM handler must load to reveal its supported formats.
+fpeconvert uses a pre-computed format cache (`public/cache.json`) to skip calling every handler's `init()` at startup. Without it, first page load is slow because each WASM handler must load to reveal its supported formats.
 
 ### How it works
 1. **Build time.** `bun run cache:build` launches Puppeteer, loads the built site, waits for handlers to initialize, then calls `window.printSupportedFormatCache()` to serialize the handler→formats mapping.

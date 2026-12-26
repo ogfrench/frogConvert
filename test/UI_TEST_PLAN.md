@@ -1,4 +1,4 @@
-# UI test plan: frogConvert PR #223 (for Nimbus)
+# UI test plan: fpeconvert PR #223 (for Nimbus)
 
 **Head to test:** `7d5ab29` or later. Check the preview has redeployed before starting.
 **New:** https://deploy-preview-223--frogconvert.netlify.app

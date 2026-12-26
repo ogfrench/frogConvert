@@ -78,7 +78,7 @@ export function setLastConvertedFiles(files: { name: string; bytes: Uint8Array }
 
 async function downloadAllConvertedFiles() {
     if (lastConvertedFiles.length > 1) {
-        await downloadAsZip(lastConvertedFiles, `frogConvert-${timestampForFilename()}.zip`);
+        await downloadAsZip(lastConvertedFiles, `fpeconvert-${timestampForFilename()}.zip`);
     } else {
         for (const file of lastConvertedFiles) {
             downloadFile(file.bytes, file.name);

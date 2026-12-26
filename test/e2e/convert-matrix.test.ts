@@ -52,7 +52,7 @@ describe.skipIf(!requested || !distBuilt())("Converter matrix (opt-in: FROG_E2E_
         server = await serveDist();
         browser = await launchBrowser();
         const pdf = await PDFDocument.create();
-        pdf.addPage([320, 240]).drawText('frogConvert PDF.js upgrade smoke', { x: 20, y: 120, size: 16 });
+        pdf.addPage([320, 240]).drawText('fpeconvert PDF.js upgrade smoke', { x: 20, y: 120, size: 16 });
         fs.mkdirSync(TMP, { recursive: true });
         fs.writeFileSync(PDFJS_SMOKE, await pdf.save());
     }, 120_000);
@@ -171,7 +171,7 @@ describe.skipIf(!requested || !distBuilt())("Converter matrix (opt-in: FROG_E2E_
 
     it("pdf.js 6: pdf -> text extracts text through the real browser", async () => {
         const o = await convert(PDFJS_SMOKE, "text");
-        expect(read(o).toString("utf8")).toContain("frogConvert PDF.js upgrade smoke");
+        expect(read(o).toString("utf8")).toContain("fpeconvert PDF.js upgrade smoke");
         expect(o.external).toEqual([]);
     }, 300_000);
 

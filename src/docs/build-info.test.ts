@@ -29,9 +29,9 @@ describe('build info', () => {
     expect(document.title).toBe('Docs | TestApp');
   });
 
-  it('falls back to "frogConvert" when VITE_APP_NAME is not set', () => {
+  it('falls back to "fpeconvert" when VITE_APP_NAME is not set', () => {
     show({ appName: '' });
-    expect(document.title).toBe('Docs | frogConvert');
+    expect(document.title).toBe('Docs | fpeconvert');
   });
 
   it('sets .logo-text to the app name', () => {

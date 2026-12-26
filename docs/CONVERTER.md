@@ -6,33 +6,33 @@ desc: Convert files between 70+ formats
 
 # Converter
 
-End-user guide for the file converter side of frogConvert. For the PDF editor, see [PDF_EDITOR.md](PDF_EDITOR.md). For programmatic access, see [INTEGRATIONS.md](INTEGRATIONS.md).
+End-user guide for the file converter side of fpeconvert. For the PDF editor, see [PDF_EDITOR.md](PDF_EDITOR.md). For programmatic access, see [INTEGRATIONS.md](INTEGRATIONS.md).
 
 ## Install
 
-frogConvert installs as an app on Windows, macOS, iOS, Android, and any Chromium browser. Look for the install icon in your address bar (or "Add to Home Screen" on iOS).
+fpeconvert installs as an app on Windows, macOS, iOS, Android, and any Chromium browser. Look for the install icon in your address bar (or "Add to Home Screen" on iOS).
 
 ## Entry points and offline behavior
 
 Once installed:
 
-- **Share sheet (Android).** Long-press a file in any app and pick frogConvert from the share menu. The Converter opens with the file already loaded.
-- **Share sheet (iOS).** Limited. iOS Safari does not fully support the Web Share Target API; depending on your iOS version the share menu may only launch frogConvert without auto-loading the file. Use the in-app upload zone as a fallback.
-- **"Open with…"** On Windows, macOS, and ChromeOS, right-click a file and pick frogConvert. Registered for image, video, audio, PDF, text, ZIP, and 7z extensions.
+- **Share sheet (Android).** Long-press a file in any app and pick fpeconvert from the share menu. The Converter opens with the file already loaded.
+- **Share sheet (iOS).** Limited. iOS Safari does not fully support the Web Share Target API; depending on your iOS version the share menu may only launch fpeconvert without auto-loading the file. Use the in-app upload zone as a fallback.
+- **"Open with…"** On Windows, macOS, and ChromeOS, right-click a file and pick fpeconvert. Registered for image, video, audio, PDF, text, ZIP, and 7z extensions.
 - **Offline.** Conversion handlers (FFmpeg, ImageMagick, etc.) cache as you use them, so repeat conversions work without a network.
-- **Resume.** Close the tab mid-conversion and frogConvert offers to **Resume** your work next time you visit. Files, target format, and selection survive the round-trip. Sessions older than 7 days are dropped automatically.
+- **Resume.** Close the tab mid-conversion and fpeconvert offers to **Resume** your work next time you visit. Files, target format, and selection survive the round-trip. Sessions older than 7 days are dropped automatically.
 
 ## Converting a file
 
 1. **Upload** - drag and drop a file onto the upload zone, or click it to browse. You can upload multiple files at once (up to the device limit).
-2. **Auto-detect** - frogConvert automatically detects the input format and switches the category tab to match.
+2. **Auto-detect** - fpeconvert automatically detects the input format and switches the category tab to match.
 3. **Pick an output** - click the format selector to open the format picker. Browse by category tab or search. Search looks through every format, whatever mode is selected; a tag on each match says which tier it belongs to (Core, Core+ or All), and a format that cannot be reached from your file is shown but cannot be picked.
-4. **Convert** - hit **Convert**. A progress indicator shows how many files have been processed. For one HTML file to PDF in a browser, frogConvert instead offers a prepared print view first.
+4. **Convert** - hit **Convert**. A progress indicator shows how many files have been processed. For one HTML file to PDF in a browser, fpeconvert instead offers a prepared print view first.
 5. **Download** - when conversion finishes, press **Download** to save the generated file. For HTML browser printing, choose **Save as PDF** in your browser's native print dialog.
 
 ## Tips
 
-- **Any-to-any.** frogConvert chains multiple conversion tools to reach formats no single tool supports directly. WAV to PDF? Go for it.
+- **Any-to-any.** fpeconvert chains multiple conversion tools to reach formats no single tool supports directly. WAV to PDF? Go for it.
 - **Theme toggle.** Light/dark mode button in the top bar.
 - **Mode toggle (Core / Core+ / All).** Controls how many output formats are shown when you browse (search ignores it):
   - **Core** - common everyday formats only.
@@ -43,7 +43,7 @@ Once installed:
 - **Compression while converting.** Handlers like FFmpeg, ImageMagick and pdftoimg re-encode, so a conversion is also a chance to compress the file. Pick the level under **Compression** in the hamburger menu: *Original quality* (default - the format changes and nothing else), *Automatic* (reads each file and picks a tier), *High quality*, *Balanced*, or *Smallest file*. The same choice is available to agents as the `quality` argument on the MCP `convert_file` tool and the REST `POST /convert` endpoint. See [INTEGRATIONS.md § Quality preset](INTEGRATIONS.md#quality-preset) and [COMPRESS.md](COMPRESS.md).
 - **Picking the same format in and out does nothing, on purpose.** The Converter changes the format; it does not re-encode a file into itself. Choosing JPG to JPG hands back your original bytes with a *"No conversion needed"* notice, and the button relabels to **Download original** so you know before you press it. The format picker signposts the alternative - *"Same format in and out, so there's nothing to convert. Want it smaller?"* - with an **Open Compress** button that carries the files across. Making a file smaller is [Compress](COMPRESS.md)'s job, and it is better at it: batches, PDFs, per-file reporting and the keep-threshold all live there. (Earlier builds did compress inline here, which is why the option existed at all.)
 - **Smart auto-adaptation.** When a conversion would hit a browser-memory or sanity ceiling (very large PDFs, long videos to GIF, thousands of frames extracted from a long video), the pipeline adjusts the output instead of erroring. Adjustments are explained in a post-conversion notice card. See [HANDLERS.md § Post-conversion notices](HANDLERS.md#post-conversion-notices) for how handlers emit these.
-- **Performance.** frogConvert detects available RAM and adjusts limits to prevent crashes on lower-end devices.
+- **Performance.** fpeconvert detects available RAM and adjusts limits to prevent crashes on lower-end devices.
 
 ## PostScript, EPS and Illustrator
 
@@ -77,7 +77,7 @@ Two things worth knowing:
 - **PPTX to HTML.** Uses the bundled Pandoc reader, which keeps slide text, tables and pictures. The result is an HTML document, not an editable PowerPoint deck or a pixel-perfect slide rendering. Slide layouts, charts, fonts, and animations may differ.
 - **HTML to PDF, one file in a web browser.** **Convert** prepares a sandboxed print view and offers **Save PDF**. Your browser's native print dialog then handles saving a PDF with selectable text where the source has text. The HTML's own `@page`/print styles take precedence; A4 with 10 mm margins is the fallback. The browser dialog may vary by device, and closing it does **not** prove a PDF was saved. If the PDF options cannot open, choose **Try again**. This flow does not offer a picture-only downgrade. Nothing is uploaded.
 - **Other HTML and Markdown conversions.** HTML to PNG, batched HTML to PDF, and Markdown to PDF continue through the existing converter. Images are laid out at 1024 CSS px; image-based PDFs use A4 pages and attempt to cut between lines. For HTML/Markdown-derived image PDFs, the result may still offer **Print as PDF** when a printable document is available. The desktop app and MCP/REST Chromium bridge can print HTML to PDFs with real text directly. External stylesheets, web fonts and images are not fetched; interactive JavaScript is not executed. Pages depending on those resources may look different, even through native printing.
-- **CSV and JSON to XLSX.** CSV is read as text, then plain numbers (no leading zero, at most 15 digits, no exponent) become real numbers with their written decimals, so totals and sorting work; codes, ZIPs and long IDs stay text. A comma decimal such as `3,50` stays text, because frogConvert cannot know your locale. CSV that is not valid UTF-8 is read as Windows-1252. JSON must be a list of objects or of arrays. Any other kind of file can still reach XLSX or TMX through other formats, and the result says it is not a table of the file.
+- **CSV and JSON to XLSX.** CSV is read as text, then plain numbers (no leading zero, at most 15 digits, no exponent) become real numbers with their written decimals, so totals and sorting work; codes, ZIPs and long IDs stay text. A comma decimal such as `3,50` stays text, because fpeconvert cannot know your locale. CSV that is not valid UTF-8 is read as Windows-1252. JSON must be a list of objects or of arrays. Any other kind of file can still reach XLSX or TMX through other formats, and the result says it is not a table of the file.
 - **Lossy routes are labelled.** When the only route to a document format passes through an image (a PDF to DOCX or PPTX arrives as one picture per page) or through plain text, the result says so. See [src/core/userText/routeQuality.ts](../src/core/userText/routeQuality.ts).
 - **Encrypted files** are not supported. Remove the password first.
 

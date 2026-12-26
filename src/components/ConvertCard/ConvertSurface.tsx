@@ -16,7 +16,7 @@ export function ConvertSurface({ hidden, onConvert }: { hidden?: boolean; onConv
             <input ref={fileInput} id="file-input" type="file" multiple accept={accept || undefined}
                 onChange={e => takeFiles(e.currentTarget.files)} />
             <HeroTitle id="hero-title" words="What will your file turn into today?"
-                label="frogConvert - What will your file turn into today?" hidden={hidden} />
+                label="fpeconvert - What will your file turn into today?" hidden={hidden} />
             <TabBar id="category-tabs" label="File format categories" attribute="data-category" choices={tabs} current={category}
                 hidden={hidden} onPick={selectCategoryTab} />
             <ConvertCard hidden={hidden} onConvert={onConvert} />

@@ -31,7 +31,7 @@ const WARM_UP_STARTS = 3;
  * on a laptop), a stalled one never answers, and a slow phone is slow at both.
  */
 const warmUpLimitMs = (startMs: number) => Math.min(20_000, Math.max(6_000, 2 * startMs));
-const WARM_UP_DOCUMENT = new TextEncoder().encode("frogConvert");
+const WARM_UP_DOCUMENT = new TextEncoder().encode("fpeconvert");
 /** The engine holds ~1.5 GB; give it back after this long unused. */
 const WASM_IDLE_MS = 120_000;
 /** What the browser engine is trusted with. .ppt and .doc hang it, so they are not offered. */

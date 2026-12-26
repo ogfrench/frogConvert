@@ -86,7 +86,7 @@ async function main() {
         }
     });
 
-    console.error(`frogConvert API server running at http://127.0.0.1:${server.port}`);
+    console.error(`fpeconvert API server running at http://127.0.0.1:${server.port}`);
     console.error(`Loaded handlers: ${handlers.map(h => h.name).join(", ")}`);
 
     // Start browser warm-up immediately, don't await, let it run in parallel

@@ -78,7 +78,7 @@ export function updateOfficeNotice(from = "", to = ""): void {
       open: true,
       desktop: true,
       title: "Install LibreOffice for an exact PDF",
-      text: "Without it this PDF will be a picture of your document, with no selectable text. frogConvert uses LibreOffice when it is installed on this computer: install it, then restart frogConvert. Nothing is uploaded.",
+      text: "Without it this PDF will be a picture of your document, with no selectable text. fpeconvert uses LibreOffice when it is installed on this computer: install it, then restart fpeconvert. Nothing is uploaded.",
     });
     return;
   }

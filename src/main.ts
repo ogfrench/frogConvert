@@ -126,7 +126,7 @@ function surfaceUnhandled(kind: string, reason: unknown) {
     recoveryPopupOpen = true;
     const summary = errorSummary(reason);
     showPopup(createElement(ChoiceView, {
-      title: "frogConvert hit an error",
+      title: "fpeconvert hit an error",
       body: createElement(Fragment, null,
         "The app ran into an unexpected error. Reload to try again.",
         summary && createElement("br"),

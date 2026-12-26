@@ -7,7 +7,7 @@ import { showToast } from "../components/Toast/Toast.tsx";
  * caller reaches it from a click handler that ignores the returned promise. So
  * a failure here - a Blob the device has no memory for, a ZIP that cannot be
  * built - used to escape as an unhandled rejection and land in the app-wide
- * recovery popup: "frogConvert hit an error", over a finished result, saying
+ * recovery popup: "fpeconvert hit an error", over a finished result, saying
  * nothing about what failed or what to do.
  *
  * These two report instead. The caller gets `false` and the user gets a

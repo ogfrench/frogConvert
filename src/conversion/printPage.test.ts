@@ -22,7 +22,7 @@ describe("prepared HTML print view", () => {
     });
 
     it("prepares a sandboxed, script-disabled frame before print is clicked", async () => {
-        document.title = "frogConvert";
+        document.title = "fpeconvert";
         const prepared = await preparePrintPage(
             '<!doctype html><html><head><style>@page{size:16in 9in}</style></head><body>Test</body></html>',
             "my-slides",
@@ -38,7 +38,7 @@ describe("prepared HTML print view", () => {
         Object.defineProperty(frame.contentWindow!, "print", { value: nativePrint, configurable: true });
         prepared.print();
         expect(nativePrint).toHaveBeenCalledOnce();
-        expect(document.title).toBe("frogConvert");
+        expect(document.title).toBe("fpeconvert");
         prepared.dispose();
         expect(document.querySelector("iframe")).toBeNull();
     });

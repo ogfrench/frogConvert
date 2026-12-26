@@ -31,7 +31,7 @@ describe("timestampForFilename", () => {
 
 /**
  * Reported: exporting a PDF on a phone downloaded the file and then put
- * "frogConvert hit an error" on screen. Every download entry point is reached
+ * "fpeconvert hit an error" on screen. Every download entry point is reached
  * from a click handler that ignores the returned promise, so anything thrown
  * here - a Blob the device has no memory for, a ZIP that could not be built -
  * escaped as an unhandled rejection into the app-wide recovery popup, which

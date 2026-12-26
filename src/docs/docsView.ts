@@ -6,7 +6,7 @@ export interface TocEntry { id: string; text: string; depth3: boolean }
 
 /** The page as the build renders it, before the script has read what this build is. */
 export const docsBuild = createStore<{ docs: NavDoc[]; info: BuildInfo }>(
-  { docs: [], info: { appName: 'frogConvert', time: '...', sha: '...' } });
+  { docs: [], info: { appName: 'fpeconvert', time: '...', sha: '...' } });
 
 /** The document on screen. `run` counts navigations, so each one starts from a fresh element. */
 export type DocView = { file: string; run: number } & (

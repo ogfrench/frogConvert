@@ -30,7 +30,7 @@ export function buildInfo(opts: { appName?: string; buildTime?: string; commitSh
   const time = opts.buildTime ?? (import.meta.env.VITE_BUILD_TIME as string | undefined);
   const sha = (opts.commitSha ?? import.meta.env.VITE_COMMIT_SHA) || 'dev';
   return {
-    appName: (opts.appName ?? import.meta.env.VITE_APP_NAME) || 'frogConvert',
+    appName: (opts.appName ?? import.meta.env.VITE_APP_NAME) || 'fpeconvert',
     time: time ? new Date(time).toLocaleString() : '...',
     sha,
     commitUrl: looksLikeCommitSha(sha) ? `https://github.com/ogfrench/frogConvert/commit/${sha}` : undefined,

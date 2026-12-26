@@ -403,7 +403,7 @@ describe("prepareOfficePdfConversion", () => {
     });
 
     it("lets the desktop app without LibreOffice make the picture PDF its banner describes", async () => {
-        setUA("Mozilla/5.0 (X11; Linux x86_64) frogConvert Electron/44.9.3");
+        setUA("Mozilla/5.0 (X11; Linux x86_64) fpeconvert Electron/44.9.3");
         await expect(prepareOfficePdfConversion("docx", "pdf")).resolves.toBe("limited");
     });
 

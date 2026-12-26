@@ -4,7 +4,7 @@ label: AI Plugins
 desc: Claude and ChatGPT desktop integrations
 -->
 
-# frogConvert for AI
+# fpeconvert for AI
 
 <div class="ai-plugins">
 
@@ -87,7 +87,7 @@ desc: Claude and ChatGPT desktop integrations
 <section class="ai-prompt-showcase" aria-label="Example prompt">
   <div class="ai-prompt-heading"><span>TRY A NATURAL-LANGUAGE REQUEST</span><span class="ai-prompt-dots" aria-hidden="true">···</span></div>
   <blockquote>“Merge these three PDFs in the order I gave them, and save the result as a new file.”</blockquote>
-  <p>frogConvert's PDF tools receive the file paths, carry out the operation locally, and return the saved path or an explicit error. This is an example request, not a live demo.</p>
+  <p>fpeconvert's PDF tools receive the file paths, carry out the operation locally, and return the saved path or an explicit error. This is an example request, not a live demo.</p>
   <p class="ai-under-cards"><strong>After installing a verified build, try:</strong> "List the conversion formats available on this computer"; "Convert this CSV to JSON and keep the original"; "Merge these PDFs, then extract pages 2 to 4 from the result." These are acceptance prompts, not proof that every route is packaged.</p>
 </section>
 
@@ -127,7 +127,7 @@ OpenAI restricts public distribution of desktop-only plugins with local MCP to a
 ### Privacy and safe file handling
 
 <div class="ai-safety-grid">
-  <div><strong>Local processing</strong><p>The converter runs on the machine hosting the MCP server. No hosted frogConvert conversion backend is required.</p></div>
+  <div><strong>Local processing</strong><p>The converter runs on the machine hosting the MCP server. No hosted fpeconvert conversion backend is required.</p></div>
   <div><strong>AI-client data</strong><p>File paths, names, contents or tool responses shared with the client may be processed by its model provider. Local conversion is not a guarantee of model-side privacy.</p></div>
   <div><strong>Filesystem access</strong><p>The MCP process can read and write files you authorize. The sandbox-root option is not equivalent to an OS security sandbox, and symlink handling remains under review.</p></div>
   <div><strong>Safe defaults</strong><p>Essentials disables the Chromium browser bridge and refuses to overwrite existing output paths. Unsupported formats return errors.</p></div>
@@ -157,5 +157,5 @@ Package and clean-folder build tests are distinct from client import, permission
 
 <div class="ai-endnote">
   <strong>Need a format outside Essentials?</strong>
-  <p>Use <a href="https://frogconvert.xyz">frogConvert on the web</a> or the existing <a href="INTEGRATIONS.md">full MCP/REST integration</a>. The website has broader conversion coverage than the native plugin package.</p>
+  <p>Use <a href="https://frogconvert.xyz">fpeconvert on the web</a> or the existing <a href="INTEGRATIONS.md">full MCP/REST integration</a>. The website has broader conversion coverage than the native plugin package.</p>
 </div>
