@@ -359,7 +359,7 @@ describe.skipIf(!requested || !distBuilt())("UI parity (opt-in: FROG_E2E_PARITY=
                     const css = getComputedStyle(document.documentElement);
                     return [css.getPropertyValue("--font-sans"), css.getPropertyValue("--text-sm").trim()];
                 });
-                expect(tokens[0], route).toContain("Inter Variable");
+                expect(tokens[0], route).toContain("IBM Plex Sans Variable");
                 expect(tokens[1], route).toBe(".75rem");
             }
         } finally {
