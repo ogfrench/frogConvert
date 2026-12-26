@@ -9,7 +9,7 @@ describe("shared footer FPE attribution", () => {
   const css = read("src/styles/global.css");
 
   it("has the approved copy and only one decorative canonical mark", () => {
-    expect(source).toContain('designed by <span class="footer-signature">François');
+    expect(source).toContain('Designed by <span class="footer-signature">François');
     expect(source).not.toContain("designed with ♥ by François");
     expect(source.match(/data-fpe-mark/g)).toHaveLength(1);
     expect(source).toContain('viewBox="0 0 293 250"');

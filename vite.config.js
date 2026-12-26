@@ -676,7 +676,7 @@ export default defineConfig({
       filename: 'sw.ts',
       includeAssets: [
         'favicon.ico',
-        'frog-emoji.webp',
+        'wordmark.svg',
         'social-preview.png',
         'robots.txt',
         'apple-touch-icon-180.png'
@@ -752,11 +752,11 @@ export default defineConfig({
           '**/index.html',
           'assets/*.css',
           'assets/*.js',
-          // The hashed Inter subsets. The CSS that @font-faces them is
+          // The hashed IBM Plex Sans subsets. The CSS that @font-faces them is
           // precached, so leaving them out breaks the same invariant one more
-          // level down: after a deploy the precached CSS names seven font URLs
+          // level down: after a deploy the precached CSS names font URLs
           // the deploy has deleted and the app renders in a fallback face, and
-          // offline it does the same on a cold paint. ~213 KiB for all seven;
+          // offline it does the same on a cold paint. about 300 KiB in all;
           // the browser still only downloads the subsets a page's unicode-range
           // actually needs, this only decides what install puts on disk.
           'assets/*.woff2'

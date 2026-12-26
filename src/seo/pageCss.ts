@@ -1,9 +1,9 @@
 /** Inline stylesheet of the generated pages; they ship no script and no external CSS. */
 export const CSS = `
-:root{--bg:#fafafa;--fg:#18181b;--muted:#52525b;--line:#e4e4e7;--card:#fff;--accent:#15803d;--code:#f4f4f5}
-@media (prefers-color-scheme:dark){:root{--bg:#0a0a0a;--fg:#fafafa;--muted:#a1a1aa;--line:#27272a;--card:#131316;--accent:#4ade80;--code:#1c1c20}}
+:root{--bg:#fafafa;--fg:#18181b;--muted:#52525b;--line:#e4e4e7;--card:#fff;--accent:#18181b;--code:#f4f4f5}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0a0a;--fg:#fafafa;--muted:#a1a1aa;--line:#27272a;--card:#131316;--accent:#fafafa;--code:#1c1c20}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 "IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--accent)}
 header.top{border-bottom:1px solid var(--line);padding:.85rem 1.25rem;display:flex;flex-wrap:wrap;gap:.5rem .75rem;align-items:center}
 header.top a.brand{color:var(--fg);text-decoration:none;font-weight:700;letter-spacing:-.02em}

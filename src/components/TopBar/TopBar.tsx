@@ -1,4 +1,5 @@
 import "./TopBar.css";
+import { Wordmark } from "../Wordmark.tsx";
 import { clsx } from "clsx";
 import { useStore } from "../lib/useStore.ts";
 import { formatMode, type FormatMode } from "../store/store.ts";
@@ -48,8 +49,7 @@ export function TopBar({ onPickAppMode, onFormatModeChanged }: TopBarProps) {
     return (
         <>
             <a href="/" id="logo" className="clickable" aria-label="frogConvert home">
-                <span className="logo-emoji" aria-hidden="true"><img src="/frog-emoji.webp" alt="" className="frog-emoji-img" width="128" height="128" /></span>
-                <span className="logo-text">frogConvert</span>
+                <Wordmark />
             </a>
             <div id="top-controls">
                 <div id="top-controls-bar" className={appMode === "converter" ? undefined : "not-converter"}>

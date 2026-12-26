@@ -49,8 +49,8 @@ export function triggerConfetti() {
     ctx.scale(dpr, dpr);
 
     const colors = [
-        "#f43f5e", "#8b5cf6", "#3b82f6", "#10b981",
-        "#f59e0b", "#ec4899", "#06b6d4", "#84cc16",
+        "#18181b", "#3f3f46", "#52525b", "#71717a",
+        "#a1a1aa", "#c9cbd1", "#d4d4d8", "#f4f4f5",
     ];
 
     interface Particle {

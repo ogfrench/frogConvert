@@ -28,7 +28,6 @@ Its views are React components. The page around them is a `<Name>Surface` in `Ap
 
 Each of these is invisible in a demo and real in use. Compress missed several on the first pass:
 
-- [ ] **Background emojis** (`bgEmojis` in `main.ts`): a set themed to the mode.
 - [ ] **Frogsworth**: a quip pool for the mode, and clear the Converter's from/to context so the frog doesn't talk about PNG on the wrong surface (`initFrogsworth` callback).
 - [ ] **Announce the mode in `CAPABILITY_QUIPS`** (`Frogsworth/quips.ts`), which is blended into *every* surface's idle chatter. ⚠ A tip scoped to the new mode's own page only reaches people who already found it; the person who needs to hear the mode exists is by definition somewhere else. One line there, and the whole app advertises it.
 - [ ] **Progress and completion go through the shared modal** (`showConversionInProgress` + `ensureCancelButton` in `conversion/cancellation.ts`), with the mode added to `ConversionMode`/`modeCopy()` so the copy is in its own vocabulary. ⚠ Compress first painted its own progress bar inside the card, which made the slowest surface in the app look like the one where nothing was happening. Confetti and the dancing frog on success are part of this, not decoration: every other surface celebrates.

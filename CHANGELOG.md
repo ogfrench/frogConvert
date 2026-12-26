@@ -10,6 +10,11 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed
+- Monochrome identity: a new monogram and wordmark replace the green frog, with new app icons and share image.
+- Type is IBM Plex Sans, self-hosted.
+- The floating background emoji are gone, confetti is monochrome and the footer credit reads "Designed by François".
+
 ## [3.6.2] - 2026-12-23
 
 ### Changed
