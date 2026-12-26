@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { clsx } from "clsx";
 import { useStore } from "../lib/useStore.ts";
 import { appModeStore } from "./appMode.ts";
-import { BackgroundEmojis } from "./BackgroundEmojis.tsx";
 import { ConfettiButton } from "./ConfettiButton.tsx";
 import { ConvertSurface } from "../ConvertCard/ConvertSurface.tsx";
 import { CompressSurface } from "../CompressWorkspace/CompressSurface.tsx";
@@ -37,7 +36,6 @@ export function App({ onConvert, ...topBar }: AppProps) {
     const mode = useStore(appModeStore);
     return (
         <>
-            <BackgroundEmojis />
             <header id="top-bar" className={clsx("entrance d1", useScrolled() && "scrolled")}><TopBar {...topBar} /></header>
             <ConvertSurface hidden={mode !== "converter"} onConvert={onConvert} />
             <PdfSurface hidden={mode !== "pdf-editor"} />

@@ -8,7 +8,7 @@ describe("the 404 page", () => {
   it("says what happened and links home", () => {
     expect(html).toMatch(/^<!DOCTYPE html>/);
     expect(page.title).toBe("Page not found | frogConvert");
-    expect(page.querySelector("h1")!.textContent).toBe("Ribbit! This page hopped away.");
+    expect(page.querySelector("h1")!.textContent).toBe("Page not found");
     expect(page.querySelector(".btn-home")!.getAttribute("href")).toBe("/");
   });
 
@@ -22,7 +22,7 @@ describe("the 404 page", () => {
 
   it("sets the theme before the first paint, and its scripts parse", () => {
     const scripts = [...page.querySelectorAll("script")].map(s => s.textContent!);
-    expect(scripts).toHaveLength(2);
+    expect(scripts).toHaveLength(1);
     expect(page.head.contains(page.querySelector("script"))).toBe(true);
     for (const script of scripts) expect(() => new Function(script)).not.toThrow();
   });

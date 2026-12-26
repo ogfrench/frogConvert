@@ -82,7 +82,7 @@
       gap: 0.75rem;
       background-color: #ffffff;
       color: #0a0a0a;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: 'IBM Plex Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       letter-spacing: -0.02em;
       padding:
         calc(1rem + env(safe-area-inset-top, 0px))
@@ -97,13 +97,7 @@
       opacity: 0;
       visibility: hidden;
     }
-    #cold-start-splash .splash-frog {
-      width: 88px;
-      height: 88px;
-      animation: splash-bob 2s ease-in-out infinite;
-    }
-    #cold-start-splash .splash-frog img { display: block; width: 100%; height: 100%; }
-    #cold-start-splash .splash-title { font-size: 1.5rem; font-weight: 700; }
+    #cold-start-splash .splash-word .wordmark { display: block; height: 3rem; width: auto; }
     #cold-start-splash .splash-spinner {
       width: 2rem;
       height: 2rem;
@@ -116,11 +110,11 @@
     @keyframes splash-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
     @keyframes splash-spin { to { transform: rotate(1080deg); } }
     @media (prefers-reduced-motion: reduce) {
-      #cold-start-splash .splash-frog,
+      #cold-start-splash .splash-word,
       #cold-start-splash .splash-spinner { animation: none; }
     }
   </style>
-  <!-- Inter is self-hosted via @fontsource-variable/inter (src/styles/global.css).
+  <!-- IBM Plex Sans is self-hosted via @fontsource-variable/ibm-plex-sans (src/styles/global.css).
        System-font fallback chain covers any load failure. No font CDN. -->
 
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
@@ -136,14 +130,14 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>frogConvert | Convert and edit files privately in your browser</title>
   <meta name="description"
-    content="🐸 Convert 70+ file formats, compress images, audio, video and PDFs, and edit PDFs, all in your browser. No uploads, no servers: your files never leave your device.">
+    content="Convert 70+ file formats, compress images, audio, video and PDFs, and edit PDFs, all in your browser. No uploads, no servers: your files never leave your device.">
   <link rel="canonical" href="https://frogconvert.xyz/">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 
   <!-- Schema.org for Google / Pinterest -->
   <meta itemprop="name" content="frogConvert | Convert and edit files privately in your browser">
   <meta itemprop="description"
-    content="🐸 Convert 70+ file formats, compress images, audio, video and PDFs, and edit PDFs, all in your browser. No uploads, no servers: your files never leave your device.">
+    content="Convert 70+ file formats, compress images, audio, video and PDFs, and edit PDFs, all in your browser. No uploads, no servers: your files never leave your device.">
   <meta itemprop="image" content="https://frogconvert.xyz/social-preview.png">
 
   <!-- Open Graph / Facebook / Pinterest -->
@@ -152,7 +146,7 @@
   <meta property="og:site_name" content="frogConvert">
   <meta property="og:title" content="frogConvert | Convert and edit files privately in your browser">
   <meta property="og:description"
-    content="🐸 Convert 70+ file formats, compress images, audio, video and PDFs, and edit PDFs, all in your browser. No uploads, no servers: your files never leave your device.">
+    content="Convert 70+ file formats, compress images, audio, video and PDFs, and edit PDFs, all in your browser. No uploads, no servers: your files never leave your device.">
   <meta property="og:image" content="https://frogconvert.xyz/social-preview.png">
   <meta property="og:image:secure_url" content="https://frogconvert.xyz/social-preview.png">
   <meta property="og:image:type" content="image/png">
@@ -164,7 +158,7 @@
   <meta name="twitter:url" content="https://frogconvert.xyz/">
   <meta name="twitter:title" content="frogConvert | Convert and edit files privately in your browser">
   <meta name="twitter:description"
-    content="🐸 Convert 70+ file formats, compress images, audio, video and PDFs, and edit PDFs, all in your browser. No uploads, no servers: your files never leave your device.">
+    content="Convert 70+ file formats, compress images, audio, video and PDFs, and edit PDFs, all in your browser. No uploads, no servers: your files never leave your device.">
   <meta name="twitter:image" content="https://frogconvert.xyz/social-preview.png">
 
   <!-- Structured Data / Generative Engine Optimization (GEO) -->
@@ -205,8 +199,7 @@
 <body>
 
   <div id="cold-start-splash" aria-hidden="true">
-    <div class="splash-frog"><img src="/frog-emoji.webp" alt="" width="128" height="128"></div>
-    <div class="splash-title">frogConvert</div>
+    <div class="splash-word"><svg class="wordmark" viewBox="0 0 1273.2 202" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" transform="translate(0 14.43) scale(0.5869)" d="M0 0H293V45H168V205H293V250H124V148H46V102H124V45H0Z"/><g transform="translate(243.23 0)"><g fill="none" stroke="currentColor" stroke-width="20"><g transform="translate(0 0)" opacity="0.45"><path d="M22 150V42A30 30 0 0 1 52 12H56"/><path d="M0 60H52"/></g><g transform="translate(74 0)" opacity="0.45"><path d="M10 50V150"/><path d="M10 102A42 42 0 0 1 52 60"/></g><g transform="translate(138 0)" opacity="0.45"><circle cx="50" cy="100" r="40"/></g><g transform="translate(246 0)" opacity="0.45"><circle cx="50" cy="100" r="40"/><path d="M90 50V152A38 38 0 0 1 52 190H26"/></g><g transform="translate(354 0)" opacity="1"><path d="M78.3 71.7A40 40 0 1 0 78.3 128.3"/></g><g transform="translate(452 0)" opacity="1"><circle cx="50" cy="100" r="40"/></g><g transform="translate(564 0)" opacity="1"><path d="M10 50V150"/><path d="M10 100A40 40 0 0 1 90 100V150"/></g><g transform="translate(682 0)" opacity="1"><path fill="currentColor" stroke="none" d="M0 50H22L48 114L74 50H96L59 150H37Z"/></g><g transform="translate(790 0)" opacity="1"><path d="M10 100H90A40 40 0 1 0 78.3 128.3"/></g><g transform="translate(902 0)" opacity="1"><path d="M10 50V150"/><path d="M10 102A42 42 0 0 1 52 60"/></g><g transform="translate(972 0)" opacity="1"><path d="M22 22V112A28 28 0 0 0 50 140H56"/><path d="M0 60H52"/></g></g></g></svg></div>
     <div class="splash-spinner" aria-hidden="true"></div>
   </div>
 
@@ -228,7 +221,7 @@
         padding: 2rem;
         color: #fafafa;
         color: var(--foreground, #fafafa);
-        font-family: 'Inter', -apple-system, sans-serif;
+        font-family: 'IBM Plex Sans Variable', -apple-system, sans-serif;
       }
 
       #noscript-overlay h1 {
@@ -247,15 +240,7 @@
         margin: 0;
       }
 
-      #noscript-overlay .emoji {
-        font-size: 4rem;
-        margin-bottom: 1rem;
-      }
-
-      .frog-emoji-img { height: 1.1em; width: auto; display: block; }
-
       /* Hide the main app UI when JS is disabled */
-      #bg-visuals,
       #top-bar,
       #hero-title,
       #category-tabs,
@@ -266,7 +251,6 @@
       }
     </style>
     <div id="noscript-overlay" aria-labelledby="noscript-heading">
-      <div class="emoji" aria-hidden="true"><img src="/frog-emoji.webp" alt="" class="frog-emoji-img" width="128" height="128"></div>
       <h1 id="noscript-heading">JavaScript Required</h1>
       <p>frogConvert converts your files on your own device, so nothing is uploaded. That needs JavaScript,
         so please enable it in your browser settings.</p>

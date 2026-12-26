@@ -69,26 +69,10 @@
   opacity: var(--opacity-hover);
 }
 
-.logo-emoji {
-  font-size: var(--text-xl);
-  line-height: 1;
-  transition: transform var(--transition-normal);
-}
-
-.logo-emoji .frog-emoji-img {
-  height: 1.1em;
-  width: auto;
+#logo .wordmark {
   display: block;
-}
-
-#logo:hover .logo-emoji {
-  transform: scale(1.1) rotate(5deg);
-}
-
-@media (max-width: 300px) {
-  #logo .logo-text {
-    display: none;
-  }
+  height: 1.75rem;
+  width: auto;
 }
 
 /* --- Top Controls --- */

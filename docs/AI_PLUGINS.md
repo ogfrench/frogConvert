@@ -139,7 +139,7 @@ Read the <a href="INTEGRATIONS.md">MCP and REST reference</a> and <a href="../SE
 
 The [v3.5.4 release](https://github.com/ogfrench/frogConvert/releases/tag/v3.5.4) is configured to publish one cross-platform Claude workspace skills ZIP plus eight native Claude/ChatGPT archives (Linux x64, Windows x64, macOS ARM64 and macOS x64), with SHA-256 checksums. Downloadable binary candidates do not prove host approval or working tool calls. Verify the release exists and checksums match before installing.
 
-The website footer now reads `designed by François` with a monochrome FPE
+The website footer now reads `Designed by François` with a monochrome FPE
 signature directly after the name, 9 px high and baseline-aligned in the footer's
 own ink. It has no separate link, color treatment or tracking.
 

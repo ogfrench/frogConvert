@@ -5,7 +5,7 @@
 /* No preflight: these stylesheets already set their own element defaults. */
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/ibm-plex-sans';
 
 /* Utility classes are only looked for in React components. The engine folders
    hold third-party code whose words would otherwise become CSS. */
@@ -107,12 +107,10 @@
 
   /* Backdrop & Blur */
   --blur-overlay: blur(4px);
-  --blur-bg-visual: blur(12px);
 
   /* Opacity */
   --opacity-hover: 0.9;
   --opacity-disabled: 0.4;
-  --opacity-bg-visual: 0.22;
 
 
   /* Spacing */
@@ -135,7 +133,7 @@
   --space-16: 4rem;
 
   /* Typography - Font Families */
-  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --font-mono: "SF Mono", "Fira Code", "Fira Mono", "Cascadia Code", monospace;
 
   /* Typography - Font Sizes */
@@ -242,12 +240,6 @@
   transition-duration: 300ms !important;
   transition-timing-function: ease !important;
   transition-delay: 0s !important;
-}
-
-#bg-visuals span {
-  will-change: transform, translate;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
 }
 
 /* --- Base --- */
@@ -773,66 +765,7 @@ summary {
   white-space: nowrap;
 }
 
-/* --- Background visuals --- */
-#bg-visuals {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-base);
-  /* Just below content (2) and above body background */
-  overflow: hidden;
-  pointer-events: none;
-}
-
-@media (hover: none) and (pointer: coarse) {
-  #bg-visuals {
-    display: none;
-  }
-}
-
-.bg-pop {
-  position: absolute;
-  opacity: 0;
-  animation: bgVisualEntrance 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes bgVisualEntrance {
-  from {
-    opacity: 0;
-    transform: scale(0.6) translateY(20px);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-#bg-visuals span {
-  display: inline-block;
-  opacity: var(--opacity-bg-visual);
-  filter: var(--blur-bg-visual);
-  animation: float 20s ease-in-out infinite;
-  /* filter + opacity are driven per-frame by AmbientBackground.ts proximity
-     unblur. CSS transitions on them would lag-chase the JS writes; the
-     parallax smoothing already provides motion easing. */
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
 /* --- Entrance animation --- */
-@keyframes float {
-
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-
-  50% {
-    transform: translateY(-30px) rotate(5deg);
-  }
-}
-
 @keyframes slideUp {
   from {
     opacity: 0;
@@ -1112,7 +1045,6 @@ summary {
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
-  #bg-visuals span { animation: none !important; }
 }
 
 /* --- Skip-link for keyboard users ---

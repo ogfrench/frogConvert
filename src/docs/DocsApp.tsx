@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import { useEffect, type CSSProperties } from 'react';
 import { useStore } from '../components/lib/useStore.ts';
 import { MoonIcon, SunIcon } from '../components/icons.tsx';
+import { Wordmark } from '../components/Wordmark.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { CustomCursor } from '../components/CustomCursor/CustomCursor.tsx';
 import { themeStore, setTheme } from '../components/TopBar/theme.ts';
@@ -20,7 +21,7 @@ function TopBar() {
           <span /><span /><span />
         </Button>
         <a id="logo" href="../" className="clickable" aria-label="frogConvert home">
-          <span className="logo-emoji" aria-hidden="true"><img src="../frog-emoji.webp" alt="" className="frog-emoji-img" /></span>
+          <Wordmark />
           <span className="logo-text">{info.appName}</span>
         </a>
         <span className="docs-badge">Docs</span>

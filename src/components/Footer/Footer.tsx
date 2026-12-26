@@ -7,7 +7,7 @@ export function Footer() {
         <footer id="page-footer" className="entrance d7">
             <div className="footer-content">
                 <span className="footer-text">
-                    {"designed by "}
+                    {"Designed by "}
                     <span className="footer-signature">
                         François
                         <svg data-fpe-mark="" className="footer-fpe-mark" aria-hidden="true" focusable="false" viewBox="0 0 293 250" fill="currentColor">
