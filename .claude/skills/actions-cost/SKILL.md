@@ -17,8 +17,8 @@ Read actual workflows, run history and [the audit reference](references/ci-audit
 3. Inspect actual job durations and counts: `gh run list`, `gh run view --json jobs`,
    GitHub MCP, or Actions > a run > Usage. Runner-minutes are the **sum of job
    times**, not workflow wall time. For billable private-repo GitHub-hosted jobs,
-   Assume each job rounds up to the next minute (the billing overview does not say); confirm
-   on the usage report. Apply current runner rates.
+   GitHub rounds each job up to the next minute; confirm current pricing and
+   reconcile against the usage report.
 4. Establish owner, visibility, runner type, allowance, storage and budgets.
    Check current pricing; never infer billing settings from repo metadata.
 5. Estimate monthly runner cost and excess storage from actual usage; include

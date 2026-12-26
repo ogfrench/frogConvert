@@ -84,7 +84,9 @@ lock or a chronological diary.
 - Review feedback is work: link the thread, address it, update proof, then resolve
   the thread according to repository policy. Silence does not mean resolved.
 - Before handover, do one fresh read of PR body, exact head, checks and open
-  threads. Report current state, not the last remembered green CI result.
+  threads. Link any applicable in-flight run and state remaining costly checks and
+  their authorization, so the next writer does not redispatch them. Report current
+  state, not the last remembered green CI result.
 
 ## Worker updates and decisions
 
