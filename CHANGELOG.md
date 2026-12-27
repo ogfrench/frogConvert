@@ -10,6 +10,9 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Docs
+- Corrected moved file references, the count of engines that report progress, the list of surfaces that persist sessions, and a dead test-file link.
+
 ### Security
 - Raised the pinned `hono` override from 4.13.20 to 4.13.28 (GHSA-fchq-xxfc-3c5m, low, fixed in 4.13.26). It is reached through the MCP SDK's HTTP adapter.
 

@@ -11,7 +11,7 @@ For each failed line: ID, new or both builds, browser and version, width, theme,
 
 ## Test files
 
-From `https://raw.githubusercontent.com/ogfrench/frogConvert/claude/react-migration/test/resources/`:
+From `https://raw.githubusercontent.com/ogfrench/frogConvert/master/test/resources/`:
 `colors_50x50.png`, `deck-4pages.pdf`, `word.docx`, `deck.pptx`, `sheet.xlsx`, `markdown.md`, `table.csv`, `gaster.mp3`, `doom.mp4`, `styled-page.html`, `wide-table.html`, `hostile.html`.
 
 Make yourself: an empty file named `empty.png`; a text file renamed to `bad.png` and `bad.pdf`; a file with no extension; a `.zzz` file; a password-protected PDF; a 100+ MB video; 120 small PNGs; names with emoji, accents and 200 characters.
