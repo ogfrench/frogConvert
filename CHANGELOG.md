@@ -10,6 +10,9 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed
+- The footer FPE mark is sized from the text (0.65em high, 0.25em after the name) instead of a fixed 9 px.
+
 ## [3.6.2] - 2026-12-23
 
 ### Changed
