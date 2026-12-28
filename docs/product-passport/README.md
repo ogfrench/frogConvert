@@ -38,6 +38,8 @@ The PDF-merge pilot above remains valid as a navigation aid. The other executabl
 | Compress without format change | `src/core/compression/compressBatch.ts`, `resolveCompressor.ts`, `automatic.ts` | `src/core/compression/compressBatch.test.ts`, `resolveCompressor.test.ts`; test mixed batches, thresholds, failed handler and input preservation |
 | Expose local MCP and REST file tooling | `src/mcp/tools/convertFile.ts`, `src/mcp/core/fileInput.ts`, `src/api/routes/` | MCP and REST tests; invalid path/symlink/sandbox escape and errors on file writes. The MCP conversion tool calls `enforceSandboxedPath` before writing output |
 | Use browser Office conversion engine | `src/core/officeEngine/`, `src/conversion/officeRoute.ts`, `src/handlers/libreoffice.ts` | Targeted Office tests, actual representative Word/Excel/PowerPoint file fidelity in isolated browser, `.github/workflows/office-engine.yml` |
+| Extract or watermark PDF pages | `src/tools/pdfExtract.ts`, `pdfWatermark.ts`, the matching files in `src/mcp/tools/`, `src/api/routes/pdf.ts`, `src/components/PdfWorkspace/` | `src/tools/pdfExtract.test.ts`, `pdfWatermark.test.ts`, their `src/mcp/tools/*.test.ts`, `src/api/routes/pdf.route.test.ts` |
+| Discover formats and routes, or compress, over MCP and REST | `src/mcp/tools/listFormats.ts`, `findConversionPath.ts`, `compressFile.ts`; `src/api/index.ts` (`GET /health`) and `src/api/routes/` (`GET /formats`, `GET /path`, `POST /convert`, `POST /compress`, `POST /pdf/*`); `src/core/compression/compressForAgents.ts` | `listFormats.test.ts`, `findConversionPath.test.ts`, `src/api/routes/*.route.test.ts`, `src/mcp/index.integration.test.ts`; opt-in `test/e2e/corpus-api.test.ts` |
 | Install/use AI plugins | `integrations/ai-plugins/`, `scripts/build-ai-plugins.py`, `tests/test_ai_plugins.py` | Reproducible artifact/manifest integrity and actual host/tool activation; `.github/workflows/ai-plugins.yml` is candidate validation, not acceptance |
 
 ### Engineering workflow and failure-proofing
@@ -57,6 +59,18 @@ The PDF-merge pilot above remains valid as a navigation aid. The other executabl
 | Edit PDFs | `src/components/PdfWorkspace/` (`pdfSession.ts` state, `PdfPanels.tsx`, `PdfGrids.tsx`, `PdfEditor.tsx`, `PdfWorkspace.ts` orchestration) | `PdfWorkspace*.test.ts`, `ui-parity.test.ts` |
 | Page shell, prerendered then hydrated | `src/components/shell/App.tsx`, `src/components/prerender.tsx`, `src/components/ui/` (shadcn/Radix controls) | `test/e2e/ui-parity.test.ts` |
 | Shared dialogs, focus and Escape | `src/components/Dialog/dialogs.tsx`, `src/components/Popup/` | `dialogs.test.ts`, `Popup.dom.test.ts`, `ui-parity.test.ts` |
+| Install the PWA, work offline, open or share files into it | `src/pwa/` (`sw.ts`, `registerSW.ts`, `cachePolicy.ts`, `shareTarget.ts`), PWA settings in `vite.config.js` | `src/pwa/*.test.ts`, opt-in `test/e2e/stale-shell-recovery.test.ts` |
+| Resume work after closing a tab (Converter, PDF editor, Compress) | `src/components/persistence/` | `sessionStore.test.ts`, `createPersistor.test.ts` |
 | Generated pages, 404 page and docs app | `src/seo/`, `src/docs/` | `src/seo/*.test.ts`, `src/docs/*.test.ts` |
 
 **This review:** source/test/workflow inspected; no test, real conversion, packaged-host or release execution occurred.
+
+## Packaged distributions
+
+| User outcome | Canonical implementation | Focused proof |
+| --- | --- | --- |
+| Desktop app | `src/electron.cjs`, `electron-office.cjs`, `electron-print.cjs` | `test/electron-*.test.ts`, `test/e2e/electron-app.test.ts`, `.github/workflows/electron.yml`, `electron-pdf-smoke.yml` |
+| CLI from a clone or compiled binary (`mcp`, `api`) | `bin/frogconvert.ts`, `compile:*` scripts in `package.json` | `scripts/smoke-ai-mcp.py` on a compiled binary. The `frogconvert` npm package is not published |
+| Self-hosted Docker image | `docker/`, `.github/workflows/docker.yml` | `docker/nginx/headers.test.ts`, `test/dockerPublication.test.ts` |
+
+Rows added on 28 December 2026 were checked against source and file paths only; their tests were not run for this map.

@@ -21,7 +21,7 @@ frogConvert runs entirely in your browser. Convert between 70+ file formats, com
 - **Edit a PDF**: [docs/PDF_EDITOR.md](docs/PDF_EDITOR.md).
 - **Make a file smaller**: [docs/COMPRESS.md](docs/COMPRESS.md).
 - **AI plugins for Claude and ChatGPT**: released archives, installation candidates and host limitations in [docs/AI_PLUGINS.md](docs/AI_PLUGINS.md).
-- **Run the MCP server or REST API**: `bunx frogconvert mcp` or `bunx frogconvert api` (requires Bun, no clone). See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+- **Run the MCP server or REST API**: `bun run mcp` or `bun run api` from a clone set up as in [Develop locally](#develop-locally) (requires Bun). The `frogconvert` npm package is not published, so `bunx frogconvert` does not work. See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 - **Self-host, Docker, desktop builds**: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Plugin packages and host acceptance

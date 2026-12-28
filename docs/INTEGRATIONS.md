@@ -35,7 +35,7 @@ When working with frogConvert programmatically, **use the REST API or MCP server
 
 ## Running the servers
 
-For installation and CLI usage, see [DEPLOYMENT.md § CLI](DEPLOYMENT.md#cli-no-repo-clone-required). For privacy posture, see [../SECURITY.md](../SECURITY.md).
+For installation and CLI usage, see [DEPLOYMENT.md § CLI](DEPLOYMENT.md#cli-from-a-clone). For privacy posture, see [../SECURITY.md](../SECURITY.md).
 
 > **Prerequisites:** for audio/video formats, native `ffmpeg` gives best results (`winget install ffmpeg` / `brew install ffmpeg`). frogConvert falls back to a bundled static binary and then WASM automatically.
 

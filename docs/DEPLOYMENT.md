@@ -8,18 +8,26 @@ desc: Self-host, Docker, desktop, CLI
 
 How to run frogConvert somewhere other than [frogconvert.xyz](https://frogconvert.xyz). For programmatic access via MCP or REST, see [INTEGRATIONS.md](INTEGRATIONS.md).
 
-## CLI (no repo clone required)
+## CLI (from a clone)
 
-The MCP server and REST API run directly via `bunx`; no clone or install needed. Requires [Bun](https://bun.sh/).
+The MCP server and REST API run from a clone of this repository. The `frogconvert` npm package is not published, so `bunx frogconvert` does not work. Requires [Bun](https://bun.sh/).
 
-**MCP server** (add to `~/.claude.json` or `claude_desktop_config.json`):
+```bash
+git clone --recursive https://github.com/ogfrench/frogConvert
+cd frogConvert
+bun install
+```
+
+Some conversions fall back to a headless browser, which also needs `bun run build` first.
+
+**MCP server** (`bun run mcp`; in `~/.claude.json` or `claude_desktop_config.json`, point at your clone):
 
 ```json
 {
   "mcpServers": {
     "frogconvert": {
-      "command": "bunx",
-      "args": ["frogconvert", "mcp"]
+      "command": "bun",
+      "args": ["/absolute/path/to/frogConvert/src/mcp/index.ts"]
     }
   }
 }
@@ -105,7 +113,7 @@ bun run desktop:dist:mac     # package for macOS
 bun run desktop:dist:linux   # package for Linux
 ```
 
-Native single-binary builds without Electron are available via `bun run compile:win`, `compile:mac`, or `compile:linux`.
+`bun run compile:win`, `compile:mac` (Apple silicon), `compile:mac:x64` or `compile:linux` builds a single binary of the CLI (`mcp` and `api`), not of the desktop app.
 
 ## Netlify
 
@@ -195,8 +203,14 @@ Verified by serving the built policy as enforcing and driving Convert, Compress,
 | Variable | Default | Applies to | Description |
 |---|---|---|---|
 | `PORT` | `3000` | REST API | Port the HTTP server binds to. |
-| `FROGCONVERT_SANDBOX_ROOT` | unset | When set, every `filePath`, `outputFilePath` and `outputDir` an agent passes must resolve inside this directory; relative paths resolve against it and escapes are rejected. Defence in depth for the local API - see [SECURITY.md](../SECURITY.md). |
+| `FROGCONVERT_SANDBOX_ROOT` | unset | MCP + REST API | When set, every `filePath`, `outputFilePath` and `outputDir` an agent passes must resolve inside this directory; relative paths resolve against it and escapes are rejected. Defence in depth for the local API, see [SECURITY.md](../SECURITY.md). |
 | `MAX_UPLOAD_MB` | `4096` | MCP + REST API | Max input file size in MB. Files over this are rejected before conversion. |
+| `FROGCONVERT_DENY_OVERWRITE` | unset | MCP + REST API | `1` makes a write fail if the output file already exists. |
+| `FROGCONVERT_DISABLE_BROWSER_BRIDGE` | unset | MCP + REST API | `1` turns off the headless-browser fallback. |
+| `FROGCONVERT_ESSENTIALS` | unset | MCP + REST API | `1` loads only a small set of data and archive handlers and allows single-step conversions only. The [AI plugins](AI_PLUGINS.md) set this and the two variables above. |
+| `FROG_SOFFICE` | unset | Desktop app | Path to a LibreOffice `soffice` binary, tried before the standard locations. |
+| `VITE_COMMIT_SHA` | current git commit | Build | Commit shown in the docs footer. `bun run docker:build` passes it. |
+| `CONVERT_IMAGE_TAG` | `latest` | Docker Compose | Tag of the prebuilt image. |
 
 ## See also
 
