@@ -10,6 +10,9 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+- The "or tap to browse" hint on the upload box now meets 4.5:1 contrast in light mode.
+
 ### Security
 - Raised the locked `semver` releases to 5.7.3, 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6).
 
