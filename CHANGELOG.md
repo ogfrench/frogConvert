@@ -10,6 +10,8 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [3.6.3] - 2026-12-28
+
 ### Fixed
 - The "or tap to browse" hint on the upload box now meets 4.5:1 contrast in light mode.
 
@@ -25,6 +27,7 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ### Changed
 - The footer FPE mark is sized from the text (0.65em high, 0.25em after the name) instead of a fixed 9 px.
+- Updated 16 dependencies, including DOMPurify 3.5.2, the MCP SDK 1.32.3, `bson` 7.4.0, `three` 0.188.0, `verovio` 6.5.0 and `vexflow` 5.12.0.
 
 ## [3.6.2] - 2026-12-23
 
