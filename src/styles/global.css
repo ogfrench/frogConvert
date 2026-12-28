@@ -416,14 +416,14 @@ summary {
 .footer-signature {
   display: inline-flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 0.25em;
   white-space: nowrap;
 }
 
 .footer-fpe-mark {
   display: block;
   width: auto;
-  height: 9px;
+  height: 0.65em;
   flex: none;
   color: inherit;
 }

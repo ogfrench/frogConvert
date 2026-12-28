@@ -16,6 +16,9 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 ### Security
 - Raised the pinned `hono` override from 4.13.20 to 4.13.28 (GHSA-fchq-xxfc-3c5m, low, fixed in 4.13.26). It is reached through the MCP SDK's HTTP adapter.
 
+### Changed
+- The footer FPE mark is sized from the text (0.65em high, 0.25em after the name) instead of a fixed 9 px.
+
 ## [3.6.2] - 2026-12-23
 
 ### Changed
