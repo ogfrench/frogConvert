@@ -10,6 +10,9 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Security
+- Raised the locked `semver` releases to 5.7.3, 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6).
+
 ### Changed
 - The footer FPE mark is sized from the text (0.65em high, 0.25em after the name) instead of a fixed 9 px.
 
