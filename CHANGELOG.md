@@ -10,6 +10,13 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Docs
+- Corrected moved file references, the count of engines that report progress, the list of surfaces that persist sessions, and a dead test-file link.
+- Replaced the `bunx frogconvert` instructions (the npm package is not published), and corrected the handler registration steps, the AI plugin file names, the environment variable list and the product map.
+
+### Security
+- Raised the pinned `hono` override from 4.13.20 to 4.13.28 (GHSA-fchq-xxfc-3c5m, low, fixed in 4.13.26). It is reached through the MCP SDK's HTTP adapter.
+
 ### Changed
 - The footer FPE mark is sized from the text (0.65em high, 0.25em after the name) instead of a fixed 9 px.
 
