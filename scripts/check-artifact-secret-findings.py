@@ -4,9 +4,12 @@ from pathlib import Path
 import re
 import sys
 
-# Public BSON 7.3.4 type constant, verified against the locked package and
-# independently against its registry tarball. No path-wide or rule-wide ignore.
-PUBLIC_CONSTANT = "07373754e9482796ca4918496f3b980f66198cd37b27281caefe0f8690580510"
+# Public BSON source map match, one per verified release, checked against the locked
+# package and independently against its registry tarball. No path-wide or rule-wide ignore.
+PUBLIC_CONSTANTS = {
+    "7.3.4": "07373754e9482796ca4918496f3b980f66198cd37b27281caefe0f8690580510",
+    "7.4.0": "3645e8415b447838678f4b3f7d268abc7b270407aa47887a7c6f87bb7ff0dcbf",
+}
 
 # These hashes identify generated VLQ mapping segments. Source contents are verified separately.
 CYNEFIN_MAPPING_HASHES = {
@@ -38,14 +41,15 @@ def verified_public_constant(finding, dist=Path("dist"), bson=Path("node_modules
     match = re.fullmatch(r"/scan/(assets/bson-[A-Za-z0-9_-]+\.js\.map)", finding.get("File", ""))
     if not match:
         return False
-    if json.loads((bson / "package.json").read_text())["version"] != "7.3.4":
+    expected = PUBLIC_CONSTANTS.get(json.loads((bson / "package.json").read_text())["version"])
+    if expected is None:
         return False
     source = (bson / "lib/bson.mjs").read_text()
     raw = (dist / match[1]).read_text()
     left, right = finding["StartColumn"] - 1, finding["EndColumn"]
     if not 0 <= left < right <= len(raw.encode()):
         return False
-    if hashlib.sha256(raw.encode()[left:right]).hexdigest() != PUBLIC_CONSTANT:
+    if hashlib.sha256(raw.encode()[left:right]).hexdigest() != expected:
         return False
     data = json.loads(raw)
     marker = re.search(r'"sourcesContent"\s*:\s*\[', raw)
