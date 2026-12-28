@@ -55,7 +55,7 @@ Each tool used for conversion is normalized to a standard "wrapper" in [src/hand
 
 ```ts
 // file: dummy.ts
-import type { FileData, FileFormat, FormatHandler } from "../core/FormatHandler/FormatHandler.ts";
+import type { FileData, FileFormat, FormatHandler, ProgressEvent } from "../core/FormatHandler/FormatHandler.ts";
 import CommonFormats from "../core/CommonFormats/CommonFormats.ts";
 
 class dummyHandler implements FormatHandler {
@@ -213,28 +213,30 @@ CommonFormats.PNG.builder("png-hd")
 
 ## Registering your handler
 
-After creating your handler in `src/handlers/`, register it in `src/handlers/index.ts`. Two patterns:
+After creating your handler in `src/handlers/`, register it. Steps 1, 2 and 4 always apply; step 3 only to handlers that run under Node.
 
-**Dynamic import (preferred)** - loaded asynchronously after the page starts, keeps the initial bundle small:
-
-```ts
-// in the loaders array inside loadBackgroundHandlers()
-async () => { const m = await import("./myHandler.ts"); handlers.push(new m.default()); },
-```
-
-**Static import (core handlers only)** - for handlers that must be available at startup (`canvasToBlob`, `jszip`), bundled into the main chunk:
+**1. Load it in [src/handlers/index.ts](../src/handlers/index.ts).** Add one line to the `loaders` array inside `loadBackgroundHandlers()`. The dynamic import keeps the initial bundle small:
 
 ```ts
-import myHandler from "./myHandler.ts";
-// ...
-try { handlers.push(new myHandler()) } catch (e) { console.warn('[handlers] Failed to load myHandler:', e); }
+lazy('dummy', () => import("./dummy.ts")),
 ```
 
-Use dynamic import unless your handler is needed for the initial format graph or is a dependency of other core components. If your file exports multiple handlers (like `midi.ts` or `rename.ts`), push them all in a single loader:
+A file that exports several handlers (like `midi.ts` or `rename.ts`) needs its own loader that returns them all:
 
 ```ts
-async () => { const m = await import("./midi.ts"); handlers.push(new m.midiCodecHandler(), new m.midiSynthHandler()); },
+async () => {
+  try { const m = await twice(() => import("./midi.ts")); return [new m.midiCodecHandler(), new m.midiSynthHandler()]; }
+  catch (e) { console.warn('[handlers] Failed to load midi:', e); return []; }
+},
 ```
+
+Only core handlers that must exist at startup (such as `canvasToBlob` or `jszip`) are imported statically at the top of the file and added with `pushSafe('name', () => new myHandler())`.
+
+**2. Give it a route priority in [src/handlers/handlerPriority.ts](../src/handlers/handlerPriority.ts).** Add the handler's `name` property (not the file name) to `PRIORITY`. The position affects which route wins. A handler left out sorts last, and `handlerPriority.test.ts` fails once the handler is in `public/cache.json`.
+
+**3. If it runs under Node**, also register it in [src/mcp/core/handlers.ts](../src/mcp/core/handlers.ts). That is a separate list, used by the MCP server and REST API.
+
+**4. Refresh the format cache:** `bun run build && bun run cache:refresh` (see [CONTRIBUTING.md § 4](CONTRIBUTING.md#4-cache-system)).
 
 ## Adding dependencies
 

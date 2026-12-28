@@ -15,6 +15,12 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ### Security
 - Raised the locked `semver` releases to 5.7.3, 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6).
+- The build artifact scan also accepts the one verified `bson` 7.4.0 source map match.
+- Raised the pinned `hono` override from 4.13.20 to 4.13.28 (GHSA-fchq-xxfc-3c5m, low, fixed in 4.13.26). It is reached through the MCP SDK's HTTP adapter.
+
+### Docs
+- Corrected moved file references, the count of engines that report progress, the list of surfaces that persist sessions, and a dead test-file link.
+- Replaced the `bunx frogconvert` instructions (the npm package is not published), and corrected the handler registration steps, the AI plugin file names, the environment variable list and the product map.
 
 ### Changed
 - The footer FPE mark is sized from the text (0.65em high, 0.25em after the name) instead of a fixed 9 px.

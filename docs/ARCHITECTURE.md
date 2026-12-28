@@ -269,7 +269,7 @@ PWA registration is gated on `!import.meta.env.VITE_IS_DESKTOP` and on `protocol
 
 This section covers **mid-task survival**: persisting in-flight work to IndexedDB so the user can close a tab and resume later. The first-launch / entry-point surface is in [PWA, offline, and external entry points](#pwa-offline-and-external-entry-points) above.
 
-Both surfaces (Converter, PDF Workspace) persist their state to IndexedDB so the user can close a tab mid-task and resume later.
+All three surfaces (Converter, PDF Workspace, Compress) persist their state to IndexedDB so the user can close a tab mid-task and resume later.
 
 ```
 IDB: frogconvert (v1)
@@ -277,7 +277,7 @@ IDB: frogconvert (v1)
 └─ fileBytes     keyPath: <sessionId>:<id>   indexed on: sessionId
 ```
 
-The factory [src/components/persistence/createPersistor.ts](../src/components/persistence/createPersistor.ts) takes a per-surface spec (build payload, current file ids, byte resolver, applier) and returns a generic persistor with dirty tracking, debounced flush, and resume detection. The Converter wires through [convertPersist.ts](../src/components/persistence/convertPersist.ts); PDF Workspace inlines the factory at [PdfWorkspace.ts](../src/components/PdfWorkspace/PdfWorkspace.ts).
+The factory [src/components/persistence/createPersistor.ts](../src/components/persistence/createPersistor.ts) takes a per-surface spec (build payload, current file ids, byte resolver, applier) and returns a generic persistor with dirty tracking, debounced flush, and resume detection. The Converter wires through [convertPersist.ts](../src/components/persistence/convertPersist.ts), Compress through [compressPersist.ts](../src/components/persistence/compressPersist.ts); PDF Workspace inlines the factory at [PdfWorkspace.ts](../src/components/PdfWorkspace/PdfWorkspace.ts).
 
 ### Manifest-last write invariant
 
@@ -315,8 +315,7 @@ frogConvert/
 │   │   ├── CommonFormats/  ← Registry of all MIME types and extensions
 │   │   ├── compression/    ← Compression engine: dispatch, batching, tiering
 │   │   │                     (UI-free - takes a `run` callback, never imports components)
-│   │   ├── utils/          ← Shared core helpers
-│   │   └── index.ts        ← Barrel re-export
+│   │   └── utils/          ← Shared core helpers
 │   ├── tools/              ← PDF editor ops (merge, organize, extract, watermark, thumbnails)
 │   ├── pwa/                ← Service worker, registration, share-target, cache controls,
 │   │                         stale-shell recovery (staleShell.ts + inlined bootRecovery.js)

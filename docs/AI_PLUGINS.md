@@ -23,7 +23,7 @@ desc: Claude and ChatGPT desktop integrations
   <div class="ai-status-indicator" aria-hidden="true"></div>
   <div>
     <strong>GitHub archives published; real-client acceptance pending.</strong>
-    <p>The v3.5.4 release adds a portable Claude workspace ZIP alongside native Claude and ChatGPT builds. Workspace skills do not execute conversions by themselves; native builds still require supported local hosts and real-client verification. See the <a href="https://github.com/ogfrench/frogConvert/releases/latest">latest GitHub release</a> for downloadable assets.</p>
+    <p>Releases carry a portable Claude workspace ZIP alongside native Claude and ChatGPT builds. Workspace skills do not execute conversions by themselves; native builds still require supported local hosts and real-client verification. See the <a href="https://github.com/ogfrench/frogConvert/releases/latest">latest GitHub release</a> for downloadable assets.</p>
   </div>
 </div>
 
@@ -103,7 +103,7 @@ desc: Claude and ChatGPT desktop integrations
 ### Claude Code
 
 <div id="install-claude" class="ai-install-note">
-<strong>Native Claude Code installation candidate.</strong> Download the platform-specific `frogconvert-claude-<platform>-v3.5.4.zip`, extract it and point Claude Code at the contained `frogconvert` directory:
+<strong>Native Claude Code installation candidate.</strong> Download the platform-specific `frogconvert-claude-<platform>-v<version>.zip`, extract it and point Claude Code at the contained `frogconvert` directory:
 </div>
 
 ```sh
@@ -114,7 +114,7 @@ The native ZIP includes `.claude-plugin/plugin.json`, `.mcp.json`, `skills/` and
 
 ### Claude workspace upload (web and Cowork)
 
-Select **`frogconvert-claude-workspace-v3.5.4.zip`** in Claude's **Upload a plugin** dialog. It has `.claude-plugin/plugin.json` at the archive root and the four `skills/` definitions. It does **not** contain `bin/`, a local MCP executable or `.mcp.json`. Uploading it installs workflow guidance only; file conversion requires an independently supported MCP connection. No conversion capability is claimed for Claude chat from this package alone. Verify acceptance in the actual Claude uploader.
+Select **`frogconvert-claude-workspace-v<version>.zip`** in Claude's **Upload a plugin** dialog. It has `.claude-plugin/plugin.json` at the archive root and the four `skills/` definitions. It does **not** contain `bin/`, a local MCP executable or `.mcp.json`. Uploading it installs workflow guidance only; file conversion requires an independently supported MCP connection. No conversion capability is claimed for Claude chat from this package alone. Verify acceptance in the actual Claude uploader.
 
 ### ChatGPT Desktop
 
@@ -137,19 +137,15 @@ Read the <a href="INTEGRATIONS.md">MCP and REST reference</a> and <a href="../SE
 
 ### Published artifacts and attribution
 
-The [v3.5.4 release](https://github.com/ogfrench/frogConvert/releases/tag/v3.5.4) is configured to publish one cross-platform Claude workspace skills ZIP plus eight native Claude/ChatGPT archives (Linux x64, Windows x64, macOS ARM64 and macOS x64), with SHA-256 checksums. Downloadable binary candidates do not prove host approval or working tool calls. Verify the release exists and checksums match before installing.
-
-The website footer now reads `designed by François` with a monochrome FPE
-signature directly after the name, 9 px high and baseline-aligned in the footer's
-own ink. It has no separate link, color treatment or tracking.
+The [v3.6.2 release](https://github.com/ogfrench/frogConvert/releases/tag/v3.6.2) carries one cross-platform Claude workspace skills ZIP plus eight native Claude/ChatGPT archives (Linux x64, Windows x64, macOS ARM64 and macOS x64), with their checksums in `SHA256SUMS-AI-PLUGINS.txt`. In file names on this page, `<version>` is the release number without the `v`. Downloadable binary candidates do not prove host approval or working tool calls. Verify the release exists and checksums match before installing.
 
 ### Immutable release identity
 
 The tag must resolve to the same reviewed source commit used by the release
 workflow. A published GitHub release cannot be overwritten, even by a job
 rerun; failed unpublished drafts may be rebuilt in place. To correct published
-binaries, make a new version and release. Check both plugin and desktop
-checksums independently.
+binaries, make a new version and release. `SHA256SUMS-AI-PLUGINS.txt` covers the
+plugin archives only, not the desktop installers.
 
 ### What still needs host acceptance?
 
