@@ -14,9 +14,9 @@ updates:
       # Pinned exactly on purpose; src/tools/pdfjsImports.test.ts enforces the
       # advisory-patched version. Move it by hand.
       - dependency-name: "pdfjs-dist"
-      # 0.0.46 breaks the Aseprite round-trip. Revisit when a later release lands.
+      # 0.0.46 and 0.0.47 break the Aseprite round-trip; ImageMagick.test.ts checks the next one.
       - dependency-name: "@imagemagick/magick-wasm"
-        versions: ["0.0.46"]
+        versions: ["0.0.46", "0.0.47"]
     groups:
       bun-minor:
         patterns: ["*"]

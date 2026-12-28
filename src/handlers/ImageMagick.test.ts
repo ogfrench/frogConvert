@@ -34,3 +34,17 @@ describe("formats ImageMagick only reaches through an external binary", () => {
         expect(offenders.map(f => f.format)).toEqual([]);
     });
 });
+
+describe("the installed magick-wasm build", () => {
+    // 0.0.46 and 0.0.47 swap the two bytes of Aseprite's magic number: they reject
+    // real .ase files and write ones nothing else opens.
+    it("writes Aseprite files with a valid header", async () => {
+        const { readFile } = await import("node:fs/promises");
+        const { ImageMagick, initializeImageMagick, MagickFormat } = await import("@imagemagick/magick-wasm");
+        await initializeImageMagick(new Uint8Array(await readFile("node_modules/@imagemagick/magick-wasm/dist/x86/magick.wasm")));
+        const png = new Uint8Array(await readFile("test/resources/colors_50x50.png"));
+        const magic = ImageMagick.read(png, image =>
+            image.write(MagickFormat.Ase, bytes => bytes[4] | (bytes[5] << 8)));
+        expect(magic).toBe(0xa5e0);
+    });
+});
