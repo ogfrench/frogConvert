@@ -67,7 +67,7 @@
 .upload-zone .upload-hint {
   margin: var(--space-1-5) 0 0;
   font-size: var(--text-sm);
-  color: var(--muted-foreground);
+  color: color-mix(in srgb, var(--muted-foreground) 85%, var(--foreground));
 }
 
 /* --- Upload File Info (shown when file selected) --- */
