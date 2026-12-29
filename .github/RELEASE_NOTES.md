@@ -9,6 +9,19 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.6.3
+
+Security and accessibility maintenance; no new conversion features.
+
+- **Accessibility:** the "or tap to browse" hint on the upload box is easier to read in light mode, with at least 4.5:1 contrast.
+- **Security:** `semver` is raised to 5.7.3, 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6), and `hono` to 4.13.28 (GHSA-fchq-xxfc-3c5m, low severity).
+- **Dependencies:** 16 packages are updated, including DOMPurify 3.5.2 and the MCP SDK 1.32.3. ImageMagick stays at 0.0.45, because newer builds write invalid Aseprite files.
+- **Docs:** instructions for `bunx frogconvert` are replaced, because the npm package is not published.
+
+No claim is made that the dependency tree is vulnerability-free.
+
+---
+
 ## What's new in 3.6.2
 
 - **Colors:** light and dark themes now use the standard shadcn zinc palette. In dark mode the background is near-black instead of pure black, and cards sit one shade above it.

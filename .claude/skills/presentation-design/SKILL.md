@@ -9,7 +9,7 @@ Design for the message, audience and delivery context. Use an existing brand sys
 
 ## Specialist authoring precedence
 
-If the user explicitly names a presentation product or provides its complete starter (for example frogViz), its actual template/build/export workflow is the implementation authority. Discover that product's real tools and template before building. This brand-neutral skill can contribute editorial and visual judgment, but it must not silently replace the specialist pipeline with a generic PowerPoint generator, fresh HTML/CSS imitation, or merely similar colors. Preserve the specialist's own fonts, assets, layout hooks and navigation when the source template is available.
+If the user explicitly names a presentation product or provides its complete starter, its actual template/build/export workflow is the implementation authority. Discover that product's real tools and template before building. This brand-neutral skill can contribute editorial and visual judgment, but it must not silently replace the specialist pipeline with a generic PowerPoint generator, fresh HTML/CSS imitation, or merely similar colors. Preserve the specialist's own fonts, assets, layout hooks and navigation when the source template is available.
 
 If the specialist is unavailable, disclose the missing capability and deliver only what can be verified (for example, a sourced slide narrative), rather than calling a generic export a branded deck. If the user explicitly switches to independent authoring, label the result accordingly. Verify the HTML and each exported format separately and never claim a specialist's renderer ran unless it actually did.
 

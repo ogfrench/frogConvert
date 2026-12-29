@@ -11,11 +11,11 @@
 - **Compare a change against origin/main after a fetch, never a local main.** Nothing
   fast-forwards a local main in a clone worked through worktrees. Read the sha a review tool
   prints as its baseline. *(2026-10-18-review-baselines-come-from-the-remote)*
-- **Estimate runner-minutes per trigger; one heavy run per release.** Jobs times minutes
-  times triggers. On demand, not a matrix. One release, one PR: fixes pushed to it. Per-push
-  job near a minute. Fails fast, no log: billing.
-  *(2026-10-17-estimate-runner-minutes-before-merging-a-trigger)*
+- **Local preflight before paid final CI; estimate cost.** Jobs x minutes x triggers.
+  Authorized compatible local preflight; preserve exact-head required checks. One release
+  PR; cheap pushes. *(2026-10-17-estimate-runner-minutes-before-merging-a-trigger)*
   *(2026-10-19-run-the-slow-ci-job-once-per-pr)* *(2026-10-25-one-release-pr-one-e2e-run)*
+  *(2026-12-28-local-preflight-before-paid-ci)*
 - **Kill a known PID, not a full-command-line pattern.** A `pkill -f` pattern can also
   match the shell running it, preventing the next command from starting. Save the PID at
   launch and stop that PID, or use the task harness's stop command. If matching is
