@@ -61,9 +61,9 @@ final-head proof. Release only if authorized; stop.
    repeat the same user journey or artifact after editing. Use test-strategy for
    proportionate test selection and session-continuity for
    [before/after evidence](../session-continuity/references/before-after-proof.md).
-   Run local focused checks and preflight; batch cohesive tested changes before pushing.
-   If local checks are unavailable, use the smallest sufficient remote check.
-   Freeze the candidate for required full exact-head acceptance (`actions-cost`).
+   Use `actions-cost` for local-first preflight on an authorized compatible host.
+   If unavailable, use the smallest sufficient trusted alternate check; record gaps.
+   Batch tested changes before pushing. Keep required exact-head CI; local proof is not hosted status.
    Test changed behavior, negative paths and meaningful real
    journeys in an isolated environment. Distinguish static inspection, local tests,
    CI, host acceptance, deployed and production-verified. Investigate failed checks

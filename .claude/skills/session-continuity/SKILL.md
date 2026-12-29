@@ -83,7 +83,10 @@ durable PR progress, review checkpoints and precise handovers.
 
 ## Decisions and check-ins
 
-Preserve dated decisions, explicit authorization scope and standalone check-ins. Reconcile native completion events only where supported. See [recovery details](references/recovery.md).
+Preserve dated decisions, explicit authorization scope and standalone check-ins.
+Reconcile native completion events only where supported. For a long-running local job,
+record its reproducible identity, logs, limits and recovery state; see
+[recovery details](references/recovery.md#long-running-local-jobs).
 
 ## After a compaction or fresh session
 

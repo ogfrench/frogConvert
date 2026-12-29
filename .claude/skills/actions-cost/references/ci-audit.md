@@ -234,6 +234,58 @@ is required, trigger again on the latest head or use merge-queue verification.
 - Before each substantial change, estimate runner-minutes. If the change is
   likely to consume more than about an hour, flag its budget impact before merging.
 
+## Local-first preflight
+
+Use an available, authorized workstation for reproducible validation before a paid
+hosted run. Run the existing repository commands; do not install a second CI system
+or create a persistent runner just to save minutes.
+
+1. **Map the jobs.** Read the actual workflow and branch rules. Classify each job:
+   local equivalent (builds, lint, unit, browser, packaging, scans when the same
+   trusted tools are available), local partial proof (OS, browser, runtime or
+   fixture differs), or hosted-required (required status, provider permissions,
+   hosted deployment, release, OIDC or cross-platform acceptance).
+2. **Freeze the inputs.** Record the candidate HEAD, base SHA and tested merge
+   tree or exact source diff. Use an isolated checkout outside cloud-synced roots,
+   the workflow's OS and architecture, pinned tool/runtime versions, lockfiles
+   and dependency hashes, exact commands, flags, environment and fixtures where
+   compatible. Use synthetic/test credentials and isolated ports/data. Do not
+   import production credentials, simulate GitHub event attestations or run
+   publishing/migration jobs as a local test.
+3. **Run before pushing.** Execute affected checks while iterating, then the
+   applicable complete locally reproducible suite before the final hosted gate.
+   Identify parity gaps explicitly. Record command start/end, exit codes, test
+   counts, failures/skips, sanitized logs and artifact hashes with the revision.
+   Recheck that the tested source is unchanged. A local equivalent is evidence
+   of behavior only; never forge or substitute a required status check. Keep
+   required security, deployment, release and platform checks on their actual
+   exact-head path. An unavailable or incompatible local host is a proof gap,
+   not a reason to bypass enforcement.
+4. **Protect the host.** No persistent self-hosted runner on a personal workstation
+   that can receive an untrusted PR or fork job. Run only authorized, reviewed
+   source in an isolated workspace with scoped filesystem/network access and
+   no reusable release credentials. Never test unknown workflows with secrets
+   or elevated permissions. A disposable runner on a separately isolated
+   environment with constrained trust, credentials and explicit approval is a
+   different deployment decision, not a prerequisite for local preflight.
+   Bound concurrency, disk use, memory, CPU/GPU and job duration; avoid starving
+   the owner or concurrent work. Use an existing native scheduler only when
+   authorized; preserve checkpoints and prevent duplicate jobs.
+5. **Measure.** Compare like-for-like suites at exact revisions. Record local
+   completion and queue/setup time, failures and reruns, electricity and
+   operations cost where known, hosted runner-minutes avoided, and actual billed
+   spend when available. Do not assume local compute is free. Remove duplicate
+   or optional hosted work only after measuring and reviewing policy changes;
+   keep the minimal required hosted gate. Report unknown billing or parity,
+   not invented savings.
+
+A concise job ledger suffices:
+
+| Job | Exact local command + inputs | Local evidence / limits | Required hosted check | Measured time/cost |
+| --- | --- | --- | --- | --- |
+| Browser regression | Existing suite, pinned browser | Passed on named revision and OS | Preserve exact-head required check | Local elapsed; prior runner-minutes |
+| Publish artifact | Not run locally | Candidate integrity only | Authorized hosted publishing | Actual release-run usage |
+
 ## Fixed-budget final-commit verification
 
 - Batch changes and run available local checks first. Avoid full browser E2E

@@ -115,6 +115,22 @@ decisions. Use the existing PR and host signals as the health record. If native
 events or automation are unavailable, checkpoint and report the next manual
 resume action. Never claim an automatic wakeup is configured without evidence.
 
+## Long-running local jobs
+
+Use the connected host's existing authorized job or scheduling capability when a
+bounded task can outlive a session. Do not infer persistence from an open terminal.
+Keep one job ID, owning worktree and revision, command, expected outputs, private
+log path, start time, resource and time limits, stop condition and recovery action
+in the owning checkpoint. Confirm the job is really running and the host can
+recover after a disconnect. If it cannot, checkpoint a manual resume instead.
+
+On resume, inspect live state, exit codes and exact output integrity; never infer completion
+from silence, elapsed time or a stale log. A disconnected host is unknown, not failed.
+Reclaim work only after verifying no second writer or duplicate process is active.
+Resume from verified checkpoints or restart the isolated task if safe. Do not add a
+daemon, expose a port, install services or change system power/security settings just
+to make a job persistent. Report exact results and release resource locks when done.
+
 ## Check the work against the plan
 
 At the end of each step, and after every compaction, put the plan beside what was done:
