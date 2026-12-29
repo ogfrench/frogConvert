@@ -204,7 +204,7 @@ Verified by serving the built policy as enforcing and driving Convert, Compress,
 |---|---|---|---|
 | `PORT` | `3000` | REST API | Port the HTTP server binds to. |
 | `FROGCONVERT_SANDBOX_ROOT` | unset | MCP + REST API | When set, every `filePath`, `outputFilePath` and `outputDir` an agent passes must resolve inside this directory; relative paths resolve against it and escapes are rejected. Defence in depth for the local API, see [SECURITY.md](../SECURITY.md). |
-| `MAX_UPLOAD_MB` | `4096` | MCP + REST API | Max input file size in MB. Files over this are rejected before conversion. |
+| `MAX_UPLOAD_MB` | `4096` | MCP + REST API | Maximum combined input size per file/batch in MB. Local path inputs must be regular files and reads are bounded. Oversized inputs are rejected before conversion; HTTP JSON adds base64 and framing allowance, multipart adds framing allowance. Transport or engine limits may be lower. Invalid configuration is rejected. |
 | `FROGCONVERT_DENY_OVERWRITE` | unset | MCP + REST API | `1` makes a write fail if the output file already exists. |
 | `FROGCONVERT_DISABLE_BROWSER_BRIDGE` | unset | MCP + REST API | `1` turns off the headless-browser fallback. |
 | `FROGCONVERT_ESSENTIALS` | unset | MCP + REST API | `1` loads only a small set of data and archive handlers and allows single-step conversions only. The [AI plugins](AI_PLUGINS.md) set this and the two variables above. |

@@ -4,13 +4,24 @@ import { PDFDocument } from 'pdf-lib';
 vi.mock('fs/promises', () => {
     const mocked = { readFile: vi.fn(), writeFile: vi.fn(), mkdir: vi.fn() };
     // Match the FileHandle-based production API while preserving test observations.
-    const open = vi.fn(async (name: string) => ({
-        stat: async () => ({ size: 0 }),
-        readFile: () => mocked.readFile(name),
-        writeFile: (bytes: Uint8Array) => mocked.writeFile(name, bytes),
-        close: async () => {},
-    }));
-    return { ...mocked, open, default: { ...mocked, open } };
+    const stat = vi.fn(async () => ({ size: 0, isFile: () => true }));
+    const open = vi.fn(async (name: string) => {
+        let contents: Uint8Array | undefined;
+        let consumed = 0;
+        return {
+            stat,
+            async read(buffer: Buffer, offset: number, length: number) {
+                contents ??= await mocked.readFile(name);
+                const part = contents!.subarray(consumed, consumed + length);
+                buffer.set(part, offset);
+                consumed += part.length;
+                return { bytesRead: part.length, buffer };
+            },
+            writeFile: (bytes: Uint8Array) => mocked.writeFile(name, bytes),
+            close: async () => {},
+        };
+    });
+    return { ...mocked, stat, open, default: { ...mocked, stat, open } };
 });
 
 import { readFile, writeFile } from 'fs/promises';
@@ -308,5 +319,23 @@ describe('POST /pdf/watermark', () => {
             opacity: 1.5,
         }));
         expect(res.status).toBe(400);
+    });
+});
+
+describe("strict PDF budget and page manifest", () => {
+    it("rejects aggregate decoded inputs",async () => {
+        const pdf = await makePdf(1);
+        vi.stubEnv("MAX_UPLOAD_MB",(pdf.byteLength/1048576).toString());
+        try {
+            const r = await handlePdfMerge(jsonRequest("http://x/pdf/merge",{inputs:[{fileName:"a.pdf",base64Bytes:b64(pdf)},{fileName:"b.pdf",base64Bytes:b64(pdf)}]}));
+            expect(r.status).toBe(413);
+        } finally { vi.unstubAllEnvs(); }
+    });
+    it.each([{rotation:12},{sourceIndex:0.1},{pageNum:1.5},{blank:"yes"},{blankSize:{width:"100",height:100}}])("rejects invalid manifest %j",async patch => {
+        const r = await handlePdfOrganize(jsonRequest("http://x/pdf/organize",{inputs:[{fileName:"x.pdf",base64Bytes:"YWJj"}],pages:[{sourceIndex:0,pageNum:1,...patch}]}));
+        expect(r.status).toBe(400);
+    });
+    it("rejects fractional extraction page number",async () => {
+        expect((await handlePdfExtract(jsonRequest("http://x/pdf/extract",{input:{base64Bytes:"YWJj",fileName:"x.pdf"},pageNums:[1.5]}))).status).toBe(400);
     });
 });

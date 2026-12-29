@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import mime from "mime";
 import type { McpContext } from "../core/types.ts";
-import { resolveBytes, enforceSandboxedPath, writeOutput } from "../core/fileInput.ts";
+import { resolveBatchBytes, enforceSandboxedPath, writeOutput } from "../core/fileInput.ts";
 import { compressForAgents, type AgentCompressInput } from "../../core/compression/compressForAgents.ts";
 import { compressInBrowser } from "../../api/compressInBrowser.ts";
 
@@ -60,8 +60,10 @@ export function registerCompressFileTool(server: McpServer, initPromise: Promise
                 const sources = filePaths?.length
                     ? filePaths.map(p => ({ filePath: p }))
                     : [{ filePath, base64Bytes, fileName }];
-                for (const source of sources) {
-                    const { bytes, name } = await resolveBytes(source);
+                const resolved = await resolveBatchBytes(sources);
+                for (let i = 0; i < sources.length; i++) {
+                    const source = sources[i];
+                    const { bytes, name } = resolved[i];
                     const extension = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
                     inputs.push({
                         name,

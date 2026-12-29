@@ -9,6 +9,12 @@ with the version being tagged; the generated PR list is appended below it
 automatically, so do not paste one here.
 -->
 
+## What's new in 3.6.4
+
+Security and reliability maintenance for local conversion integrations. No new conversion features.
+
+---
+
 ## What's new in 3.6.3
 
 Security and accessibility maintenance; no new conversion features.

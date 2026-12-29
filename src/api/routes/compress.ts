@@ -3,6 +3,8 @@ import { compressForAgents, type AgentCompressInput } from "../../core/compressi
 import { compressInBrowser } from "../compressInBrowser.ts";
 import { headerJson } from "../headerJson.ts";
 import mime from "mime";
+import { getUploadLimit, enforceSize, measureBase64, decodeBase64, type Base64Measurement } from "../../mcp/core/fileInput.ts";
+import { checkDeclaredBody, readJsonBody, readMultipartBody, inputErrorResponse } from "../limitedBody.ts";
 
 /**
  * `POST /compress` - make a file smaller without changing what it is.
@@ -33,9 +35,6 @@ import mime from "mime";
  * There is deliberately no `lossless`: as a compression level it can only mean
  * "do nothing".
  */
-
-const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB ?? 4096);
-const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 
 /** Compression levels, minus `lossless` - see the note above. */
 function parseLevel(raw: unknown): QualityPreset | "auto" | null {
@@ -68,103 +67,97 @@ export async function handleCompress(
     req: Request,
     handlers: FormatHandler[],
 ): Promise<Response> {
-    const contentLength = Number(req.headers.get("content-length") ?? 0);
-    if (contentLength > MAX_UPLOAD_BYTES) {
-        return Response.json({ error: `Payload too large (max ${MAX_UPLOAD_MB} MB)` }, { status: 413 });
-    }
+    try {
+        const limit = getUploadLimit();
+        const contentType = req.headers.get("content-type") ?? "";
+        checkDeclaredBody(req, limit, contentType.includes("application/json"));
 
-    const contentType = req.headers.get("content-type") ?? "";
+        if (contentType.includes("multipart/form-data")) {
+            const formData = await readMultipartBody(req, limit);
 
-    if (contentType.includes("multipart/form-data")) {
-        let formData: FormData;
-        try {
-            formData = await req.formData();
-        } catch {
-            return Response.json({ error: "Failed to parse multipart form data" }, { status: 400 });
-        }
-
-        const raw = formData.get("file");
-        const file = asUpload(raw);
-        const level = parseLevel(formData.get("level") ?? undefined);
-        if (!file) {
-            return Response.json({ error: describeMissingUpload(raw) }, { status: 400 });
-        }
-        if (level === null) return Response.json({ error: LEVEL_ERROR }, { status: 400 });
-        if (file.size > MAX_UPLOAD_BYTES) {
-            return Response.json({ error: `File too large (max ${MAX_UPLOAD_MB} MB)` }, { status: 413 });
-        }
-
-        const input = toInput(file.name, new Uint8Array(await file.arrayBuffer()));
-        const [result] = await compressForAgents([input], { handlers, level, browserFallback: compressInBrowser });
-        const report = reportFor(result);
-
-        // The bytes are the payload; the report rides in a header so a caller
-        // that only wanted a smaller file can ignore it, and one that needs to
-        // know whether it shrank does not have to weigh the response itself.
-        return new Response(result.bytes as unknown as BodyInit, {
-            headers: {
-                "Content-Type": mime.getType(result.name) || "application/octet-stream",
-                "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(result.name)}`,
-                "X-Compress-Report": headerJson(report),
-            },
-        });
-    }
-
-    if (contentType.includes("application/json")) {
-        let body: any;
-        try {
-            body = await req.json();
-        } catch {
-            return Response.json({ error: "Invalid JSON body" }, { status: 400 });
-        }
-
-        if (!body || typeof body !== "object" || Array.isArray(body)) {
-            return Response.json({ error: "Request body must be a JSON object" }, { status: 400 });
-        }
-
-        const level = parseLevel(body.level);
-        if (level === null) return Response.json({ error: LEVEL_ERROR }, { status: 400 });
-
-        // One file or many: a batch is the case the UI is built around, and a
-        // script compressing a folder should not have to make N requests.
-        const rawFiles: unknown[] = Array.isArray(body.files)
-            ? body.files
-            : (body.fileName && body.base64Bytes ? [{ fileName: body.fileName, base64Bytes: body.base64Bytes }] : []);
-        if (!rawFiles.length) {
-            return Response.json(
-                { error: "Body must include either 'fileName' and 'base64Bytes', or a 'files' array of them" },
-                { status: 400 },
-            );
-        }
-
-        const inputs: AgentCompressInput[] = [];
-        let total = 0;
-        for (const raw of rawFiles as Array<{ fileName?: string; base64Bytes?: string }>) {
-            if (!raw?.fileName || typeof raw.base64Bytes !== "string") {
-                return Response.json({ error: "Each file needs 'fileName' and 'base64Bytes'" }, { status: 400 });
+            const raw = formData.get("file");
+            const file = asUpload(raw);
+            const level = parseLevel(formData.get("level") ?? undefined);
+            if (!file) {
+                return Response.json({ error: describeMissingUpload(raw) }, { status: 400 });
             }
-            const bytes = new Uint8Array(Buffer.from(raw.base64Bytes, "base64"));
-            total += bytes.byteLength;
-            if (total > MAX_UPLOAD_BYTES) {
-                return Response.json({ error: `Payload too large (max ${MAX_UPLOAD_MB} MB)` }, { status: 413 });
-            }
-            inputs.push(toInput(raw.fileName, bytes));
+            if (level === null) return Response.json({ error: LEVEL_ERROR }, { status: 400 });
+            enforceSize(file.size, limit);
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            enforceSize(bytes.byteLength, limit);
+            const input = toInput(file.name, bytes);
+            const [result] = await compressForAgents([input], { handlers, level, browserFallback: compressInBrowser });
+            const report = reportFor(result);
+
+            // The bytes are the payload; the report rides in a header so a caller
+            // that only wanted a smaller file can ignore it, and one that needs to
+            // know whether it shrank does not have to weigh the response itself.
+            return new Response(result.bytes as unknown as BodyInit, {
+                headers: {
+                    "Content-Type": mime.getType(result.name) || "application/octet-stream",
+                    "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(result.name)}`,
+                    "X-Compress-Report": headerJson(report),
+                },
+            });
         }
 
-        const results = await compressForAgents(inputs, { handlers, level, browserFallback: compressInBrowser });
-        return Response.json({
-            level,
-            files: results.map(r => ({
-                ...reportFor(r),
-                base64Bytes: Buffer.from(r.bytes).toString("base64"),
-            })),
-        });
-    }
+        if (contentType.includes("application/json")) {
+            const body = await readJsonBody(req, limit);
 
-    return Response.json(
-        { error: "Content-Type must be multipart/form-data or application/json" },
-        { status: 415 },
-    );
+            const level = parseLevel(body.level);
+            if (level === null) return Response.json({ error: LEVEL_ERROR }, { status: 400 });
+
+            // One file or many: a batch is the case the UI is built around, and a
+            // script compressing a folder should not have to make N requests.
+            if (body.files !== undefined && !Array.isArray(body.files)) {
+                return Response.json({ error: "'files' must be an array" }, { status: 400 });
+            }
+            const rawFiles: unknown[] = Array.isArray(body.files)
+                ? body.files
+                : (body.fileName !== undefined && body.base64Bytes !== undefined ? [body] : []);
+            if (!rawFiles.length) {
+                return Response.json(
+                    { error: "Body must include either 'fileName' and 'base64Bytes', or a 'files' array of them" },
+                    { status: 400 },
+                );
+            }
+
+            const prepared: { fileName: string; base64Bytes: string; measurement: Base64Measurement }[] = [];
+            let remaining = limit.maxBytes;
+            for (const raw of rawFiles) {
+                if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+                    return Response.json({ error: "Each file must be an object" }, { status: 400 });
+                }
+                const { fileName, base64Bytes } = raw as Record<string, unknown>;
+                if (typeof fileName !== "string" || !fileName || typeof base64Bytes !== "string") {
+                    return Response.json({ error: "Each file needs string 'fileName' and 'base64Bytes'" }, { status: 400 });
+                }
+                const measurement = measureBase64(base64Bytes, limit, remaining);
+                remaining -= measurement.byteLength;
+                prepared.push({ fileName, base64Bytes, measurement });
+            }
+            // No decoded buffer is allocated until the whole batch fits the budget.
+            const inputs = prepared.map(f => toInput(f.fileName, decodeBase64(f.base64Bytes, f.measurement)));
+
+            const results = await compressForAgents(inputs, { handlers, level, browserFallback: compressInBrowser });
+            return Response.json({
+                level,
+                files: results.map(r => ({
+                    ...reportFor(r),
+                    base64Bytes: Buffer.from(r.bytes).toString("base64"),
+                })),
+            });
+        }
+
+        return Response.json(
+            { error: "Content-Type must be multipart/form-data or application/json" },
+            { status: 415 },
+        );
+    } catch (error) {
+        const response = inputErrorResponse(error);
+        if (response) return response;
+        throw error;
+    }
 }
 
 /**

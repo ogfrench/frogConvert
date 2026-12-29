@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdtemp, readFile, rm, symlink } from "fs/promises";
+import { mkdtemp, readFile, rm, symlink, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { enforceSandboxedPath, resolveBytes, writeOutput } from "./fileInput.ts";
@@ -65,5 +65,19 @@ describe("Essentials filesystem restrictions", () => {
             else process.env.FROGCONVERT_SANDBOX_ROOT = previous;
             await rm(dir, { recursive: true, force: true });
         }
+    });
+});
+
+describe("real regular file bounded read", () => {
+    it("preserves bytes across multiple chunks at the exact cap and rejects a directory", async () => {
+        const dir=await mkdtemp(join(tmpdir(),"frogconvert-bounded-read-"));
+        const file=join(dir,"input.bin");
+        const original=Uint8Array.from({length:65537},(_,i)=>i%251);
+        try {
+            await writeFile(file,original);
+            const limit={maxBytes:original.length,maxMb:original.length/1048576};
+            expect((await resolveBytes({filePath:file},limit)).bytes).toEqual(original);
+            await expect(resolveBytes({filePath:dir},limit)).rejects.toThrow("regular file");
+        } finally { await rm(dir,{recursive:true,force:true}); }
     });
 });

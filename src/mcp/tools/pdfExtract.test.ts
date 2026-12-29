@@ -9,13 +9,24 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 vi.mock('fs/promises', () => {
     const mocked = { readFile: vi.fn(), writeFile: vi.fn(), mkdir: vi.fn() };
     // Match the FileHandle-based production API while preserving test observations.
-    const open = vi.fn(async (name: string) => ({
-        stat: async () => ({ size: 0 }),
-        readFile: () => mocked.readFile(name),
-        writeFile: (bytes: Uint8Array) => mocked.writeFile(name, bytes),
-        close: async () => {},
-    }));
-    return { ...mocked, open, default: { ...mocked, open } };
+    const stat = vi.fn(async () => ({ size: 0, isFile: () => true }));
+    const open = vi.fn(async (name: string) => {
+        let contents: Uint8Array | undefined;
+        let consumed = 0;
+        return {
+            stat,
+            async read(buffer: Buffer, offset: number, length: number) {
+                contents ??= await mocked.readFile(name);
+                const part = contents!.subarray(consumed, consumed + length);
+                buffer.set(part, offset);
+                consumed += part.length;
+                return { bytesRead: part.length, buffer };
+            },
+            writeFile: (bytes: Uint8Array) => mocked.writeFile(name, bytes),
+            close: async () => {},
+        };
+    });
+    return { ...mocked, stat, open, default: { ...mocked, stat, open } };
 });
 
 import { readFile, writeFile, mkdir } from 'fs/promises';
@@ -171,7 +182,7 @@ describe('registerPdfExtractTool', () => {
             outputDir: '/tmp/new/out',
         });
 
-        expect(mkdir).toHaveBeenCalledWith('/tmp/new/out', { recursive: true });
+        expect(mkdir).toHaveBeenCalledWith(join('/tmp', 'new', 'out'), { recursive: true });
     });
 });
 
@@ -236,13 +247,13 @@ describe('pdf_extract, outputDir and the names written into it', () => {
             baseName: '../../escaped',
         });
         expect(result.isError).toBeFalsy();
-        expect(written()).toEqual(['/tmp/out/escaped_page_1.pdf']);
+        expect(written()).toEqual([join('/tmp', 'out', 'escaped_page_1.pdf')]);
     });
 
     it('writes an ordinary baseName where it was asked to', async () => {
         const result = await extractTo({ outputDir: '/tmp/out', baseName: 'report' });
         expect(result.isError).toBeFalsy();
-        expect(written()).toEqual(['/tmp/out/report_page_1.pdf']);
+        expect(written()).toEqual([join('/tmp', 'out', 'report_page_1.pdf')]);
     });
 
     it('reports an out-of-range page as a page problem, not a library one', async () => {

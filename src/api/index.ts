@@ -11,8 +11,11 @@ import { handleCompress } from './routes/compress.ts';
 import { handlePdfMerge, handlePdfOrganize, handlePdfExtract, handlePdfWatermark } from './routes/pdf.ts';
 import { warmUpBridge } from '../mcp/core/browserBridge.ts';
 import { localRequestAllowed } from './localRequest.ts';
+import { getUploadLimit } from '../mcp/core/fileInput.ts';
 
 async function main() {
+    // Fail before engine initialization if the configured request budget is invalid.
+    getUploadLimit();
     const { ready: handlers, all: allHandlers } = await loadMcpHandlers();
 
     const supportedFormatCache = new Map<string, FileFormat[]>();

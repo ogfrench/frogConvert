@@ -9,13 +9,24 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 vi.mock('fs/promises', () => {
     const mocked = { readFile: vi.fn(), writeFile: vi.fn(), mkdir: vi.fn() };
     // Match the FileHandle-based production API while preserving test observations.
-    const open = vi.fn(async (name: string) => ({
-        stat: async () => ({ size: 0 }),
-        readFile: () => mocked.readFile(name),
-        writeFile: (bytes: Uint8Array) => mocked.writeFile(name, bytes),
-        close: async () => {},
-    }));
-    return { ...mocked, open, default: { ...mocked, open } };
+    const stat = vi.fn(async () => ({ size: 0, isFile: () => true }));
+    const open = vi.fn(async (name: string) => {
+        let contents: Uint8Array | undefined;
+        let consumed = 0;
+        return {
+            stat,
+            async read(buffer: Buffer, offset: number, length: number) {
+                contents ??= await mocked.readFile(name);
+                const part = contents!.subarray(consumed, consumed + length);
+                buffer.set(part, offset);
+                consumed += part.length;
+                return { bytesRead: part.length, buffer };
+            },
+            writeFile: (bytes: Uint8Array) => mocked.writeFile(name, bytes),
+            close: async () => {},
+        };
+    });
+    return { ...mocked, stat, open, default: { ...mocked, stat, open } };
 });
 
 import { readFile, writeFile } from 'fs/promises';
