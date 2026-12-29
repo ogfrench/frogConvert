@@ -28,9 +28,11 @@ Do not treat a passing test as proof that the product meets requirements by defa
 5. For UI, test keyboard, responsive and loading/error states as relevant; inspect
    motion in time. Use `visual-loop`. Retain inspectable traces, screenshots, output
    files or sanitized state dumps where useful, alongside behavioral assertions.
-6. Separate coverage from scheduling: focused checks while editing, cheap PR gates,
-   required broad/security suites on final SHA. Avoid defaulting to full browser
-   suites. Consult actions-cost. Preserve existing tests and mandatory gates.
+6. Separate coverage from scheduling: focused checks while editing, local equivalent
+   preflight where available, cheap PR gates, required broad/security suites on final
+   SHA. Check runtime, fixture and platform parity; a partial local run cannot prove
+   a missing hosted gate. Consult actions-cost. Preserve existing tests and mandatory
+   gates; avoid defaulting to full browser suites.
 7. Use isolated state, observable readiness and diagnose flakes rather than hiding
    them with retries. See [reliability](references/reliability.md).
 8. Record exact revision, runtime, outcomes, evidence, skips and gaps. Test counts
