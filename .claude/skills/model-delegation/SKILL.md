@@ -25,6 +25,13 @@ if an agent needs a long brief, a second run and a full review.
 | Isolated adversarial review or context-heavy bounded analysis | Subagent, if evaluated |
 | Truly independent tasks with separate state | Parallel work, if evaluated |
 
+Prefer deterministic tools on an authorized local host for builds, tests, conversion,
+rendering, retrieval and batch analysis when actual CPU/GPU, runtime, files, memory,
+disk and permissions fit. Compare a local model on representative tasks before
+routing to it; include latency, resource costs and verification/rework, not only
+price per token. Keep sensitive data local unless the destination is authorized.
+Escalate only for an observed quality, access or runtime gap, not an assumed tool.
+
 Do not mirror the organization chart with a router, planner and specialist
 for every domain. Merge specialists that share data, chain frequently, or
 repeat context. The main agent should usually call a retained specialist as

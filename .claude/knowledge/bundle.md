@@ -48,7 +48,7 @@ Search every node: `grep -i <term> .claude/knowledge/index.jsonl`.
 - [must] gate-push-on-exit-status: Push only after the gate's own exit status says green.
 - [should] batch-edits-then-pin-once: Batch the edits that invalidate a pinned digest; re-pin once, after the proving build.
 - [should] compare-against-origin-main: Compare a change against origin/main after a fetch, never a local main.
-- [should] estimate-runner-minutes: Estimate runner-minutes per trigger; one heavy run per release.
+- [should] estimate-runner-minutes: Local preflight before paid final CI; estimate cost.
 - [should] kill-by-pid-not-by-pattern: Kill a known PID, not a full-command-line pattern.
 - [should] merge-commits-on-shared-branches: Merge commits on shared branches; never rewrite someone else's history.
 - [should] missing-checks-mean-conflict: Checks missing from a PR usually mean a merge conflict.

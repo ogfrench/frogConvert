@@ -51,8 +51,10 @@ Read actual workflows, run history and [the audit reference](references/ci-audit
 ## 3. Reduce unnecessary work, not test coverage
 
 - Batch cohesive changes with shared acceptance and rollback, not unrelated work.
-  Fast checks while editing; required E2E on the final candidate. Defer non-blockers
-  during stabilization. Old green E2E proves nothing new.
+  Fast checks while editing; run [local-first preflight](references/ci-audit.md#local-first-preflight)
+  on an authorized compatible workstation before hosted acceptance. Freeze the final
+  candidate for required E2E. Do not equate local proof with a required GitHub check.
+  Defer non-blockers during stabilization. Old green E2E proves nothing new.
 - Trace affected components and reverse dependencies; use the [affected-component policy](references/ci-audit.md#affected-component-policy). Keep evidence proportionate.
 - Run test-strategy's copy-change preflight before expensive acceptance.
 - Profile critical path and summed runner-minutes separately. Shard measured

@@ -44,7 +44,7 @@ For the coordinated workflow editions only, the release identifier is `YYYY.MM.N
 | Research indexing or MCP/retrieval design | `knowledge-base-builder` | `best-practices` | Publishing product-private corpus |
 | Issue triage and actionable backlog | `issue-management` | `delivery-loop` when explicitly executing | Doing issue mutation from an inspection |
 | Learnings and existing practices | `learning-loop` / `best-practices` | `model-delegation` only when needed | Loading the entire knowledge base |
-| Cost reduction | `actions-cost` / `netlify-cost` | `token-efficiency` | Optimizing away required verification |
+| Cost reduction and local-first CI preflight | `actions-cost` / `netlify-cost` | `test-strategy`, `token-efficiency` | Optimizing away required verification or claiming local proof is a hosted status |
 | Communications, decks, brand writing | `presentation-story` / `presentation-design` / `humanizer` | `diagram-craft` for diagram assets | Implying generic workflow owns specialist product content |
 
 The three presentation and design skills are canonical in both full workflow editions. `visual-loop` also owns visual restraint. Named specialist presentation products keep authority over actual generation and export. Both full editions use the same 22 canonical skills; actual host capabilities still differ. `model-delegation` chooses how much agent/tool assistance is warranted, not a mandatory dispatcher.
