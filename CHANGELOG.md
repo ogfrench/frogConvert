@@ -10,6 +10,11 @@ All notable changes to frogConvert. Loosely follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [3.6.4] - 2026-12-29
+
+### Security
+- Security and reliability maintenance for local conversion integrations.
+
 ## [3.6.3] - 2026-12-28
 
 ### Fixed

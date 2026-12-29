@@ -19,6 +19,7 @@ vi.mock("../compressInBrowser.ts", () => ({
 }));
 
 import { handleCompress } from "./compress.ts";
+import * as fileInput from "../../mcp/core/fileInput.ts";
 import type { FormatHandler, FileFormat } from "../../core/FormatHandler/FormatHandler.ts";
 
 /**
@@ -214,5 +215,27 @@ describe("POST /compress", () => {
             method: "POST", headers: { "content-type": "text/plain" }, body: "hi",
         });
         expect((await handleCompress(wrongType, handlers)).status).toBe(415);
+    });
+});
+
+describe("strict aggregate compression budget", () => {
+    it("rejects a batch that exceeds its decoded aggregate budget", async () => {
+        vi.stubEnv("MAX_UPLOAD_MB",(3/1048576).toString());
+        const decode = vi.spyOn(fileInput, "decodeBase64");
+        try {
+            const handler=makeHandler();
+            const r = await handleCompress(json({files:[{fileName:"a.jpg",base64Bytes:b64(2)},{fileName:"b.jpg",base64Bytes:b64(2)}]}),[handler]);
+            expect(r.status).toBe(413);
+            expect(decode).not.toHaveBeenCalled();
+            expect(handler.doConvert).not.toHaveBeenCalled();
+        } finally { decode.mockRestore(); vi.unstubAllEnvs(); }
+    });
+    it.each([{fileName:4,base64Bytes:"YQ=="},{files:{}},{fileName:"x.jpg",base64Bytes:"!"}])("rejects malformed %j",async body => {
+        expect((await handleCompress(json(body),[makeHandler()])).status).toBe(400);
+    });
+    it("accepts empty JSON input", async () => {
+        const r = await handleCompress(json({fileName:"x.jpg",base64Bytes:""}),[makeHandler()]);
+        expect(r.status).toBe(200);
+        expect((await r.json()).files[0].originalSize).toBe(0);
     });
 });

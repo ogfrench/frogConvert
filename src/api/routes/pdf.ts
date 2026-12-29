@@ -6,7 +6,8 @@ import { extract } from "../../tools/pdfExtract.ts";
 import { watermark, hexToRgb, WATERMARK_DEFAULTS, WatermarkValidationError } from "../../tools/pdfWatermark.ts";
 import type { CorePageEntry } from "../../tools/types.ts";
 import type { FileData } from "../../core/FormatHandler/FormatHandler.ts";
-import { resolveBytes, buildSourceFiles, stripExt, enforceSandboxedPath, ValidationError, type FileInputRef, writeOutput } from "../../mcp/core/fileInput.ts";
+import { getUploadLimit, resolveBytes, buildSourceFiles, stripExt, enforceSandboxedPath, ValidationError, type FileInputRef, writeOutput } from "../../mcp/core/fileInput.ts";
+import { readJsonBody, inputErrorResponse } from "../limitedBody.ts";
 import { toUserErrorText, appendSupportContact, FEEDBACK_CONTACT_TEXT } from "../../core/userText/userErrors.ts";
 
 const watermarkBodySchema = z.object({
@@ -25,13 +26,6 @@ function formatZodError(err: z.ZodError): string {
     return err.issues
         .map(i => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message))
         .join("; ");
-}
-
-/** Reject requests whose body isn't a plain JSON object. */
-function assertObjectBody(body: unknown): asserts body is Record<string, unknown> {
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-        throw new ValidationError("Request body must be a JSON object");
-    }
 }
 
 /** Validate a FileInputRef shape before it reaches resolveBytes. */
@@ -65,8 +59,8 @@ function filesResponse(files: FileData[]): Response {
 
 export async function handlePdfMerge(req: Request): Promise<Response> {
     try {
-        const raw = await req.json();
-        assertObjectBody(raw);
+        const limit = getUploadLimit();
+        const raw = await readJsonBody(req, limit);
         const body = raw as { inputs?: unknown; outputFilePath?: unknown };
         if (!Array.isArray(body.inputs) || body.inputs.length < 2) {
             return Response.json({ error: "inputs must be an array of at least 2 items" }, { status: 400 });
@@ -75,7 +69,7 @@ export async function handlePdfMerge(req: Request): Promise<Response> {
         if (body.outputFilePath !== undefined && typeof body.outputFilePath !== "string") {
             return Response.json({ error: "outputFilePath must be a string" }, { status: 400 });
         }
-        const sourceFiles = await buildSourceFiles(body.inputs as FileInputRef[]);
+        const sourceFiles = await buildSourceFiles(body.inputs as FileInputRef[], limit);
         const result = await merge(sourceFiles);
         if (body.outputFilePath) {
             const safeOut = enforceSandboxedPath(body.outputFilePath);
@@ -84,9 +78,8 @@ export async function handlePdfMerge(req: Request): Promise<Response> {
         }
         return filesResponse([result]);
     } catch (err: any) {
-        if (err instanceof ValidationError) {
-            return Response.json({ error: err.message }, { status: 400 });
-        }
+        const inputError = inputErrorResponse(err);
+        if (inputError) return inputError;
         const msg = toUserErrorText(err) || (err?.message ?? String(err));
         return Response.json({ error: appendSupportContact(msg, FEEDBACK_CONTACT_TEXT) }, { status: 400 });
     }
@@ -102,8 +95,8 @@ interface PageEntryDTO {
 
 export async function handlePdfOrganize(req: Request): Promise<Response> {
     try {
-        const raw = await req.json();
-        assertObjectBody(raw);
+        const limit = getUploadLimit();
+        const raw = await readJsonBody(req, limit);
         const body = raw as { inputs?: unknown; pages?: unknown; outputFilePath?: unknown };
         if (!Array.isArray(body.inputs) || body.inputs.length < 1) {
             return Response.json({ error: "inputs must be an array of at least 1 item" }, { status: 400 });
@@ -113,19 +106,29 @@ export async function handlePdfOrganize(req: Request): Promise<Response> {
             return Response.json({ error: "pages must be a non-empty array" }, { status: 400 });
         }
         body.pages.forEach((p, idx) => {
-            if (!p || typeof p !== "object") {
+            if (!p || typeof p !== "object" || Array.isArray(p)) {
                 throw new ValidationError(`pages[${idx}] must be an object`);
             }
             const pp = p as Record<string, unknown>;
-            if (typeof pp.sourceIndex !== "number") throw new ValidationError(`pages[${idx}].sourceIndex must be a number`);
-            if (typeof pp.pageNum !== "number") throw new ValidationError(`pages[${idx}].pageNum must be a number`);
+            if (!Number.isInteger(pp.sourceIndex)) throw new ValidationError(`pages[${idx}].sourceIndex must be an integer`);
+            if (!Number.isInteger(pp.pageNum)) throw new ValidationError(`pages[${idx}].pageNum must be an integer`);
+            if (pp.rotation !== undefined && ![0, 90, 180, 270].includes(pp.rotation as number)) {
+                throw new ValidationError(`pages[${idx}].rotation must be 0, 90, 180 or 270`);
+            }
+            if (pp.blank !== undefined && typeof pp.blank !== "boolean") throw new ValidationError(`pages[${idx}].blank must be a boolean`);
+            if (pp.blankSize !== undefined) {
+                const size = pp.blankSize as Record<string, unknown> | null;
+                if (!size || Array.isArray(size) || typeof size.width !== "number" || !Number.isFinite(size.width) ||
+                    typeof size.height !== "number" || !Number.isFinite(size.height)) {
+                    throw new ValidationError(`pages[${idx}].blankSize must contain finite width and height`);
+                }
+            }
         });
         if (body.outputFilePath !== undefined && typeof body.outputFilePath !== "string") {
             return Response.json({ error: "outputFilePath must be a string" }, { status: 400 });
         }
         const inputs = body.inputs as FileInputRef[];
         const pages = body.pages as PageEntryDTO[];
-        const sourceFiles = await buildSourceFiles(inputs);
         const manifest: CorePageEntry[] = pages.map((p, idx) => {
             const isBlank = p.blank || p.sourceIndex === -1;
             if (!isBlank && (p.sourceIndex < 0 || p.sourceIndex >= inputs.length)) {
@@ -139,6 +142,7 @@ export async function handlePdfOrganize(req: Request): Promise<Response> {
                 blankPageSize: p.blankSize,
             };
         });
+        const sourceFiles = await buildSourceFiles(inputs, limit);
         const result = await organize(sourceFiles, manifest);
         if (body.outputFilePath) {
             const safeOut = enforceSandboxedPath(body.outputFilePath as string);
@@ -147,9 +151,8 @@ export async function handlePdfOrganize(req: Request): Promise<Response> {
         }
         return filesResponse([result]);
     } catch (err: any) {
-        if (err instanceof ValidationError) {
-            return Response.json({ error: err.message }, { status: 400 });
-        }
+        const inputError = inputErrorResponse(err);
+        if (inputError) return inputError;
         const msg = toUserErrorText(err) || (err?.message ?? String(err));
         return Response.json({ error: appendSupportContact(msg, FEEDBACK_CONTACT_TEXT) }, { status: 400 });
     }
@@ -157,8 +160,8 @@ export async function handlePdfOrganize(req: Request): Promise<Response> {
 
 export async function handlePdfExtract(req: Request): Promise<Response> {
     try {
-        const raw = await req.json();
-        assertObjectBody(raw);
+        const limit = getUploadLimit();
+        const raw = await readJsonBody(req, limit);
         const body = raw as {
             input?: unknown;
             pageNums?: unknown;
@@ -171,8 +174,8 @@ export async function handlePdfExtract(req: Request): Promise<Response> {
         if (!Array.isArray(body.pageNums) || body.pageNums.length < 1) {
             return Response.json({ error: "pageNums must be a non-empty array" }, { status: 400 });
         }
-        if (!body.pageNums.every(n => typeof n === "number" && Number.isFinite(n))) {
-            return Response.json({ error: "pageNums must contain only numbers" }, { status: 400 });
+        if (!body.pageNums.every(n => Number.isInteger(n) && n > 0)) {
+            return Response.json({ error: "pageNums must contain only positive integers" }, { status: 400 });
         }
         if (body.baseName !== undefined && typeof body.baseName !== "string") {
             return Response.json({ error: "baseName must be a string" }, { status: 400 });
@@ -183,7 +186,7 @@ export async function handlePdfExtract(req: Request): Promise<Response> {
         if (body.outputDir !== undefined && typeof body.outputDir !== "string") {
             return Response.json({ error: "outputDir must be a string" }, { status: 400 });
         }
-        const { bytes, name } = await resolveBytes(body.input as FileInputRef);
+        const { bytes, name } = await resolveBytes(body.input as FileInputRef, limit);
         const baseName = (body.baseName as string | undefined) ?? stripExt(name);
         const results = await extract(bytes, body.pageNums as number[], baseName, (body.groupAsOne as boolean | undefined) ?? false);
 
@@ -200,9 +203,8 @@ export async function handlePdfExtract(req: Request): Promise<Response> {
         }
         return filesResponse(results);
     } catch (err: any) {
-        if (err instanceof ValidationError) {
-            return Response.json({ error: err.message }, { status: 400 });
-        }
+        const inputError = inputErrorResponse(err);
+        if (inputError) return inputError;
         const msg = toUserErrorText(err) || (err?.message ?? String(err));
         return Response.json({ error: appendSupportContact(msg, FEEDBACK_CONTACT_TEXT) }, { status: 400 });
     }
@@ -210,8 +212,8 @@ export async function handlePdfExtract(req: Request): Promise<Response> {
 
 export async function handlePdfWatermark(req: Request): Promise<Response> {
     try {
-        const raw = await req.json();
-        assertObjectBody(raw);
+        const limit = getUploadLimit();
+        const raw = await readJsonBody(req, limit);
         const body = raw as Record<string, unknown>;
 
         if (!body.input) return Response.json({ error: "input required" }, { status: 400 });
@@ -230,7 +232,7 @@ export async function handlePdfWatermark(req: Request): Promise<Response> {
             return Response.json({ error: `colorHex: ${e.message}` }, { status: 400 });
         }
 
-        const { bytes, name } = await resolveBytes(body.input as FileInputRef);
+        const { bytes, name } = await resolveBytes(body.input as FileInputRef, limit);
 
         const result = await watermark(bytes, name, {
             source: { type: "text", text, fontSize, color },
@@ -247,7 +249,9 @@ export async function handlePdfWatermark(req: Request): Promise<Response> {
         }
         return filesResponse([result]);
     } catch (err: any) {
-        if (err instanceof ValidationError || err instanceof WatermarkValidationError) {
+        const inputError = inputErrorResponse(err);
+        if (inputError) return inputError;
+        if (err instanceof WatermarkValidationError) {
             return Response.json({ error: err.message }, { status: 400 });
         }
         const msg = toUserErrorText(err) || (err?.message ?? String(err));

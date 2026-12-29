@@ -207,7 +207,7 @@ curl -X POST http://127.0.0.1:3000/convert \
 - Response: `[{ "fileName": "output.png", "base64Bytes": "<base64>" }]` (array supports multi-file outputs)
 - `quality` field is optional. See [Quality preset](#quality-preset) for the omitted-value behaviour.
 
-Returns `400` on bad input, `413` if the file exceeds `MAX_UPLOAD_MB`, `415` if Content-Type is unsupported, `422` if no path found or conversion fails.
+Returns `400` on invalid input types or encoding, `413` if the input or HTTP request envelope exceeds the configured budget, `415` if Content-Type is unsupported, `422` if no path found or conversion fails.
 
 #### Quality preset
 

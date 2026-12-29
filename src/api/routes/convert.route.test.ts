@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { handleConvert } from './convert.ts';
 import type { FormatHandler, FileFormat } from '../../core/FormatHandler/FormatHandler.ts';
@@ -294,14 +295,31 @@ describe('handleConvert (multipart mode)', () => {
         const graph = makeGraph([{ handler, format: jpegFormat }, { handler, format: pngFormat }]);
 
         const res = await handleConvert(
-            {
-                headers: { get: (k: string) => k.toLowerCase() === 'content-type' ? 'multipart/form-data' : null },
-                formData: async () => form,
-            } as unknown as Request,
+            new Request('http://localhost/convert', { method: 'POST', body: form }),
             [handler], graph,
         );
 
         expect(res.status).toBe(200);
         expect(JSON.parse(res.headers.get('X-Extra-Files')!)).toEqual(['報告_2.png']);
+    });
+});
+
+describe("strict conversion input", () => {
+    const valid = {fileName:"test.jpg",base64Bytes:"YWJj",inputMime:"image/jpeg",inputExt:"jpeg",outputMime:"image/png",outputExt:"png"};
+    it.each([{fileName:1},{base64Bytes:[1,2,3]},{inputMime:{}},{inputExt:1},{outputMime:[]},{outputExt:{}},{quality:"unknown"},{base64Bytes:"a!bc"}])("rejects malformed %j before graph search", async body => {
+        const graph = makeGraph(null);
+        expect((await handleConvert(makeJsonRequest({...valid,...body}),[],graph)).status).toBe(400);
+        expect(graph.searchPath).not.toHaveBeenCalled();
+    });
+    it("rejects oversized actual multipart file before graph search", async () => {
+        vi.stubEnv("MAX_UPLOAD_MB", (3/1048576).toString());
+        try {
+            const form = new FormData();
+            form.append("file", new File([new Uint8Array(4)],"a.jpg"));
+            form.append("outputMime","image/png"); form.append("outputExt","png");
+            const graph = makeGraph(null);
+            expect((await handleConvert(new Request("http://x",{method:"POST",body:form}),[],graph)).status).toBe(413);
+            expect(graph.searchPath).not.toHaveBeenCalled();
+        } finally { vi.unstubAllEnvs(); }
     });
 });
