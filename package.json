@@ -10,7 +10,7 @@
   "type": "module",
   "overrides": {
     "proxy-addr": "2.0.8",
-    "tar": "8.0.2",
+    "tar": "8.1.5",
     "hono": "4.13.28",
     "ip-address": "10.7.7",
     "tmp": "0.2.7",

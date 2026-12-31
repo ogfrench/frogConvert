@@ -259,7 +259,7 @@ Images, audio, video and PDFs all work, and a batch can be sent in one call. The
 
 Files over 512 MB are accepted with a heads-up that it will take a few minutes, rather than refused.
 
-These are deliberately not the kind of quota a hosted tool imposes. TinyPNG stops at 5 MB and CloudConvert at 1 GB because they pay for the bandwidth and the CPU; nothing here leaves your machine, so the only question is whether the tab survives. Intake is partial, not all-or-nothing: what fits is taken and you're told what wasn't.
+These are device-side limits, not server upload quotas. Intake is partial, not all-or-nothing: what fits is taken and you're told what wasn't.
 
 Compress reads **one file at a time**, at the moment it compresses it, so the batch total does not have to fit in memory. What accumulates is the *output*, and an output is smaller than its input or it is discarded. Files it cannot handle, and files you stop it before reaching, are never read off disk at all - and so are not included in the download, since they are byte-identical to what you already have.
 - **Cancel** abandons the file being worked on, not just the ones after it. Anything already compressed stays downloadable, and the interrupted file is reported *stopped* rather than *failed*. The one exception is the degraded canvas route for PDFs (used only when the Ghostscript payload is unreachable), which runs on the main thread and cannot be interrupted.

@@ -359,20 +359,20 @@
   <div class="glow glow-3" style="bottom:-20%;right:5%;"></div>
   <div>
     <div class="tag">privacy</div>
-    <h2 style="margin-top:0.8em;">Your files <span class="green">never leave</span><br>the pond</h2>
+    <h2 style="margin-top:0.8em;">Your files <span class="green">stay local</span><br>in the web app</h2>
     <p style="margin-top:0.8em;">
       Conversions and PDF edits run entirely in your browser.
-      Nothing to hack, because nothing gets sent.
+      No hosted conversion backend is required. Keep originals and review the security limits.
     </p>
     <p style="margin-top:0.8em;">
       <span class="bright">No tracking. No analytics. No data sent home.</span>
-      There&#39;s a desktop helper for tricky formats, and it stays on your machine too.
+      The desktop app and local file API can also use native engines.
     </p>
   </div>
   <div style="display:grid; gap:0.8em;">
     <div class="feat">
       <div class="feat-title">Browser only</div>
-      <div class="feat-desc">Files stay in the tab. Never sent anywhere.</div>
+      <div class="feat-desc">The hosted app processes your files in the browser.</div>
     </div>
     <div class="feat">
       <div class="feat-title">No tracking</div>
@@ -380,7 +380,7 @@
     </div>
     <div class="feat">
       <div class="feat-title">Works offline</div>
-      <div class="feat-desc">Once loaded, you can unplug the WiFi</div>
+      <div class="feat-desc">Repeat conversions can work while needed assets remain cached</div>
     </div>
     <div class="frogsworth-quote">
       <span class="kaomoji">(~ _ ~)</span>
@@ -584,17 +584,17 @@
     <div class="tag">v2.1</div>
     <h2 style="margin-top:0.8em;">Conversion that<br><span class="green">thinks for itself</span></h2>
     <p style="margin-top:0.8em;">
-      PNG to PNG? It compresses instead of passing through unchanged.
+      PNG to PNG? Use Compress to make it smaller; Convert preserves the original bytes.
       Long conversion? A live progress line keeps you in the loop.
     </p>
     <p style="margin-top:0.8em;">
-      No more dead-ends: every quality ceiling is an automatic degrade with a visible notice, not an error.
+      Supported quality adaptations are reported. Unsupported routes and failures return explicit errors.
     </p>
   </div>
   <div style="display:grid; gap:0.8em;">
     <div class="feat">
       <div class="feat-title">Same-format compression</div>
-      <div class="feat-desc">Re-encodes to compress. Falls back to original if the result is larger.</div>
+      <div class="feat-desc">Compress re-encodes supported formats and retains the original when savings are too small.</div>
     </div>
     <div class="feat">
       <div class="feat-title">Live progress</div>
@@ -694,7 +694,7 @@
     <div class="tag">surfaces</div>
     <h2 style="margin-top:0.8em;">Three ways to <span class="green">use it</span></h2>
     <p style="margin-top:0.8em;">
-      Same engine under all three. Pick the surface that matches the task.
+      Shared engines, with different available routes by runtime. Pick the surface that matches the task.
     </p>
     <div class="features" style="margin-top:1.5em; grid-template-columns:1fr 1fr 1fr; max-width:900px;">
       <div class="feat">
@@ -703,7 +703,7 @@
       </div>
       <div class="feat">
         <div class="feat-title">Plug into Claude</div>
-        <div class="feat-desc">Let Claude or another AI agent drive conversions</div>
+        <div class="feat-desc">Use a supported local MCP runtime to drive conversions</div>
       </div>
       <div class="feat">
         <div class="feat-title">Plug into scripts</div>
@@ -711,7 +711,7 @@
       </div>
     </div>
     <p style="margin-top:1.2em;">
-      Eight tools total: three for conversion, one for compression, four for PDF editing.
+      Eight MCP tools: one format listing, two conversion tools, one compression tool and four PDF editing tools.
     </p>
   </div>
 </div>

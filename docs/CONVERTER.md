@@ -1,7 +1,7 @@
 <!-- docs-frontmatter
 icon: 🔄
 label: Converter
-desc: Convert files between 70+ formats
+desc: Convert between supported file formats
 -->
 
 # Converter
@@ -10,7 +10,7 @@ End-user guide for the file converter side of frogConvert. For the PDF editor, s
 
 ## Install
 
-frogConvert installs as an app on Windows, macOS, iOS, Android, and any Chromium browser. Look for the install icon in your address bar (or "Add to Home Screen" on iOS).
+frogConvert can be installed as a web app where the browser and OS support PWA installation. Look for the install icon in your address bar (or "Add to Home Screen" on iOS). Native desktop packages are also available; see [Deployment](DEPLOYMENT.md#desktop-app-electron).
 
 ## Entry points and offline behavior
 
@@ -19,7 +19,7 @@ Once installed:
 - **Share sheet (Android).** Long-press a file in any app and pick frogConvert from the share menu. The Converter opens with the file already loaded.
 - **Share sheet (iOS).** Limited. iOS Safari does not fully support the Web Share Target API; depending on your iOS version the share menu may only launch frogConvert without auto-loading the file. Use the in-app upload zone as a fallback.
 - **"Open with…"** On Windows, macOS, and ChromeOS, right-click a file and pick frogConvert. Registered for image, video, audio, PDF, text, ZIP, and 7z extensions.
-- **Offline.** Conversion handlers (FFmpeg, ImageMagick, etc.) cache as you use them, so repeat conversions work without a network.
+- **Offline.** The app shell is precached and lazy conversion assets are cached as you use them. Repeat conversions can work offline while the needed engine assets remain cached; clearing site data, eviction or expiry can require another download.
 - **Resume.** Close the tab mid-conversion and frogConvert offers to **Resume** your work next time you visit. Files, target format, and selection survive the round-trip. Sessions older than 7 days are dropped automatically.
 
 ## Converting a file
@@ -28,11 +28,11 @@ Once installed:
 2. **Auto-detect** - frogConvert automatically detects the input format and switches the category tab to match.
 3. **Pick an output** - click the format selector to open the format picker. Browse by category tab or search. Search looks through every format, whatever mode is selected; a tag on each match says which tier it belongs to (Core, Core+ or All), and a format that cannot be reached from your file is shown but cannot be picked.
 4. **Convert** - hit **Convert**. A progress indicator shows how many files have been processed. For one HTML file to PDF in a browser, frogConvert instead offers a prepared print view first.
-5. **Download** - when conversion finishes, press **Download** to save the generated file. For HTML browser printing, choose **Save as PDF** in your browser's native print dialog.
+5. **Download** - when conversion finishes, press **Download** to save the generated file. A same-format conversion instead immediately returns the original file or ZIP unchanged. For HTML browser printing, choose **Save as PDF** in your browser's native print dialog.
 
 ## Tips
 
-- **Any-to-any.** frogConvert chains multiple conversion tools to reach formats no single tool supports directly. WAV to PDF? Go for it.
+- **Multi-step conversions.** frogConvert chains tools where a supported path exists. The picker shows which outputs are reachable for the current input and runtime.
 - **Theme toggle.** Light/dark mode button in the top bar.
 - **Mode toggle (Core / Core+ / All).** Controls how many output formats are shown when you browse (search ignores it):
   - **Core** - common everyday formats only.
