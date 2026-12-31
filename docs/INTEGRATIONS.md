@@ -8,7 +8,7 @@ desc: MCP & REST API Guide
 
 frogConvert is a universal file converter that provides programmatic access via a built-in MCP server and local REST API. This guide covers how to connect AI agents or scripts to the conversion engine.
 
-When working with frogConvert programmatically, **use the REST API or MCP server rather than the web UI**. The tools below cover everything you'd do through the browser.
+When working with frogConvert programmatically, **use the REST API or MCP server rather than the web UI**. The tools below expose shared conversion, compression and PDF editing engines. The available formats and behavior depend on the runtime; browser-only features are not all available in a native plugin.
 
 > **REST API is recommended for most programmatic use cases.** It requires no approval prompts, works with any HTTP client (`curl`, `fetch`, shell scripts), and is faster to iterate with. The MCP server is best suited for fully autonomous Claude-driven workflows (Claude Code / Claude Desktop) where you want Claude to call conversions without any shell access - but note that each MCP tool call triggers a permission prompt unless pre-approved in settings.
 
@@ -46,7 +46,7 @@ For installation and CLI usage, see [DEPLOYMENT.md § CLI](DEPLOYMENT.md#cli-fro
 Eight tools, all over `stdio`: one metadata (`list_formats`), two conversion (`find_conversion_path`, `convert_file`), one compression (`compress_file`), four PDF editing (`pdf_merge`, `pdf_organize`, `pdf_extract`, `pdf_watermark`).
 
 1. **`list_formats`**
-   - **Description**: Returns a JSON array of all supported input and output formats available in the Node.js environment.
+   - **Description**: Returns a JSON array of supported input and output formats for the loaded local runtime.
    - **Usage**: Use this to see what extensions and MIME types are currently supported.
 
 2. **`find_conversion_path`**
@@ -91,7 +91,7 @@ Eight tools, all over `stdio`: one metadata (`list_formats`), two conversion (`f
    - **Description**: Makes a file smaller without changing its format. Use it instead of `convert_file` when input and output format are the same.
    - **Returns**: a report per file (see [`compress_file` (MCP)](#compress_file-mcp)).
 
-Every tool that writes to `outputFilePath` or `outputDir` creates the folder first, so a path in a directory that does not exist yet is not an error. With `FROGCONVERT_SANDBOX_ROOT` set, the path must still resolve inside that root.
+Every tool that writes to `outputFilePath` or `outputDir` creates the folder first. With `FROGCONVERT_SANDBOX_ROOT` set, the path must resolve inside that existing root. The full runtime can overwrite output paths; set `FROGCONVERT_DENY_OVERWRITE=1` to reject existing outputs. The packaged native plugins enable that restriction by default. Combined input size is bounded by `MAX_UPLOAD_MB` (default 4096 MiB); HTTP framing and engine limits also apply. See [Deployment](DEPLOYMENT.md#environment-variables).
 
 ### PDF editor tools
 
@@ -160,7 +160,7 @@ The PDF editor is exposed as four dedicated MCP tools. They operate on PDFs dire
 
 ## REST API Reference
 
-A local HTTP REST API is also available as an alternative to MCP - useful for shell scripts, curl, or any HTTP client. Binds to `http://127.0.0.1:3000` (loopback only) and rejects requests whose `Origin` or `Host` headers are not `localhost`, `127.0.0.1`, or `[::1]` (DNS-rebinding defense). Override the port with the `PORT` env var. See [../SECURITY.md](../SECURITY.md) for the full privacy posture.
+A local HTTP REST API is also available as an alternative to MCP - useful for shell scripts, curl, or any HTTP client. Binds to `http://127.0.0.1:3000` by default (IPv4 loopback only). Host must be a loopback name/address; an Origin header, if present, must match the request Host, and cross-site or same-site Fetch Metadata is rejected. This is DNS-rebinding defense, not authentication; do not expose the file API to untrusted clients. Override the port with the `PORT` env var. See [../SECURITY.md](../SECURITY.md) for the full privacy posture.
 
 ### Endpoints
 
@@ -211,7 +211,7 @@ Returns `400` on invalid input types or encoding, `413` if the input or HTTP req
 
 #### Quality preset
 
-Both `POST /convert` and the MCP `convert_file` tool accept an optional `quality` preset, which governs the re-encode a conversion performs. **When omitted it is `"lossless"`**: a conversion changes the format and nothing else. Pass a level explicitly to also compress the file, or use [`compress_file` / `POST /compress`](#compression) to compress one without changing its format.
+Both `POST /convert` and the MCP `convert_file` tool accept an optional `quality` preset, which governs the re-encode a conversion performs. **When omitted it is `"lossless"`**: no extra compression preset is requested. A format change can still inherently lose information or require adaptation; inspect the result and warnings. Pass a level explicitly to also compress the file, or use [`compress_file` / `POST /compress`](#compression) to compress one without changing its format.
 
 The preset is a request-level parameter here. The web UI's equivalent settings - **Compression** in the Converter's settings menu and the level picker on the **Compress** surface - are per-surface browser preferences stored in `localStorage`; they do not reach the API or MCP server, which run in a separate process. Pass `quality` explicitly to get a specific tier.
 
@@ -441,7 +441,7 @@ JSON body:
 
 Conversions that require browser-only APIs (`Canvas`, `WebGL`, `AudioContext`, `document`) are handled automatically via a **Puppeteer browser bridge**. The server tries its native Node.js handler chain first; if no path is found, it transparently falls back to launching headless Chromium and running the conversion there using the full handler set.
 
-This means conversions like PDF → PNG (via Canvas), SVG tracing, Three.js rendering, audio synthesis, and many others work out of the box - no special handling needed from the caller.
+With the full local runtime and a working bridge, browser-assisted conversions may include PDF to PNG, SVG tracing, rendering and audio synthesis. Use `find_conversion_path` or `GET /path` to check availability. Essentials packages disable the bridge.
 
 ### Requirements for the browser bridge
 
@@ -457,7 +457,7 @@ The browser bridge uses a **lazy-init architecture** - the headless page signals
 |------|--------------|
 | First ever call (cold Chromium) | 30 s – 8 min depending on handler |
 | Second call, same handler | 2–10 s (Chromium warm, handler compiled) |
-| Subsequent calls | Near-instant (handler already in memory) |
+| Subsequent calls | Handler may already be initialized; conversion time still depends on input and engine |
 
 The first call is slow because headless Chromium must launch and the specific handler's WASM must be compiled in that browser context. Handlers that require heavy WASM (pandoc ~55 MB, ImageMagick ~14 MB) will be at the upper end. This is inherent to the cold-start path - subsequent calls are fast.
 

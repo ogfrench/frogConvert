@@ -10,7 +10,7 @@ Rules for agents and contributors. This file is the single source; link to it, d
 
 ## Subsystems
 
-frogConvert converts, compresses and edits files in the browser; nothing is uploaded. Pick the right subsystem before writing code:
+The hosted frogConvert web app converts, compresses and edits files locally in the browser. The desktop and local agent runtimes can also use native handlers. Pick the right subsystem before writing code:
 
 | Change | Lives in | Never | Read first |
 |---|---|---|---|

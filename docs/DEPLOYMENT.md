@@ -10,7 +10,7 @@ How to run frogConvert somewhere other than [frogconvert.xyz](https://frogconver
 
 ## CLI (from a clone)
 
-The MCP server and REST API run from a clone of this repository. The `frogconvert` npm package is not published, so `bunx frogconvert` does not work. Requires [Bun](https://bun.sh/).
+The MCP server and REST API run from a clone of this repository or a compatible compiled CLI. The full clone provides more engines than the native Essentials plugin packages. The `frogconvert` npm package is not published, so `bunx frogconvert` does not work. Requires [Bun](https://bun.sh/).
 
 ```bash
 git clone --recursive https://github.com/ogfrench/frogConvert
@@ -92,7 +92,7 @@ docker compose -f docker/docker-compose.yml up -d
 
 Or download the `docker-compose.yml` alone and run `docker compose up -d` in the same directory.
 
-Runs on `http://localhost:8080/`.
+Runs on `http://localhost:8080/`. The supplied Compose file uses `8080:80` without a host-address restriction; for local-only access, change the mapping to `127.0.0.1:8080:80`. This is the static web app, not the local file REST API.
 
 ## Docker (local build for development)
 
@@ -125,7 +125,7 @@ The build command is `bun run build && bun run build:office-engine`. The second 
 
 - **Cross-origin isolation** on every page: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` (set in `netlify.toml` and the nginx snippet).
 - **`connect-src 'self' blob:`** in the CSP, because the engine is handed its two big files as `blob:` URLs once the browser has rebuilt them.
-- **Bandwidth.** Each first download is about 78 MB from your host. On a metered host that is the cost to watch: on Netlify's credit-based plans, roughly 200 first downloads a month fit the free allowance.
+- **Bandwidth.** Each first download is about 78 MB from your host. Monitor your hosting bandwidth and current plan limits instead of assuming a fixed number of free downloads.
 
 It is excluded from the service-worker precache and from the desktop app, which converts through an installed LibreOffice instead.
 
@@ -204,7 +204,7 @@ Verified by serving the built policy as enforcing and driving Convert, Compress,
 |---|---|---|---|
 | `PORT` | `3000` | REST API | Port the HTTP server binds to. |
 | `FROGCONVERT_SANDBOX_ROOT` | unset | MCP + REST API | When set, every `filePath`, `outputFilePath` and `outputDir` an agent passes must resolve inside this directory; relative paths resolve against it and escapes are rejected. Defence in depth for the local API, see [SECURITY.md](../SECURITY.md). |
-| `MAX_UPLOAD_MB` | `4096` | MCP + REST API | Maximum combined input size per file/batch in MB. Local path inputs must be regular files and reads are bounded. Oversized inputs are rejected before conversion; HTTP JSON adds base64 and framing allowance, multipart adds framing allowance. Transport or engine limits may be lower. Invalid configuration is rejected. |
+| `MAX_UPLOAD_MB` | `4096` | MCP + REST API | Maximum combined input size per request in MiB. Local path inputs must be regular files and reads are bounded. Oversized inputs are rejected before conversion; HTTP JSON adds base64 and framing allowance, multipart adds framing allowance. Transport or engine limits may be lower. Invalid configuration is rejected. |
 | `FROGCONVERT_DENY_OVERWRITE` | unset | MCP + REST API | `1` makes a write fail if the output file already exists. |
 | `FROGCONVERT_DISABLE_BROWSER_BRIDGE` | unset | MCP + REST API | `1` turns off the headless-browser fallback. |
 | `FROGCONVERT_ESSENTIALS` | unset | MCP + REST API | `1` loads only a small set of data and archive handlers and allows single-step conversions only. The [AI plugins](AI_PLUGINS.md) set this and the two variables above. |

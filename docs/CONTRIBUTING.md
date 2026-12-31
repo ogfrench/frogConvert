@@ -51,7 +51,7 @@ The codebase is a TypeScript Vite project with a React UI. Full responsibilities
 The UI is React 19. Engines, handlers, tools and workers are plain TypeScript and never import React.
 
 ### How React is mounted
-[App](../src/components/shell/App.tsx) is the whole page. The build renders it into `index.html` ([prerender.tsx](../src/components/prerender.tsx)), so first paint does not wait for JavaScript, and `main.ts` hydrates it with `mountApp()`. Its first render must therefore not depend on the browser: a value read from storage goes into a store with a separate `prerendered` value.
+[App](../src/components/shell/App.tsx) is the whole page. The build renders it into `index.html` ([prerender.tsx](../src/components/prerender.tsx)), so first paint does not wait for JavaScript, and `main.ts` hydrates it with `mountApp()`. The first render must therefore not depend on browser-only data: a value read from storage goes into a store with a separate `prerendered` value.
 
 Dialogs and the toast have a root of their own, so any code can open one. The docs page is [DocsApp](../src/docs/DocsApp.tsx), prerendered and hydrated the same way. The generated landing pages and the 404 page ([NotFoundPage.tsx](../src/seo/NotFoundPage.tsx)) are rendered to static HTML and load no React.
 
@@ -175,7 +175,7 @@ In dev, the cache is optional; the app falls back to initializing all handlers a
 
 - **`bun run test`** runs unit and integration tests (Vitest + jsdom). **Do not use bare `bun test`**; that invokes Bun's native runner which lacks jsdom.
 - **`bun run test:watch`** runs tests in watch mode.
-- **E2E** tests live in `test/e2e/` (Puppeteer) and verify that workers mount and the UI flow works.
+- **E2E** tests live in `test/e2e/` (Puppeteer) and verify that workers mount and the UI flow works. `bun run test:parity` opts in to browser UI parity; `bun run test:engine` opts in to the browser Office-engine suite. See each test’s build and fixture prerequisites.
 - **`bun run test:shell`** runs the stale-shell recovery E2E, which is opt-in - see [The stale-shell suite](#the-stale-shell-suite-opt-in) below.
 - **`bun run test:matrix`** runs everyday conversions (pdf→pptx, xlsx→csv/json/pdf, pptx/docx→pdf, png→jpg) through the real Converter on the built site and checks what comes out: slide counts, cell values, and whether the result says it is made of pictures. Opt-in and needs `bun run build` first; CI runs it in the build job. [test/e2e/convert-matrix.test.ts](../test/e2e/convert-matrix.test.ts).
 - **`bun run test` leaves `dist/` holding a *desktop* build.** `test/e2e/electron-app.test.ts` sets `IS_DESKTOP=true` and builds into `dist/`, because that is where Electron's main process loads the app from. A desktop build has no service worker, no `sw.js` and no inlined boot handler, all gated off deliberately - so serving `dist/` after a test run and finding the PWA missing means the build is stale, not broken. Re-run `bun run build` first.

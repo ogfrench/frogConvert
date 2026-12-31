@@ -12,11 +12,11 @@ desc: How it works under the hood
 
 ```mermaid
 flowchart LR
-    U([👤 User]) -->|uploads file| B[Browser UI]
+    U([👤 User]) -->|selects local file| B[Browser UI]
     B -->|asks: how do I get from A to B?| G[Route Finder\nTraversionGraph]
     G -->|finds a path| C[Conversion Engine\nFormatHandlers]
     C -->|runs tools in sequence| O[Output File]
-    O -->|auto-download| U
+    O -->|normal output: user downloads| U
 
     B -->|just make it smaller| K[Compression Engine\ncore/compression]
     K -->|same format in, same format out| C
@@ -35,7 +35,7 @@ handlers), the **PDF Workspace** (structural PDF editing, no handlers), and the
 finder entirely - there is no path to find when the input and output formats are
 the same.
 
-Everything stays inside your browser tab. Nothing leaves your computer.
+The hosted web app processes file bytes in the browser. Desktop and local MCP/REST runtimes may use native engines or local Chromium instead. See [Security](../SECURITY.md) for the actual privacy boundary.
 
 ---
 
@@ -47,18 +47,14 @@ Step-by-step:
 flowchart TD
     A[You drop a file onto the page] --> B[Browser detects file type\ne.g. image/jpeg]
     B --> C[You pick an output format\ne.g. PDF]
-    C --> D{Is there a direct\nconverter for this?}
-    D -- Yes --> E[Run that converter]
-    D -- No --> F[Route Finder calculates\na multi-step path\ne.g. JPG → PNG → PDF]
-    F --> G[Step 1: Run Converter A\nJPG → PNG]
-    G --> H[Step 2: Run Converter B\nPNG → PDF]
+    C --> D[Route Finder selects the lowest-cost available path]
+    D --> E[Run one or more handlers in sequence]
     E --> I[Output file ready]
-    H --> I
-    I --> J[Browser downloads the file]
+    I --> J[User chooses Download]
 
     subgraph " "
     K[Same Format Picked\ne.g. JPEG → JPEG] --> N[Pass through original bytes\n'No conversion needed']
-    N --> I
+    N --> L[Download originals directly]
     end
 ```
 
@@ -81,7 +77,7 @@ flowchart LR
 ```
 
 Costs go up when:
-- The tool is **heavy to start** (like FFmpeg or ImageMagick)
+- The route adds conversion steps or uses lower-priority registered handlers/formats
 - The conversion is **lossy** (loses quality)
 - It **crosses media categories** (e.g., audio → image carries a big penalty to avoid absurd paths)
 
@@ -124,7 +120,7 @@ Some handlers are pure compute (run in a background thread). Others need browser
 | `canvasToBlob.ts` | Encodes images using the browser's canvas | Main thread |
 | `json.ts` | JSON ↔ other data formats | Background worker |
 | `font.ts` | Font file conversion | Background worker |
-| `libreoffice.ts` | Office docs → PDF (DOCX, PPTX, XLSX, ODT…) | Main thread (native binary, remote API, or the browser Office engine from [src/core/officeEngine/](../src/core/officeEngine/), which runs in its own workers) |
+| `libreoffice.ts` | Office docs → PDF (DOCX, PPTX, XLSX, ODT…) | Browser Office mode on the main thread (engine has its own workers); native runtime or detected local development API otherwise |
 
 ---
 
@@ -350,13 +346,13 @@ frogConvert/
 └── README.md               ← Landing page
 ```
 
-Unit tests are **colocated** under `src/**/*.test.ts` (next to the code they cover); `test/` holds only e2e, fixtures, and shared mocks.
+Most TypeScript unit tests are colocated under `src/`. `test/` also holds browser/integration tests, fixtures and shared mocks; `tests/` contains Python packaging checks.
 
 ---
 
 ## UI and state
 
-The UI is React 19 on plain TypeScript engines. The page is one `App`, rendered into `index.html` by the build and hydrated. Dialogs, on Radix, have a root of their own so that any code can open one. Canvas drawing and drags stay imperative inside elements React renders. See [CONTRIBUTING.md § UI and state management](CONTRIBUTING.md#2-ui-and-state-management-principles).
+The UI uses React 19 with TypeScript conversion engines. Vite’s `prerender-components` plugin renders the main `App` to HTML at build time (the `<!--prerender:app-->` marker in `index.html`); `src/main.ts` calls `mountApp()`, which hydrates it with `hydrateRoot`. The docs app has its own prerendered/hydrated root; generated landing pages are static HTML. Radix dialogs mount independently, and canvas drawing and dragging remain imperative inside React-rendered elements. See [CONTRIBUTING.md § UI and state management](CONTRIBUTING.md#2-ui-and-state-management-principles).
 
 Shared state lives in `store.ts`. Values the React views need to follow are observable boxes; the rest are plain objects:
 
@@ -389,7 +385,7 @@ sequenceDiagram
         Handler-->>CW: converted bytes
         CW-->>UI: done, here are the bytes
     end
-    UI->>User: download file
+    UI->>User: offer output for download
 ```
 
 ---

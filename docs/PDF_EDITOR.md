@@ -38,9 +38,9 @@ Combine multiple PDFs into a single output.
 
 ### Organize (and Extract)
 
-Reshape a single PDF at the page level. Extract is a sub-mode of the same tab, not a separate tab.
+Reshape pages from one or more PDFs. Extract is a sub-mode of the same tab, not a separate tab.
 
-1. Drop one PDF onto the workspace.
+1. Drop one or more PDFs onto the workspace.
 2. Page thumbnails render in a grid.
 3. Do any of the following:
    - **Reorder** - drag a page to a new position.
@@ -90,7 +90,7 @@ The tab bar (`Merge` / `Organize` / `Watermark`) supports `Arrow Left` / `Arrow 
 
 - **Input**: one or more `.pdf` files.
 - **Size**: three caps apply at intake - 300 files, 500 MB total, and 300 pages in total across everything loaded. Within those, your device memory is the practical limit. Large PDFs (hundreds of pages) render thumbnails lazily to stay responsive.
-- **Output**: one or more `.pdf` files, saved via your browser's standard download flow. Merge and Organize produce a single PDF. Extract asks: with more than one page selected you choose **Combined** (one PDF) or **One file per page** (a zip). Watermarking multiple files at once offers a choice: one combined PDF, or one watermarked PDF per source (delivered as a zip).
+- **Output**: one or more `.pdf` files, saved via your browser's standard download flow. Merge produces a single PDF. Organize can export a combined PDF or one PDF per source (ZIP for multiple outputs); per-source export is disabled if blank pages are present or a source’s pages are interleaved with another source. Extract asks: with more than one page selected you choose **Combined** (one PDF) or **One file per page** (a zip). Watermarking multiple files at once offers a choice: one combined PDF, or one watermarked PDF per source (delivered as a zip).
 
 ## Compressing a saved PDF
 
@@ -103,7 +103,7 @@ Note that this only resamples **images**. A PDF that is mostly text won't compre
 ## Known caveats
 
 - **Safari**: Safari's JS engine has trouble with `pdfjs-dist` rendering for PDF input. A fallback path is in place so the editor still works, but thumbnail generation may be slower than in Chrome or Firefox.
-- **Forms and annotations**: not yet supported. Form-fill, digital signatures, and annotations are out of scope for the current editor; the focus is structural edits (merge, reorder, rotate, extract). Beyond "not supported", one behaviour is worth knowing before you merge something you care about: **merging or organizing a fillable PDF drops its form fields**. Measured on a 1-page AcroForm with three fields (`Name`, `Check`, `Submit`) merged with a 4-page document - the output has all 5 pages and the fields render as flat content, no longer fillable. Organize and Extract also copy pages into a new document, so they lose the fields the same way. Watermark keeps them, because it writes to the pages you already have. If you need the form to stay a form, watermark is the only one of these edits that is safe.
+- **Forms and annotations**: not yet supported. Form-fill, digital signatures, and annotations are out of scope for the current editor; the focus is structural edits (merge, reorder, rotate, extract). Beyond "not supported", one behaviour is worth knowing before you merge something you care about: **merging or organizing a fillable PDF drops its form fields**. Measured on a 1-page AcroForm with three fields (`Name`, `Check`, `Submit`) merged with a 4-page document - the output has all 5 pages and the fields render as flat content, no longer fillable. Organize and Extract also copy pages into a new document, so they lose the fields the same way. Watermark keeps them, because it writes to the pages you already have. Watermark is less destructive to the form structure, but verify the resulting file before relying on its fields or signatures.
 - **Encrypted PDFs**: password-protected PDFs are not supported. Merge, Organize, Watermark and Extract each decline one with a message naming the file; remove the password with another tool first. The refusal is explicit on purpose. Until v3.0.0 the editor loaded these files with encryption ignored, which suppresses the error without supplying a password, so the pages copied across structurally intact and completely blank - measured on a merge of a protected file with a 4-page document, the output had all 5 pages and page 1 carried zero characters, with nothing on screen to say so.
 
 ## Privacy

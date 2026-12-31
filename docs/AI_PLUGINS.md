@@ -77,7 +77,7 @@ desc: Claude and ChatGPT desktop integrations
     <p>Skills route a natural-language request to the right operation. Tool availability is checked in the installed environment.</p>
   </div>
   <div class="ai-capability-grid">
-    <div class="ai-capability"><span class="ai-capability-index">01</span><div><h3>Convert files</h3><p>CSV, JSON and related native data formats in the initial Essentials build. Other conversion engines are gated on validation.</p></div></div>
+    <div class="ai-capability"><span class="ai-capability-index">01</span><div><h3>Convert files</h3><p>Essentials includes selected data, spreadsheet, text and archive handlers with single-step routes. Check the installed format list for actual availability.</p></div></div>
     <div class="ai-capability"><span class="ai-capability-index">02</span><div><h3>Edit PDFs</h3><p>Merge documents, reorder pages, extract pages and add text watermarks without altering the originals.</p></div></div>
     <div class="ai-capability"><span class="ai-capability-index">03</span><div><h3>Compress files</h3><p>The compression MCP tool is exposed, but image, media and PDF compression support is not claimed until its engines pass packaging tests.</p></div></div>
     <div class="ai-capability"><span class="ai-capability-index">04</span><div><h3>Inspect formats</h3><p>See which formats and routes are genuinely available on this machine, instead of relying on the broader website catalog.</p></div></div>
@@ -129,7 +129,7 @@ OpenAI restricts public distribution of desktop-only plugins with local MCP to a
 <div class="ai-safety-grid">
   <div><strong>Local processing</strong><p>The converter runs on the machine hosting the MCP server. No hosted frogConvert conversion backend is required.</p></div>
   <div><strong>AI-client data</strong><p>File paths, names, contents or tool responses shared with the client may be processed by its model provider. Local conversion is not a guarantee of model-side privacy.</p></div>
-  <div><strong>Filesystem access</strong><p>The MCP process can read and write files you authorize. The sandbox-root option is not equivalent to an OS security sandbox, and symlink handling remains under review.</p></div>
+  <div><strong>Filesystem access</strong><p>The MCP process can read and write files you authorize. The optional sandbox-root check rejects existing symlink escapes, but is not an OS security sandbox and does not eliminate filesystem races.</p></div>
   <div><strong>Safe defaults</strong><p>Essentials disables the Chromium browser bridge and refuses to overwrite existing output paths. Unsupported formats return errors.</p></div>
 </div>
 
@@ -137,7 +137,7 @@ Read the <a href="INTEGRATIONS.md">MCP and REST reference</a> and <a href="../SE
 
 ### Published artifacts and attribution
 
-The [v3.6.2 release](https://github.com/ogfrench/frogConvert/releases/tag/v3.6.2) carries one cross-platform Claude workspace skills ZIP plus eight native Claude/ChatGPT archives (Linux x64, Windows x64, macOS ARM64 and macOS x64), with their checksums in `SHA256SUMS-AI-PLUGINS.txt`. In file names on this page, `<version>` is the release number without the `v`. Downloadable binary candidates do not prove host approval or working tool calls. Verify the release exists and checksums match before installing.
+The [v3.6.4 release](https://github.com/ogfrench/frogConvert/releases/tag/v3.6.4) carries one cross-platform Claude workspace skills ZIP plus eight native Claude/ChatGPT archives (Linux x64, Windows x64, macOS ARM64 and macOS x64), with their checksums in `SHA256SUMS-AI-PLUGINS.txt`. In file names on this page, `<version>` is the release number without the `v`. Downloadable binary candidates do not prove host approval or working tool calls. Verify the release exists and checksums match before installing.
 
 ### Immutable release identity
 

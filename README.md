@@ -12,7 +12,9 @@ _(Backup domain: [frogconvert.netlify.app](https://frogconvert.netlify.app/)) ·
 
 > Turn your file into the prince it always was.
 
-frogConvert runs entirely in your browser. Convert between 70+ file formats, compress images, audio, video and PDFs, and edit PDFs (merge, reorder, extract, watermark) - without uploading anything to a server. Also available as an MCP server and a local REST API, so agents and scripts can convert, compress and edit PDFs headlessly.
+The hosted web app processes files in your browser, without uploading them to a conversion server. Convert between supported file formats, compress images, audio, video and PDFs, and edit PDFs (merge, reorder, extract, watermark). Desktop builds, a local MCP server and a local REST API are also available; supported routes depend on the runtime.
+
+This project is independently maintained and is not an official product of or endorsed by frog or Capgemini.
 
 ## Quick start
 
