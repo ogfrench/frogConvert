@@ -36,7 +36,7 @@ On frogconvert.xyz, file conversion, compression and PDF editing run in the brow
 A few specifics:
 
 - Desktop and local MCP/REST runtimes can use installed native engines or local headless Chromium. In local development, the browser can detect a same-origin `/api` route for LibreOffice; the hosted site explicitly disables that route. A self-hosted copy is only as private as its actual configuration.
-- No analytics, telemetry, crash reporters, or usage beacons. None of it.
+- The application includes no analytics, telemetry, crash reporters or usage beacons. The web host necessarily receives requests for application and engine assets; this page does not claim a particular host logging or retention policy.
 - `bun run mcp` talks over stdio (no network port). `bun run api` binds to `127.0.0.1:3000` by default (port configurable) and checks Host, Origin and Fetch Metadata. These checks are not user authentication. The conversion runs on the machine hosting the server; any paths, contents or responses shared with an AI client may be processed by that client or its model provider.
 - Inter is bundled via `@fontsource-variable/inter`. If it doesn't load for some reason, the browser falls back to system fonts. No requests go to Google Fonts or any other font CDN.
 - The PWA service worker caches files in your browser. You can clear it from the browser's site-data UI or via the in-app cache controls.

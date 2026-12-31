@@ -64,6 +64,8 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history.
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | PR workflow, testing, style |
 | [AGENTS.md](AGENTS.md) | Rules for AI pair-programming agents |
 | [SECURITY.md](SECURITY.md) | Privacy posture and limits |
+| [docs/TERMS.md](docs/TERMS.md) | Software license, warranty and practical limits |
+| [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md) | Project and upstream credits |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 | [COPYRIGHT](COPYRIGHT) | Copyright, attribution, and the GPLv3 election |
 | [SUBMODULES.md](SUBMODULES.md) | Vendored submodules, pinned revisions, review dates |
@@ -155,7 +157,7 @@ with AGPLv3 code, which is what allows the Ghostscript-based PDF compressor to
 ship. That engine is part of Compress rather than an optional extra, so AGPLv3
 section 13's network-interaction requirement applies to the combination - which
 is why the hosted app offers its own source. That offer lives on the docs page
-(reachable from the footer's *view docs*): a link to the repository, and a link
+(reachable from the footer's *Docs*): a link to the repository, and a link
 to the exact commit the running build came from, which is the revision the
 source offer is actually about. The upstream Ghostscript LICENSE is shipped
 alongside the binary at `/wasm/gs/LICENSE`.

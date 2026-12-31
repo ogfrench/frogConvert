@@ -29,7 +29,7 @@ Run sections 1 to 8 at **1280 px light**. Then repeat the lines marked **[R]** a
 - [ ] N05 Format filter: Core, Core+, All. Each changes which categories and formats show; choice survives reload.
 - [ ] N06 Conversion compression menu: every level selectable; hint text under each; choice survives reload.
 - [ ] N07 [R] Phone menu (below 800 px): opens, every row works, Escape and outside tap close it.
-- [ ] N08 Footer links (view docs, frogQuiz) and "Launch confetti!".
+- [ ] N08 Footer links (Docs, Terms, Privacy, Attribution, frogQuiz) and "Launch confetti!".
 - [ ] N09 Floating frog: quips appear; it never covers a button you need.
 - [ ] N10 Unknown URL opens the Converter, as in the old build.
 

@@ -397,14 +397,35 @@ summary {
 
 .footer-content {
   display: flex;
+  max-width: 100%;
+  min-width: 0;
   align-items: center;
   gap: var(--space-3);
 }
 
 .footer-text {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
   font-size: var(--text-sm);
   color: var(--muted-foreground);
   font-weight: var(--font-light);
+}
+
+.footer-credit {
+  white-space: nowrap;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
 }
 
 @media (max-width: 600px) {
@@ -437,9 +458,16 @@ summary {
   transition: color var(--transition-fast), text-decoration-color var(--transition-fast);
 }
 
-.footer-text a:hover {
+.footer-text a:hover,
+.footer-text a:focus-visible {
   color: var(--foreground);
   text-decoration-color: var(--foreground);
+}
+
+.footer-text a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 #footer-confetti-btn {
